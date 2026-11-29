@@ -66,6 +66,11 @@ class PDFDocumentLoaderRAGService:
     def load_and_process_document(self):
         """Carrega, divide e indexa o documento PDF."""
         documents = self.load_pdf_pages()
+        if not documents:
+            raise ValueError(f"Nenhum texto extraído de {self.file_path}")
+        source = str(self.file_path)
+        old_ids = self._vector_store.get(where={"source": source}, include=[])["ids"]
+
         for doc in documents:
             metadata = {
                 "source": self.file_path,
@@ -74,8 +79,25 @@ class PDFDocumentLoaderRAGService:
             }
             chunks = self.split_text_into_chunks(doc.page_content)
             self.index_chunks_into_vector_store(chunks, metadata)
+
+        if old_ids:
+            self._vector_store.delete(ids=old_ids)
+
         if os.getenv("DEBUG_MODE") == "true":
             print(f"Documento processado e indexado na coleção: {self.collection_name}")
+
+    def search(self, query: str, k: int = 5) -> list[dict]:
+        if not query.strip() or k <= 0:
+            return []
+        matches = self._vector_store.similarity_search_with_score(query, k=k)
+        return [
+            {
+                "content": document.page_content,
+                **document.metadata,
+                "distance": float(distance),
+            }
+            for document, distance in matches
+        ]
 
 
 def _detect_files(directory: str, extensions: list[str]) -> list[str]:
