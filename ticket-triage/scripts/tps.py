@@ -6,7 +6,7 @@ from pathlib import Path
 from app.config import get_settings
 from app.services.test_plan_sync import TestPlanSync
 from app.services.agent.rag.test_case_index import create_test_case_index
-from scripts.test_case_index import MANIFEST
+from scripts.tci import MANIFEST, SNAPSHOT
 
 
 async def main():
@@ -16,7 +16,7 @@ async def main():
         settings.azure_devops_project,
         settings.azure_devops_pat,
     )
-    destination = Path("app/vector_store/test_cases/plan_536901.json")
+    destination = Path(SNAPSHOT)
     snapshot = await service.sync(destination)
     print(f"Sincronizados {len(snapshot['cases'])} casos em {destination}")
     index = create_test_case_index(settings, MANIFEST)

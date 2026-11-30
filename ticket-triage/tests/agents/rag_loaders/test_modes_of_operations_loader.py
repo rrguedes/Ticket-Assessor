@@ -47,6 +47,16 @@ async def test_index_chunks_into_vector_store(loader: PDFDocumentLoaderRAGServic
         loader.index_chunks_into_vector_store(chunks)
 
 
+def test_search_filters_by_collection(loader: PDFDocumentLoaderRAGService):
+    loader._vector_store.similarity_search_with_score.return_value = []
+
+    assert loader.search("ticket", " test_collection ") == []
+
+    loader._vector_store.similarity_search_with_score.assert_called_once_with(
+        "ticket", k=5, filter={"collection": "test_collection"}
+    )
+
+
 async def test_query_vector_store():
     # Simula uma consulta à loja de vetores e verifica se a resposta é adequada.
     pass

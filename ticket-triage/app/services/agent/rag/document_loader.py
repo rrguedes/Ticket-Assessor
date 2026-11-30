@@ -97,10 +97,11 @@ class PDFDocumentLoaderRAGService:
         Returns:
             list[dict]: Uma lista de dicionários contendo os resultados da busca, cada um com o conteúdo, metadados e distância.
         """
+        metadata_filter = {"collection": collection.strip()}
         if not query.strip() or k <= 0 or not collection.strip():
             return []
         matches = self._vector_store.similarity_search_with_score(
-            query, k=k, where={"collection": collection}
+            query, k=k, filter=metadata_filter
         )
         return [
             {

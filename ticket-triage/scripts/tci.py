@@ -2,13 +2,17 @@
 
 import argparse
 import json
+import os
+from dotenv import load_dotenv
 from pathlib import Path
 
 from app.config import get_settings
 from app.services.agent.rag.test_case_index import create_test_case_index
 
-SNAPSHOT = Path("app/vector_store/test_cases/plan_536901.json")
-MANIFEST = Path("app/vector_store/test_cases/index_manifest.json")
+load_dotenv()
+
+SNAPSHOT = Path(os.environ["TEST_CASE_INDEX"])
+MANIFEST = Path(os.environ["TEST_CASE_MANIFEST"])
 
 
 def main():

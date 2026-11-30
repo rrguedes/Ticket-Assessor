@@ -64,8 +64,8 @@ def main():
         result = _search(args.query, args.k, collection=args.collection)
         if not result:
             sys.exit("⚠️ Nenhum resultado encontrado.")
-        for r in result:
-            print(r)
+        for doc in result:
+            print(f"{doc}\n")
 
 
 if __name__ == "__main__":

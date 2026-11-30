@@ -27,6 +27,20 @@
                 "C:\\Users\\rafae\\Documents\\Projetos\\Ticket-Assessor\\ticket-triage\\app\\vector_store\\Modos de operação CBL.pdf"
             ],
             "console": "integratedTerminal"
+        },
+        {
+            "name": "Modes: search PDF",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.modes",
+            "cwd": "${workspaceFolder}/ticket-triage",
+            "args": [
+                "search",
+                "cauda zero",
+                "-c",
+                "pdf-modos-de-operacao-twc"
+            ],
+            "console": "integratedTerminal"
         }
     ]
 }
