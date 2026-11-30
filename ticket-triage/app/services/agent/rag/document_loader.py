@@ -86,10 +86,22 @@ class PDFDocumentLoaderRAGService:
         if os.getenv("DEBUG_MODE") == "true":
             print(f"Documento processado e indexado na coleção: {self.collection_name}")
 
-    def search(self, query: str, k: int = 5) -> list[dict]:
-        if not query.strip() or k <= 0:
+    def search(self, query: str, collection: str, k: int = 5) -> list[dict]:
+        """Realiza uma busca por similaridade na coleção especificada.
+
+        Args:
+            query (str): A consulta de busca.
+            collection (str): O nome da coleção onde a busca será realizada.
+            k (int, optional): O número máximo de resultados a serem retornados. Padrão é 5.
+
+        Returns:
+            list[dict]: Uma lista de dicionários contendo os resultados da busca, cada um com o conteúdo, metadados e distância.
+        """
+        if not query.strip() or k <= 0 or not collection.strip():
             return []
-        matches = self._vector_store.similarity_search_with_score(query, k=k)
+        matches = self._vector_store.similarity_search_with_score(
+            query, k=k, where={"collection": collection}
+        )
         return [
             {
                 "content": document.page_content,
