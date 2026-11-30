@@ -11,8 +11,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import List, Tuple
 
-from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
 from langchain_core.documents import Document
+
+from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
 
 
 class TicketFetcherInterface(ABC):
@@ -29,7 +30,10 @@ class AIEvaluatorInterface(ABC):
 
     @abstractmethod
     async def evaluate_ticket(
-        self, ticket: TicketData, requirements_context: str | None = None
+        self,
+        ticket: TicketData,
+        requirements_context: str | None = None,
+        test_cases_context: str | None = None,
     ) -> AIEvaluationResult:
         """Return a structured AI evaluation for the given ticket."""
         ...
@@ -41,6 +45,15 @@ class RequirementsRetrieverInterface(ABC):
     @abstractmethod
     def search(self, query: str, k: int = 5) -> list[Document]:
         """Return the most relevant requirement excerpts for a query."""
+        ...
+
+
+class TestCaseRetrieverInterface(ABC):
+    """Searches the indexed test case knowledge base."""
+
+    @abstractmethod
+    def search(self, query: str, k: int = 5) -> list[dict]:
+        """Return the most relevant test cases for a query."""
         ...
 
 

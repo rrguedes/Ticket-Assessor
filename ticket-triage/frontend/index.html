@@ -55,6 +55,14 @@
               />
               <span>Consultar Documentos</span>
             </label>
+            <label class="checkbox-label" for="consultar-casos-de-testes">
+              <input
+                type="checkbox"
+                id="consultar-casos-de-testes"
+                name="consultar_casos_de_testes"
+              />
+              <span>Consultar Casos de Testes (Segmento)</span>
+            </label>
           </div>
           <button class="btn btn--primary" type="submit" id="submit-btn">
             <span id="btn-label">Analisar Ticket</span>
@@ -107,6 +115,11 @@
         <div class="result-section hidden" id="requirements-section">
           <h3 class="result-section__heading">Requisitos Consultados</h3>
           <ul class="requirements-list" id="requirements-list"></ul>
+        </div>
+        <div class="result-section hidden" id="test-cases-section">
+          <h3 class="result-section__heading">Cobertura por Casos de Teste</h3>
+          <p class="result-section__text test-case-coverage" id="test-case-coverage"></p>
+          <ul class="test-cases-list" id="test-cases-list"></ul>
         </div>
         <div class="verdict-section">
           <h3 class="verdict-section__heading">Veredito Final</h3>

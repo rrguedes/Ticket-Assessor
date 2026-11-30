@@ -6,15 +6,16 @@ Single Responsibility: only evaluates tickets through a LangChain chat model.
 import json
 import os
 
-from app.config import get_settings
-from app.schemas.ticket import AIEvaluationResult, TicketData
-from app.services.interfaces import AIEvaluatorInterface
 from dotenv import load_dotenv
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
+
+from app.config import get_settings
+from app.schemas.ticket import AIEvaluationResult, TicketData
+from app.services.interfaces import AIEvaluatorInterface
 
 load_dotenv()
 _OUTPUT_SCHEMA = """
@@ -65,6 +66,12 @@ Para Bugs ou Defeitos:
 - Verifique se existem passos de reprodução, resultado atual, resultado esperado e evidências.
 - Um bug sem evidências ou comportamento esperado claramente definido não deve receber mais de 6/10.
 
+Cobertura por casos de teste:
+- Quando os casos de teste forem fornecidos, preencha "test_case_coverage" com uma conclusão em português sobre cobertura total, parcial, não identificada ou inconclusiva.
+- Compare o cenário, as pré-condições, os passos e os resultados esperados; não considere similaridade semântica como prova de cobertura.
+- Se a busca não retornar casos, informe que não há evidência suficiente para confirmar cobertura.
+- Quando a consulta não for solicitada, retorne null em "test_case_coverage".
+
 Para Funcionalidades Críticas TMDS:
 - Verifique se o impacto operacional está descrito.
 - Um item relacionado a despacho, rotas, autoridades, BOS, CAD, PTC, licenciamento ou comunicação que não informe o impacto operacional não deve receber mais de 8/10.
@@ -85,14 +92,13 @@ Não utilize caractéres especiais em suas respostas que possam impedir a conver
 """).strip()
 
 _MAX_EVALUATION_ITERATIONS = 1
-_INITIAL_ITERATION_INSTRUCTION = (
-    "Crie uma avaliação inicial usando apenas as informações do ticket."
-)
+_INITIAL_ITERATION_INSTRUCTION = "Avalie usando as informações do ticket e, quando fornecidos, os requisitos e casos de teste consultados."
 _REFINEMENT_INSTRUCTION = """
 Revise criticamente a avaliação anterior em relação ao ticket. Refine a pontuação,
 o feedback, os pontos fortes ou as perguntas apenas quando houver evidências no ticket.
-Não invente detalhes ausentes nem inflacione a pontuação. Se a avaliação anterior já
-estiver precisa e completa, retorne-a sem alterações."""
+Para "test_case_coverage", considere também os casos de teste recuperados e não trate
+similaridade como prova de cobertura. Não invente detalhes nem infle a pontuação. Se a
+avaliação anterior já estiver precisa e completa, retorne-a sem alterações."""
 
 
 class OpenAITicketEvaluator(AIEvaluatorInterface):
@@ -129,6 +135,7 @@ class OpenAITicketEvaluator(AIEvaluatorInterface):
                     (
                         "Por favor, avalie este ticket do Azure DevOps:\n\n{ticket}\n\n"
                         "Requisitos relevantes do modo de operação:\n{requirements_context}\n\n"
+                        "Casos de teste recuperados para análise de cobertura:\n{test_cases_context}\n\n"
                         "Avaliação anterior:\n{previous_evaluation}\n\n"
                         "Instrução da iteração:\n{iteration_instruction}"
                     ),
@@ -142,10 +149,14 @@ class OpenAITicketEvaluator(AIEvaluatorInterface):
         self,
         ticket: TicketData,
         requirements_context: str | None = None,
+        test_cases_context: str | None = None,
     ) -> AIEvaluationResult:
         ticket_text = self._format_ticket(ticket)
         requirements_context = requirements_context or (
             "(Nenhum requisito do modo de operação foi consultado.)"
+        )
+        test_cases_context = test_cases_context or (
+            "(A consulta de casos de teste não foi solicitada.)"
         )
         previous_result: AIEvaluationResult | None = None
         for iteration in range(_MAX_EVALUATION_ITERATIONS):
@@ -155,6 +166,7 @@ class OpenAITicketEvaluator(AIEvaluatorInterface):
                     "system_prompt": _SYSTEM_PROMPT,
                     "ticket": ticket_text,
                     "requirements_context": requirements_context,
+                    "test_cases_context": test_cases_context,
                     "previous_evaluation": (
                         previous_result
                         if previous_result is not None

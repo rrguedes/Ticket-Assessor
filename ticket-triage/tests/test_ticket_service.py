@@ -3,11 +3,14 @@ Unit tests for TicketTriageService.
 All dependencies are replaced with mocks — no real network or DB calls.
 """
 
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from app.services.ticket_service import TicketTriageService
 from langchain_core.documents import Document
+
+from app.schemas.ticket import AIEvaluationResult, EvaluationResponse
+from app.services.ticket_service import TicketTriageService
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -116,6 +119,102 @@ async def test_evaluate_ticket_uses_requirements_when_requested(
     context = mock_evaluator.evaluate_ticket.call_args.kwargs["requirements_context"]
     assert "Modos_Operacao_CBL" in context
     assert "página=12" in context
+
+
+@pytest.mark.asyncio
+async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
+    mock_fetcher,
+    mock_evaluator,
+    mock_repo,
+    sample_ticket,
+):
+    test_case_retriever = MagicMock()
+    test_case_retriever.search.return_value = [
+        {
+            "case_id": 42,
+            "title": "Verificar parada do trem",
+            "products": "TWC,CBL",
+            "url": "https://example.org/case/42",
+            "content": "Pré-condições: trem parado\nPasso 1: Enviar comando",
+            "distance": 0.18,
+        }
+    ]
+    mock_fetcher.fetch_ticket.return_value = sample_ticket
+    mock_evaluator.evaluate_ticket.return_value = AIEvaluationResult(
+        score=8,
+        feedback="Ticket adequado.",
+        verdict="Pode ser testado.",
+        test_case_coverage="Cobertura parcial: o passo existe, mas faltam critérios.",
+    )
+    mock_repo.save_evaluation.return_value = EvaluationResponse(
+        id=1,
+        ticket_id="12345",
+        ticket_title=sample_ticket.title,
+        ticket_type=sample_ticket.ticket_type,
+        ticket_state=sample_ticket.state,
+        score=8,
+        feedback="Ticket adequado.",
+        strengths=[],
+        additional_questions=[],
+        evaluated_at=datetime.now(timezone.utc),
+        verdict="Pode ser testado.",
+    )
+    service = TicketTriageService(
+        ticket_fetcher=mock_fetcher,
+        ai_evaluator=mock_evaluator,
+        evaluation_repo=mock_repo,
+        test_case_retriever=test_case_retriever,
+    )
+
+    result = await service.evaluate_ticket("12345", consultar_casos_de_testes=True)
+
+    test_case_retriever.search.assert_called_once()
+    context = mock_evaluator.evaluate_ticket.call_args.kwargs["test_cases_context"]
+    assert "Verificar parada do trem" in context
+    assert result.test_case_coverage.startswith("Cobertura parcial")
+    assert result.consulted_test_cases[0].case_id == 42
+    assert result.consulted_test_cases[0].products == ["TWC", "CBL"]
+
+
+@pytest.mark.asyncio
+async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
+    mock_fetcher,
+    mock_evaluator,
+    mock_repo,
+    sample_ticket,
+):
+    test_case_retriever = MagicMock()
+    test_case_retriever.search.return_value = []
+    mock_fetcher.fetch_ticket.return_value = sample_ticket
+    mock_evaluator.evaluate_ticket.return_value = AIEvaluationResult(
+        score=6,
+        feedback="Ticket incompleto.",
+        verdict="Precisa de esclarecimentos.",
+    )
+    mock_repo.save_evaluation.return_value = EvaluationResponse(
+        id=1,
+        ticket_id="12345",
+        ticket_title=sample_ticket.title,
+        ticket_type=sample_ticket.ticket_type,
+        ticket_state=sample_ticket.state,
+        score=6,
+        feedback="Ticket incompleto.",
+        strengths=[],
+        additional_questions=[],
+        evaluated_at=datetime.now(timezone.utc),
+        verdict="Precisa de esclarecimentos.",
+    )
+    service = TicketTriageService(
+        ticket_fetcher=mock_fetcher,
+        ai_evaluator=mock_evaluator,
+        evaluation_repo=mock_repo,
+        test_case_retriever=test_case_retriever,
+    )
+
+    result = await service.evaluate_ticket("12345", consultar_casos_de_testes=True)
+
+    assert "não há evidência suficiente" in result.test_case_coverage
+    assert result.consulted_test_cases == []
 
 
 @pytest.mark.asyncio

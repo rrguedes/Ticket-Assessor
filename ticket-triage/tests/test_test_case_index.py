@@ -1,8 +1,8 @@
 import json
-from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from app.services.agent.rag.test_case_index import (
     TestCaseDocumentBuilder,
@@ -70,6 +70,7 @@ class TestIndex(unittest.TestCase):
         self.index.rebuild(self.snapshot)
         found = self.index.search("comando")
         self.assertEqual(found[0]["case_id"], 42)
+        self.assertEqual(found[0]["title"], "Cenário")
         self.assertIn("Resultado esperado: Aceito", found[0]["content"])
         self.assertIn("My%20Project/_workitems/edit/42", found[0]["url"])
         self.snapshot["cases"] = [case(99, "Outro")]

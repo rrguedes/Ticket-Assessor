@@ -211,6 +211,38 @@ input { font: inherit; }
   line-height: 1.5;
   white-space: pre-wrap;
 }
+.test-case-coverage { margin-bottom: 10px; }
+.test-cases-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.test-cases-list__item {
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.test-cases-list__title {
+  margin-bottom: 4px;
+  font-size: .85rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+.test-cases-list__title a { text-decoration: underline; }
+.test-cases-list__products,
+.test-cases-list__empty {
+  margin-bottom: 4px;
+  font-size: .75rem;
+  color: var(--color-text-soft);
+}
+.test-cases-list__content {
+  font-size: .85rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
 
 /* ── Buttons ───────────────────────────────────────────────────────────────── */
 .btn {

@@ -21,6 +21,10 @@ class EvaluateTicketRequest(BaseModel):
         default=False,
         description="Consultar os documentos de requisitos de modos de operação",
     )
+    consultar_casos_de_testes: bool = Field(
+        default=False,
+        description="Consultar casos de teste relevantes para o cenário do ticket",
+    )
 
 
 # ── Domain objects (internal) ─────────────────────────────────────────────────
@@ -72,6 +76,10 @@ class AIEvaluationResult(BaseModel):
         ...,
         description="Veredito final explicando se o ticket pode ser priorizado, estimado, implementado e testado",
     )
+    test_case_coverage: Optional[str] = Field(
+        default=None,
+        description="Conclusão sobre a cobertura do cenário pelos casos de teste consultados",
+    )
     model: Optional[str] = None
 
 
@@ -83,6 +91,15 @@ class RequirementExcerpt(BaseModel):
     collection: str
     page: Optional[int] = None
     similarity_score: Optional[float] = None
+
+
+class TestCaseExcerpt(BaseModel):
+    case_id: int
+    title: str
+    products: List[str] = Field(default_factory=list)
+    url: str
+    content: str
+    distance: Optional[float] = None
 
 
 class EvaluationResponse(BaseModel):
@@ -99,6 +116,8 @@ class EvaluationResponse(BaseModel):
     verdict: str
     model: Optional[str] = None
     consulted_requirements: List[RequirementExcerpt] = Field(default_factory=list)
+    test_case_coverage: Optional[str] = None
+    consulted_test_cases: List[TestCaseExcerpt] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 

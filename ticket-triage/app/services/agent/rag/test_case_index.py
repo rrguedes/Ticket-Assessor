@@ -44,6 +44,7 @@ class TestCaseDocumentBuilder:
         case_id = int(case["id"])
         metadata = {
             "case_id": case_id,
+            "title": str(normalized.get("title", "")),
             "plan_id": plan_id,
             "products": ",".join(sorted(case["products"])),
             "suite_ids": ",".join(map(str, sorted(case["suite_ids"]))),

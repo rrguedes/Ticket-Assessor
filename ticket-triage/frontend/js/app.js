@@ -9,6 +9,7 @@ const API_BASE = '/triage/tickets';
 const form = document.getElementById('evaluate-form');
 const ticketInput = document.getElementById('ticket-id');
 const consultarDocumentosInput = document.getElementById('consultar-documentos');
+const consultarCasosDeTestesInput = document.getElementById('consultar-casos-de-testes');
 const submitBtn = document.getElementById('submit-btn');
 const btnLabel = document.getElementById('btn-label');
 const btnSpinner = document.getElementById('btn-spinner');
@@ -31,6 +32,9 @@ const questionsSection = document.getElementById('questions-section');
 const questionsList = document.getElementById('questions-list');
 const requirementsSection = document.getElementById('requirements-section');
 const requirementsList = document.getElementById('requirements-list');
+const testCasesSection = document.getElementById('test-cases-section');
+const testCaseCoverage = document.getElementById('test-case-coverage');
+const testCasesList = document.getElementById('test-cases-list');
 
 const historyList = document.getElementById('history-list');
 const historyLoading = document.getElementById('history-loading');
@@ -139,6 +143,47 @@ function renderResult(data) {
     requirementsSection.classList.add('hidden');
   }
 
+  testCasesList.innerHTML = '';
+  if (data.test_case_coverage || (data.consulted_test_cases && data.consulted_test_cases.length)) {
+    testCaseCoverage.textContent = data.test_case_coverage || 'Casos candidatos recuperados; revise os passos para confirmar a cobertura.';
+    if (data.consulted_test_cases && data.consulted_test_cases.length) {
+      data.consulted_test_cases.forEach(testCase => {
+        const li = document.createElement('li');
+        li.className = 'test-cases-list__item';
+
+        const heading = document.createElement('div');
+        heading.className = 'test-cases-list__title';
+        const link = document.createElement('a');
+        link.href = testCase.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = `Caso #${testCase.case_id} — ${testCase.title}`;
+        heading.appendChild(link);
+
+        const products = document.createElement('p');
+        products.className = 'test-cases-list__products';
+        products.textContent = testCase.products && testCase.products.length
+          ? `Produtos: ${testCase.products.join(', ')}`
+          : '';
+
+        const content = document.createElement('p');
+        content.className = 'test-cases-list__content';
+        content.textContent = testCase.content;
+
+        li.append(heading, products, content);
+        testCasesList.appendChild(li);
+      });
+    } else {
+      const empty = document.createElement('li');
+      empty.className = 'test-cases-list__empty';
+      empty.textContent = 'Nenhum caso de teste relevante foi encontrado no índice.';
+      testCasesList.appendChild(empty);
+    }
+    testCasesSection.classList.remove('hidden');
+  } else {
+    testCasesSection.classList.add('hidden');
+  }
+
   resultCard.classList.remove('hidden');
   resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -220,6 +265,7 @@ form.addEventListener('submit', async (e) => {
       body: JSON.stringify({
         ticket_id: ticketId,
         consultar_documentos: consultarDocumentosInput.checked,
+        consultar_casos_de_testes: consultarCasosDeTestesInput.checked,
       }),
     });
 

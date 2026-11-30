@@ -6,6 +6,9 @@ Single Responsibility: only maps HTTP requests to service calls and formats resp
 from __future__ import annotations
 
 import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
 from app.config import get_settings
 from app.database.connection import get_db
 from app.schemas.ticket import (
@@ -17,9 +20,8 @@ from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.openai_service import OpenAITicketEvaluator
+from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 # Full paths: /triage/tickets/evaluate, /triage/tickets/evaluations, …
@@ -43,6 +45,10 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
         ),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db),
         requirements_retriever=RequirementsRetriever(),
+        test_case_retriever=TestCaseRetriever(
+            settings=cfg,
+            manifest_path=cfg.test_case_manifest,
+        ),
     )
 
 
@@ -59,6 +65,7 @@ async def evaluate_ticket(
         return await service.evaluate_ticket(
             body.ticket_id,
             consultar_documentos=body.consultar_documentos,
+            consultar_casos_de_testes=body.consultar_casos_de_testes,
         )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:

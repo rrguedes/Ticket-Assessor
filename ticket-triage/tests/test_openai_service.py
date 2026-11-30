@@ -7,9 +7,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from langchain_core.runnables import RunnableLambda
+
 from app.schemas.ticket import TicketData
 from app.services.openai_service import OpenAITicketEvaluator
-from langchain_core.runnables import RunnableLambda
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -60,6 +61,27 @@ async def test_evaluate_ticket_parses_score(evaluator, sample_ticket):
         result = await evaluator.evaluate_ticket(sample_ticket)
 
     assert result.score == 7.5
+
+
+@pytest.mark.asyncio
+async def test_evaluate_ticket_includes_test_cases_in_prompt(evaluator, sample_ticket):
+    response = SimpleNamespace(
+        content=(
+            '{"score":7.5,"feedback":"Ticket adequado.",'
+            '"verdict":"Pode ser testado.",'
+            '"test_case_coverage":"Cobertura parcial."}'
+        )
+    )
+    chain = MagicMock(ainvoke=AsyncMock(return_value=response))
+    with patch.object(evaluator, "_chain", chain):
+        result = await evaluator.evaluate_ticket(
+            sample_ticket,
+            test_cases_context="[Caso #42] Validar cenário.",
+        )
+
+    prompt_values = chain.ainvoke.await_args.args[0]
+    assert "Caso #42" in prompt_values["test_cases_context"]
+    assert result.test_case_coverage == "Cobertura parcial."
 
 
 @pytest.mark.asyncio
