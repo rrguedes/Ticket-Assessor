@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-large"
     chroma_persist_directory: str = "chroma_db"
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"
+    test_case_index: str = "sample_index.json"
 
     class Config:
         env_file = ".env"

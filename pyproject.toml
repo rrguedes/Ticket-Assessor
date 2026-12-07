@@ -1,7 +1,7 @@
 [project]
-name = "repl-nix-workspace"
+name = "ticket-assessor"
 version = "0.1.0"
-description = "Add your description here"
+description = "A simple ticket assessor application"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi==0.115.5",

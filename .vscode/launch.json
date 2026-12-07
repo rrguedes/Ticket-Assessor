@@ -41,6 +41,17 @@
                 "pdf-modos-de-operacao-twc"
             ],
             "console": "integratedTerminal"
+        },
+        {
+            "name": "Test Case Sync: sync test cases",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.tps",
+            "cwd": "${workspaceFolder}/ticket-triage",
+            "args": [
+                "sync"
+            ],
+            "console": "integratedTerminal"
         }
     ]
 }

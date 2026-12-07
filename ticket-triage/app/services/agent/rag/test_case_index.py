@@ -19,8 +19,7 @@ class TestCaseDocumentBuilder:
         )
 
     def build(self, case: dict, plan_id: int) -> tuple[str, dict]:
-        normalized = case["normalized"]
-        lines = [f"Título: {normalized.get('title', '')}"]
+        lines = [f"Título: {case.get('title', '')}"]
         for key, label in (
             ("description", "Descrição"),
             ("purpose", "Objetivo"),
@@ -28,9 +27,9 @@ class TestCaseDocumentBuilder:
             ("environment_details", "Ambiente"),
             ("repro_steps", "Reprodução"),
         ):
-            if normalized.get(key):
-                lines.append(f"{label}: {normalized[key]}")
-        for number, step in enumerate(normalized.get("steps", []), 1):
+            if case.get(key):
+                lines.append(f"{label}: {case[key]}")
+        for number, step in enumerate(case.get("steps", []), 1):
             if step.get("type") == "shared_steps":
                 lines.append(
                     f"Passo {number}: passos compartilhados {step.get('ref', '')} (não expandidos)"
@@ -44,12 +43,12 @@ class TestCaseDocumentBuilder:
         case_id = int(case["id"])
         metadata = {
             "case_id": case_id,
-            "title": str(normalized.get("title", "")),
+            "title": str(case.get("title", "")),
             "plan_id": plan_id,
             "products": ",".join(sorted(case["products"])),
             "suite_ids": ",".join(map(str, sorted(case["suite_ids"]))),
             "url": f"{self._work_item_url}/{case_id}",
-            "revision": int(case["work_item"].get("rev", 0)),
+            "revision": int(case.get("rev", 0)),
         }
         return "\n".join(lines), metadata
 
@@ -92,10 +91,7 @@ class TestCaseIndex:
         ids = [case["id"] for case in cases]
         if len(set(ids)) != len(ids):
             raise ValueError("Duplicate test case IDs")
-        if any(
-            "normalized" not in case or case["normalized"].get("steps_error")
-            for case in cases
-        ):
+        if any("id" not in case or case.get("steps_error") for case in cases):
             raise ValueError("Snapshot contains unnormalized cases or invalid steps")
 
     def _index_batch(self, store, cases: list[dict], plan_id: int) -> None:

@@ -23,6 +23,7 @@ from app.services.interfaces import (
     TestCaseRetrieverInterface,
     TicketFetcherInterface,
 )
+from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 
 
 class TicketTriageService:
@@ -56,6 +57,10 @@ class TicketTriageService:
     ) -> EvaluationResponse:
         """Fetch, evaluate, persist and return the evaluation for *ticket_id*."""
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
+
+        # Test
+        summarizer_agent = TicketSummarizerAgent()
+        summarized_ticket = summarizer_agent.run_agent(ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []

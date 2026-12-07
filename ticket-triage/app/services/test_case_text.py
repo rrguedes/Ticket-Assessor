@@ -51,7 +51,11 @@ _TEXT_FIELDS = {
 
 def normalize_test_case(work_item: dict) -> dict:
     fields = work_item.get("fields", {})
-    result = {"title": fields.get("System.Title", ""), "steps": []}
+    result = {
+        "id": work_item.get("id"),
+        "title": fields.get("System.Title", ""),
+        "steps": [],
+    }
 
     for source, target in _TEXT_FIELDS.items():
         value = fields.get(source)

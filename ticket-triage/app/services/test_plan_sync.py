@@ -49,6 +49,7 @@ class TestPlanSync:
         suites = await self._pages(client, f"{prefix}/suites")
         cases: dict[int, dict] = {}
 
+        # TODO: This is a bit of a hack, but it works for now. We should probably make this more robust in the future.
         for product, name in (("CBL", "Non IVOC CBL"), ("TWC", "Non IVOC TWC")):
             matches = [
                 suite
@@ -93,11 +94,18 @@ class TestPlanSync:
             for item in items:
                 cases[item["id"]]["work_item"] = item
                 cases[item["id"]]["normalized"] = normalize_test_case(item)
+                cases[item["id"]]["normalized"]["products"] = cases[item["id"]][
+                    "products"
+                ]
+                cases[item["id"]]["normalized"]["suite_ids"] = cases[item["id"]][
+                    "suite_ids"
+                ]
+                cases[item["id"]]["normalized"]["revision"] = item.get("rev", 0)
 
         return {
             "plan_id": self.plan_id,
             "synced_at": datetime.now(timezone.utc).isoformat(),
-            "cases": [cases[case_id] for case_id in ids],
+            "cases": [cases[case_id]["normalized"] for case_id in ids],
         }
 
     async def sync(self, destination: Path) -> dict:
