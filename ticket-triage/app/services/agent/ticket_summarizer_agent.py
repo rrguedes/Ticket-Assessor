@@ -1,15 +1,10 @@
 """Agente que reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-from langchain_core.output_parsers import PydanticOutputParser, StrOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_ollama import ChatOllama
-from langchain_openai import ChatOpenAI
 from langchain.agents import create_agent
-from pydantic import SecretStr
 
 from app.config import get_settings
 from app.services.interfaces import AgentInterface
-from app.services.openai_service import OpenAITicketEvaluator
 from app.services.utils.ticket_utils import normalize_ticket, TicketData
 
 
@@ -18,16 +13,24 @@ class TicketSummarizerAgent(AgentInterface):
 
     def __init__(self) -> None:
         self._SYSTEM_PROMPT = (
-            "Você é um agente de resumo de tickets do Azure DevOps. "
-            "Sua tarefa é reduzir o ticket em um resumo conciso, mantendo as informações essenciais."
+            "Você é um Systems Engineer e Product Manager que trabalha no projeto de implantação do TMDS. "
+            "Seu trabalho é analisar uma descrição longa de defeitos ou bugs de software do TMDS e transformá-los em versões menores que permitam que o ticket seja priorizado e analisado pelo time de desenvolvimento. "
+            "O resumo deve conter uma descrição do defeito, o impacto, os passos para reproduzir o defeito, a versão do software, o ambiente e qualquer outra informação relevante. "
+            "O resultado deve ser apresentado em um texto conciso de não mais do que 200 palavras. "
+            "Você sempre deverá fornecer o resumo em português, mesmo que o ticket esteja em outro idioma. Nunca deixe de fornecer um resumo. "
+            "Não crie informações que não estejam presentes no ticket. Se o ticket não contiver informações suficientes, forneça um resumo baseado apenas nas informações disponíveis."
         )
 
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
         settings = get_settings()
-        base_url = settings.local_models_base_url if settings.use_local_models else None
         model = (
-            f"ollama:{settings.local_model_name}"
+            ChatOllama(
+                model=settings.local_model_name,
+                base_url=settings.local_models_base_url,
+                reasoning=False,
+                temperature=0,
+            )
             if settings.use_local_models
             else f"openai:{settings.openai_model}"
         )
@@ -39,9 +42,13 @@ class TicketSummarizerAgent(AgentInterface):
                 "messages": [
                     {
                         "role": "user",
-                        "content": f"Por favor, resuma o seguinte ticket do Azure DevOps:\n\n{ticket_text}",
+                        "content": f"Por favor, resuma:\n\n{ticket_text}",
                     }
                 ]
             }
         )
-        return response.content.strip()
+        message = response["messages"][-1]
+        summary = message.text.strip()
+        if not summary:
+            raise RuntimeError("O modelo retornou uma resposta sem texto para o resumo.")
+        return summary
