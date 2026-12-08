@@ -19,7 +19,8 @@ from app.schemas.ticket import (
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
-from app.services.openai_service import OpenAITicketEvaluator
+from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
+from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
 
@@ -39,10 +40,8 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
             project=cfg.azure_devops_project,
             pat=cfg.azure_devops_pat,
         ),
-        ai_evaluator=OpenAITicketEvaluator(
-            api_key=cfg.openai_api_key,
-            model=cfg.openai_model,
-        ),
+        ai_evaluator=TicketEvaluatorAgent(),
+        summarizer=TicketSummarizerAgent(),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db),
         requirements_retriever=RequirementsRetriever(),
         test_case_retriever=TestCaseRetriever(
@@ -57,21 +56,21 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
 
 @router.post("/evaluate", response_model=EvaluationResponse, status_code=200)
 async def evaluate_ticket(
-    body: EvaluateTicketRequest,
+    form: EvaluateTicketRequest,
     service: TicketTriageService = Depends(_get_service),
 ) -> EvaluationResponse:
     """Fetch an Azure DevOps ticket by ID, evaluate it with AI, and persist the result."""
     try:
         return await service.evaluate_ticket(
-            body.ticket_id,
-            consultar_documentos=body.consultar_documentos,
-            consultar_casos_de_testes=body.consultar_casos_de_testes,
+            form.ticket_id,
+            check_documents=form.check_documents,
+            check_test_cases=form.check_test_cases,
         )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
             raise HTTPException(
                 status_code=404,
-                detail=f"Ticket #{body.ticket_id} not found in Azure DevOps.",
+                detail=f"Ticket #{form.ticket_id} not found in Azure DevOps.",
             )
         raise HTTPException(
             status_code=502,

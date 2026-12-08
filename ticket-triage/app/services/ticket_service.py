@@ -17,7 +17,7 @@ from app.schemas.ticket import (
     TicketData,
 )
 from app.services.interfaces import (
-    AIEvaluatorInterface,
+    AgentInterface,
     EvaluationRepositoryInterface,
     RequirementsRetrieverInterface,
     TestCaseRetrieverInterface,
@@ -38,7 +38,8 @@ class TicketTriageService:
     def __init__(
         self,
         ticket_fetcher: TicketFetcherInterface,
-        ai_evaluator: AIEvaluatorInterface,
+        ai_evaluator: AgentInterface,
+        summarizer: AgentInterface,
         evaluation_repo: EvaluationRepositoryInterface,
         requirements_retriever: RequirementsRetrieverInterface | None = None,
         test_case_retriever: TestCaseRetrieverInterface | None = None,
@@ -48,24 +49,24 @@ class TicketTriageService:
         self._evaluation_repo = evaluation_repo
         self._requirements_retriever = requirements_retriever
         self._test_case_retriever = test_case_retriever
+        self._summarizer = summarizer
 
     async def evaluate_ticket(
         self,
         ticket_id: str,
-        consultar_documentos: bool = False,
-        consultar_casos_de_testes: bool = False,
+        check_documents: bool = False,
+        check_test_cases: bool = False,
     ) -> EvaluationResponse:
         """Fetch, evaluate, persist and return the evaluation for *ticket_id*."""
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
 
         # Test
-        summarizer_agent = TicketSummarizerAgent()
-        summarized_ticket = summarizer_agent.run_agent(ticket_data)
+        ticket_text = self._summarizer.run_agent(ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []
         test_cases_context = None
-        if consultar_documentos and self._requirements_retriever is not None:
+        if check_documents and self._requirements_retriever is not None:
             requirement_documents = self._requirements_retriever.search(
                 self._build_requirements_query(ticket_data)
             )
@@ -73,7 +74,7 @@ class TicketTriageService:
                 requirement_documents
             )
 
-        if consultar_casos_de_testes:
+        if check_test_cases:
             if self._test_case_retriever is None:
                 raise RuntimeError(
                     "O serviço de busca dos casos de teste não está configurado."
@@ -88,8 +89,8 @@ class TicketTriageService:
             evaluation_context["requirements_context"] = requirements_context
         if test_cases_context is not None:
             evaluation_context["test_cases_context"] = test_cases_context
-        ai_result = await self._ai_evaluator.evaluate_ticket(
-            ticket_data,
+        ai_result = await self._ai_evaluator.run_agent(
+            ticket_text,
             **evaluation_context,
         )
         saved_evaluation = self._evaluation_repo.save_evaluation(ticket_data, ai_result)

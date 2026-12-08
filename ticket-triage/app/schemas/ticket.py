@@ -17,11 +17,11 @@ class EvaluateTicketRequest(BaseModel):
     ticket_id: str = Field(
         ..., description="Azure DevOps work item ID", examples=["12345"]
     )
-    consultar_documentos: bool = Field(
+    check_documents: bool = Field(
         default=False,
         description="Consultar os documentos de requisitos de modos de operação",
     )
-    consultar_casos_de_testes: bool = Field(
+    check_test_cases: bool = Field(
         default=False,
         description="Consultar casos de teste relevantes para o cenário do ticket",
     )

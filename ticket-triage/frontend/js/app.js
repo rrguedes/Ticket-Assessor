@@ -8,8 +8,8 @@ const API_BASE = '/triage/tickets';
 // ── Element references ────────────────────────────────────────────────────────
 const form = document.getElementById('evaluate-form');
 const ticketInput = document.getElementById('ticket-id');
-const consultarDocumentosInput = document.getElementById('consultar-documentos');
-const consultarCasosDeTestesInput = document.getElementById('consultar-casos-de-testes');
+const consultarDocumentosInput = document.getElementById('check_documents');
+const consultarCasosDeTestesInput = document.getElementById('check_test_cases');
 const submitBtn = document.getElementById('submit-btn');
 const btnLabel = document.getElementById('btn-label');
 const btnSpinner = document.getElementById('btn-spinner');
@@ -248,6 +248,7 @@ form.addEventListener('submit', async (e) => {
   clearError();
 
   const ticketId = ticketInput.value.trim();
+
   if (!ticketId) {
     showError('Por favor, informe o número do ticket.');
     return;
@@ -264,8 +265,8 @@ form.addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ticket_id: ticketId,
-        consultar_documentos: consultarDocumentosInput.checked,
-        consultar_casos_de_testes: consultarCasosDeTestesInput.checked,
+        check_documents: consultarDocumentosInput.checked,
+        check_test_cases: consultarCasosDeTestesInput.checked,
       }),
     });
 
