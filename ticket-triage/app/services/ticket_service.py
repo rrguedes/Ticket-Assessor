@@ -99,7 +99,7 @@ class TicketTriageService:
             response_updates["consulted_requirements"] = self._serialize_requirements(
                 requirement_documents
             )
-        if consultar_casos_de_testes:
+        if check_test_cases:
             response_updates["test_case_coverage"] = ai_result.test_case_coverage or (
                 "Nenhum caso relevante foi encontrado no RAG; não há evidência "
                 "suficiente para confirmar cobertura."

@@ -50,5 +50,7 @@ class TicketSummarizerAgent(AgentInterface):
         message = response["messages"][-1]
         summary = message.text.strip()
         if not summary:
-            raise RuntimeError("O modelo retornou uma resposta sem texto para o resumo.")
+            raise RuntimeError(
+                "O modelo retornou uma resposta sem texto para o resumo."
+            )
         return summary
