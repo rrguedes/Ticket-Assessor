@@ -16,8 +16,8 @@ load_dotenv(Path(__file__).resolve().parents[4] / ".env")
 
 
 DEFAULT_COLLECTIONS = (
-    "Modos_Operacao_CBL",
-    "Modos_Operacao_TWC",
+    "pdf-modos-de-operacao-cbl",
+    "pdf-modos-de-operacao-twc",
 )
 
 

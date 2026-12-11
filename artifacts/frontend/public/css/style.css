@@ -109,7 +109,7 @@ input { font: inherit; }
   padding: 28px 28px;
   box-shadow: var(--shadow-sm);
 }
-.panel--main .card + .card { margin-top: 20px; }
+.panel .card + .card { margin-top: 20px; }
 .card__title {
   font-size: 1.05rem;
   font-weight: 700;
@@ -375,6 +375,71 @@ input { font: inherit; }
 
 /* ── History ───────────────────────────────────────────────────────────────── */
 .card--history { padding: 24px; }
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: .9rem;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.checkbox-label input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.requirements-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.requirements-list__item {
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.requirements-list__source {
+  margin-bottom: 4px;
+  font-size: .75rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+.requirements-list__content {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.test-cases-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.test-cases-list__item {
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.test-cases-list__toggle,
+.test-cases-list__description {
+  margin-top: 8px;
+}
+.test-cases-list__description {
+  white-space: pre-wrap;
+}
+
 .history-list { margin-top: 4px; }
 .history-list__empty { font-size: .85rem; color: var(--color-text-soft); padding: 12px 0; }
 .history-item {

@@ -68,7 +68,7 @@ class TicketTriageService:
         test_cases_context = None
         if check_documents and self._requirements_retriever is not None:
             requirement_documents = self._requirements_retriever.search(
-                self._build_requirements_query(ticket_data)
+                self._build_requirements_query(ticket_data), k=3
             )
             requirements_context = self._format_requirements_context(
                 requirement_documents
@@ -80,7 +80,7 @@ class TicketTriageService:
                     "O serviço de busca dos casos de teste não está configurado."
                 )
             test_cases = self._test_case_retriever.search(
-                self._build_test_cases_query(ticket_data)
+                self._build_test_cases_query(ticket_data), k=3
             )
             test_cases_context = self._format_test_cases_context(test_cases)
 

@@ -47,6 +47,14 @@
                 required
               />
             </div>
+            <label class="checkbox-label" for="check_documents">
+              <input type="checkbox" id="check_documents" name="check_documents" />
+              <span>Consultar Documentos</span>
+            </label>
+            <label class="checkbox-label" for="check_test_cases">
+              <input type="checkbox" id="check_test_cases" name="check_test_cases" />
+              <span>Consultar Casos de Testes (Segmento)</span>
+            </label>
           </div>
           <button class="btn btn--primary" type="submit" id="submit-btn">
             <span id="btn-label">Analisar Ticket</span>
@@ -97,6 +105,18 @@
           <ol class="questions-list" id="questions-list"></ol>
         </div>
       </div>
+
+      <section class="card hidden" id="test-cases-card" aria-labelledby="test-cases-title">
+        <h2 class="card__title" id="test-cases-title">Casos de teste mais próximos</h2>
+        <ul class="test-cases-list" id="test-cases-list"></ul>
+        <p class="history-list__empty hidden" id="test-cases-empty">Nenhum caso de teste encontrado.</p>
+      </section>
+
+      <section class="card hidden" id="requirements-card" aria-labelledby="requirements-title">
+        <h2 class="card__title" id="requirements-title">Documentos de Modos de Operação</h2>
+        <ul class="requirements-list" id="requirements-list"></ul>
+        <p class="history-list__empty hidden" id="requirements-empty">Nenhum trecho relevante encontrado.</p>
+      </section>
     </section>
 
     <!-- Right column: history -->

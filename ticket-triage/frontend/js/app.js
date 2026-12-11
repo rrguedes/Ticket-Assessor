@@ -30,11 +30,16 @@ const strengthsSection = document.getElementById('strengths-section');
 const strengthsList = document.getElementById('strengths-list');
 const questionsSection = document.getElementById('questions-section');
 const questionsList = document.getElementById('questions-list');
-const requirementsSection = document.getElementById('requirements-section');
-const requirementsList = document.getElementById('requirements-list');
 const testCasesSection = document.getElementById('test-cases-section');
 const testCaseCoverage = document.getElementById('test-case-coverage');
+
+const requirementsCard = document.getElementById('requirements-card');
+const requirementsList = document.getElementById('requirements-list');
+const requirementsEmpty = document.getElementById('requirements-empty');
+
+const testCasesCard = document.getElementById('test-cases-card');
 const testCasesList = document.getElementById('test-cases-list');
+const testCasesEmpty = document.getElementById('test-cases-empty');
 
 const historyList = document.getElementById('history-list');
 const historyLoading = document.getElementById('history-loading');
@@ -84,7 +89,80 @@ function formatDate(iso) {
 }
 
 // ── Render result ─────────────────────────────────────────────────────────────
-function renderResult(data) {
+function renderTestCases(cases = null) {
+  testCasesList.replaceChildren();
+  testCasesCard.classList.toggle('hidden', cases === null);
+  if (cases === null) return;
+
+  testCasesEmpty.classList.toggle('hidden', cases.length > 0);
+  for (const [index, testCase] of cases.entries()) {
+    const item = document.createElement('li');
+    item.className = 'test-cases-list__item';
+
+    const title = document.createElement('div');
+    title.textContent = `#${testCase.case_id} — ${testCase.title}`;
+    item.appendChild(title);
+
+    if (testCase.content?.trim()) {
+      const description = document.createElement('p');
+      description.id = `test-case-description-${index}`;
+      description.className = 'test-cases-list__description';
+      description.hidden = true;
+      description.textContent = testCase.content;
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn btn--ghost btn--sm test-cases-list__toggle';
+      toggle.textContent = 'Expandir descrição';
+      toggle.setAttribute('aria-controls', description.id);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('click', () => {
+        const expanded = description.hidden;
+        description.hidden = !expanded;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.textContent = expanded ? 'Recolher descrição' : 'Expandir descrição';
+      });
+
+      item.append(toggle, description);
+    }
+
+    testCasesList.appendChild(item);
+  }
+}
+
+function renderRequirements(requirements = null) {
+  requirementsList.replaceChildren();
+  requirementsCard.classList.toggle('hidden', requirements === null);
+  if (requirements === null) return;
+
+  requirementsEmpty.classList.toggle('hidden', requirements.length > 0);
+  for (const requirement of requirements) {
+    const item = document.createElement('li');
+    item.className = 'requirements-list__item';
+
+    const source = document.createElement('p');
+    source.className = 'requirements-list__source';
+    const page = Number.isInteger(requirement.page) && requirement.page >= 0
+      ? `Página ${requirement.page + 1}`
+      : 'Página não informada';
+    source.textContent = `Collection: ${requirement.collection} · ${page}`;
+
+    const content = document.createElement('p');
+    content.className = 'requirements-list__content';
+    content.textContent = requirement.content;
+
+    item.append(source, content);
+    requirementsList.appendChild(item);
+  }
+}
+
+function renderResult(data, { checkTestCases = false, checkDocuments = false } = {}) {
+  const showRequirements = checkDocuments && consultarDocumentosInput.checked;
+  renderRequirements(showRequirements ? (data.consulted_requirements ?? []) : null);
+
+  const showTestCases = checkTestCases && consultarCasosDeTestesInput.checked;
+  renderTestCases(showTestCases ? (data.consulted_test_cases ?? []) : null);
+
   resultType.textContent = data.ticket_type || 'Ticket';
   resultTitle.textContent = data.ticket_title || `#${data.ticket_id}`;
   resultId.textContent = `#${data.ticket_id}`;
@@ -120,69 +198,8 @@ function renderResult(data) {
     questionsSection.classList.add('hidden');
   }
 
-  requirementsList.innerHTML = '';
-  if (data.consulted_requirements && data.consulted_requirements.length) {
-    data.consulted_requirements.forEach(requirement => {
-      const li = document.createElement('li');
-      li.className = 'requirements-list__item';
-
-      const source = document.createElement('div');
-      source.className = 'requirements-list__source';
-      const page = requirement.page ? ` · Página ${requirement.page}` : '';
-      source.textContent = `${requirement.collection}${page}`;
-
-      const content = document.createElement('p');
-      content.className = 'requirements-list__content';
-      content.textContent = requirement.content;
-
-      li.append(source, content);
-      requirementsList.appendChild(li);
-    });
-    requirementsSection.classList.remove('hidden');
-  } else {
-    requirementsSection.classList.add('hidden');
-  }
-
-  testCasesList.innerHTML = '';
-  if (data.test_case_coverage || (data.consulted_test_cases && data.consulted_test_cases.length)) {
-    testCaseCoverage.textContent = data.test_case_coverage || 'Casos candidatos recuperados; revise os passos para confirmar a cobertura.';
-    if (data.consulted_test_cases && data.consulted_test_cases.length) {
-      data.consulted_test_cases.forEach(testCase => {
-        const li = document.createElement('li');
-        li.className = 'test-cases-list__item';
-
-        const heading = document.createElement('div');
-        heading.className = 'test-cases-list__title';
-        const link = document.createElement('a');
-        link.href = testCase.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = `Caso #${testCase.case_id} — ${testCase.title}`;
-        heading.appendChild(link);
-
-        const products = document.createElement('p');
-        products.className = 'test-cases-list__products';
-        products.textContent = testCase.products && testCase.products.length
-          ? `Produtos: ${testCase.products.join(', ')}`
-          : '';
-
-        const content = document.createElement('p');
-        content.className = 'test-cases-list__content';
-        content.textContent = testCase.content;
-
-        li.append(heading, products, content);
-        testCasesList.appendChild(li);
-      });
-    } else {
-      const empty = document.createElement('li');
-      empty.className = 'test-cases-list__empty';
-      empty.textContent = 'Nenhum caso de teste relevante foi encontrado no índice.';
-      testCasesList.appendChild(empty);
-    }
-    testCasesSection.classList.remove('hidden');
-  } else {
-    testCasesSection.classList.add('hidden');
-  }
+  testCaseCoverage.textContent = data.test_case_coverage || '';
+  testCasesSection.classList.toggle('hidden', !data.test_case_coverage);
 
   resultCard.classList.remove('hidden');
   resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -258,6 +275,10 @@ form.addEventListener('submit', async (e) => {
     return;
   }
 
+  const checkTestCases = consultarCasosDeTestesInput.checked;
+  const checkDocuments = consultarDocumentosInput.checked;
+  renderTestCases();
+  renderRequirements();
   setLoading(true);
   try {
     const res = await fetch(`${API_BASE}/evaluate`, {
@@ -265,8 +286,8 @@ form.addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ticket_id: ticketId,
-        check_documents: consultarDocumentosInput.checked,
-        check_test_cases: consultarCasosDeTestesInput.checked,
+        check_documents: checkDocuments,
+        check_test_cases: checkTestCases,
       }),
     });
 
@@ -282,7 +303,7 @@ form.addEventListener('submit', async (e) => {
     }
 
     const data = await res.json();
-    renderResult(data);
+    renderResult(data, { checkTestCases, checkDocuments });
     await loadHistory();
   } catch (err) {
     showError('Não foi possível conectar ao servidor. Tente novamente.');
@@ -294,6 +315,12 @@ form.addEventListener('submit', async (e) => {
 
 // ── Refresh history button ────────────────────────────────────────────────────
 refreshBtn.addEventListener('click', loadHistory);
+consultarDocumentosInput.addEventListener('change', () => {
+  if (!consultarDocumentosInput.checked) renderRequirements();
+});
+consultarCasosDeTestesInput.addEventListener('change', () => {
+  if (!consultarCasosDeTestesInput.checked) renderTestCases();
+});
 
 // ── Initial load ──────────────────────────────────────────────────────────────
 loadHistory();

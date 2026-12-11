@@ -71,6 +71,7 @@ Cobertura por casos de teste:
 - Compare o cenário, as pré-condições, os passos e os resultados esperados; não considere similaridade semântica como prova de cobertura.
 - Se a busca não retornar casos, informe que não há evidência suficiente para confirmar cobertura.
 - Quando a consulta não for solicitada, retorne null em "test_case_coverage".
+- Quando o campo Resultado Esperado, verifique se o campo do step já é suficiente para inferir o que se espera.
 
 Para Funcionalidades Críticas TMDS:
 - Verifique se o impacto operacional está descrito.
@@ -111,7 +112,9 @@ class TicketEvaluatorAgent(AgentInterface):
         settings = get_settings()
         base_url = settings.local_models_base_url if settings.use_local_models else None
         self._model_name = (
-            settings.local_model_name if settings.use_local_models else settings.openai_model
+            settings.local_model_name
+            if settings.use_local_models
+            else settings.openai_model
         )
 
         if os.environ.get("USE_LOCAL_MODELS") == "true":
@@ -128,7 +131,7 @@ class TicketEvaluatorAgent(AgentInterface):
                 api_key=SecretStr(settings.openai_api_key),
                 base_url=base_url,
                 temperature=0,
-                reasoning=False
+                reasoning=False,
             )
         parser = PydanticOutputParser(pydantic_object=AIEvaluationResult)
         prompt = ChatPromptTemplate.from_messages(
@@ -147,7 +150,7 @@ class TicketEvaluatorAgent(AgentInterface):
             ]
         )
         self._format_instructions = parser.get_format_instructions()
-        self._chain = prompt | chat_model        
+        self._chain = prompt | chat_model
 
     async def run_agent(
         self,

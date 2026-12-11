@@ -109,7 +109,7 @@ input { font: inherit; }
   padding: 28px 28px;
   box-shadow: var(--shadow-sm);
 }
-.panel--main .card + .card { margin-top: 20px; }
+.panel .card + .card { margin-top: 20px; }
 .card__title {
   font-size: 1.05rem;
   font-weight: 700;
@@ -194,6 +194,7 @@ input { font: inherit; }
   list-style: none;
 }
 .requirements-list__item {
+  overflow-wrap: anywhere;
   padding: 10px 12px;
   border-left: 3px solid var(--color-primary);
   border-radius: var(--radius-sm);
@@ -224,23 +225,14 @@ input { font: inherit; }
   border-left: 3px solid var(--color-success);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
-}
-.test-cases-list__title {
-  margin-bottom: 4px;
   font-size: .85rem;
-  font-weight: 700;
-  color: var(--color-primary);
+  overflow-wrap: anywhere;
 }
-.test-cases-list__title a { text-decoration: underline; }
-.test-cases-list__products,
-.test-cases-list__empty {
-  margin-bottom: 4px;
-  font-size: .75rem;
-  color: var(--color-text-soft);
+.test-cases-list__toggle,
+.test-cases-list__description {
+  margin-top: 8px;
 }
-.test-cases-list__content {
-  font-size: .85rem;
-  line-height: 1.5;
+.test-cases-list__description {
   white-space: pre-wrap;
 }
 
