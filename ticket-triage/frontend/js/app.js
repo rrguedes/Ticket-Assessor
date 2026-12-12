@@ -14,6 +14,9 @@ const submitBtn = document.getElementById('submit-btn');
 const btnLabel = document.getElementById('btn-label');
 const btnSpinner = document.getElementById('btn-spinner');
 const errorMsg = document.getElementById('error-msg');
+const cancelEvaluation = document.getElementById('cancel-evaluation');
+const evaluationStatus = document.getElementById('evaluation-status');
+let activeEvaluation = null;
 
 const resultCard = document.getElementById('result-card');
 const scoreCircle = document.getElementById('score-circle');
@@ -25,6 +28,7 @@ const resultTitle = document.getElementById('result-title');
 const resultId = document.getElementById('result-id');
 const resultState = document.getElementById('result-state');
 const resultFeedback = document.getElementById('result-feedback');
+const resultFeedbackHeading = document.getElementById('result-feedback-heading');
 
 const strengthsSection = document.getElementById('strengths-section');
 const strengthsList = document.getElementById('strengths-list');
@@ -71,6 +75,7 @@ function setLoading(loading) {
   submitBtn.disabled = loading;
   btnLabel.textContent = loading ? 'Analisando…' : 'Analisar Ticket';
   btnSpinner.classList.toggle('hidden', !loading);
+  cancelEvaluation.classList.toggle('hidden', !loading);
 }
 
 function showError(msg) {
@@ -201,8 +206,10 @@ function renderResult(data, { checkTestCases = false, checkDocuments = false } =
   testCaseCoverage.textContent = data.test_case_coverage || '';
   testCasesSection.classList.toggle('hidden', !data.test_case_coverage);
 
-  resultCard.classList.remove('hidden');
-  resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const wasStreaming = resultCard.classList.contains('card--streaming');
+  resultCard.classList.remove('hidden', 'card--streaming');
+  resultFeedbackHeading.textContent = 'Avaliação';
+  if (!wasStreaming) resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ── Render history ────────────────────────────────────────────────────────────
@@ -260,8 +267,30 @@ async function loadHistory() {
 }
 
 // ── Form submit ───────────────────────────────────────────────────────────────
+async function* readEvaluationEvents(body) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (pending + value).split('\n');
+      pending = lines.pop();
+      for (const line of lines) {
+        if (line.trim()) yield JSON.parse(line);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+cancelEvaluation.addEventListener('click', () => activeEvaluation?.abort());
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (activeEvaluation) return;
   clearError();
 
   const ticketId = ticketInput.value.trim();
@@ -279,11 +308,17 @@ form.addEventListener('submit', async (e) => {
   const checkDocuments = consultarDocumentosInput.checked;
   renderTestCases();
   renderRequirements();
+  resultCard.classList.add('hidden');
+  const controller = new AbortController();
+  activeEvaluation = controller;
+  evaluationStatus.textContent = 'Iniciando avaliação…';
+  evaluationStatus.classList.remove('hidden');
   setLoading(true);
   try {
-    const res = await fetch(`${API_BASE}/evaluate`, {
+    const res = await fetch(`${API_BASE}/evaluate/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         ticket_id: ticketId,
         check_documents: checkDocuments,
@@ -302,13 +337,43 @@ form.addEventListener('submit', async (e) => {
       return;
     }
 
-    const data = await res.json();
-    renderResult(data, { checkTestCases, checkDocuments });
-    await loadHistory();
+    if (res.body) {
+      for await (const event of readEvaluationEvents(res.body)) {
+        if (event.type === 'status') {
+          evaluationStatus.textContent = event.data;
+        } else if (event.type === 'preview') {
+          resultFeedback.textContent = event.data;
+          if (resultCard.classList.contains('hidden')) {
+            resultFeedbackHeading.textContent = 'Avaliação em andamento';
+            resultCard.classList.add('card--streaming');
+            resultCard.classList.remove('hidden');
+            resultFeedbackHeading.scrollIntoView({ block: 'nearest' });
+          }
+        } else if (event.type === 'error') {
+          showError(event.data);
+          return;
+        } else if (event.type === 'result') {
+          renderResult(event.data, { checkTestCases, checkDocuments });
+          void loadHistory();
+          return;
+        }
+      }
+    }
+    showError('A conexão foi encerrada antes de receber a avaliação.');
   } catch (err) {
-    showError('Não foi possível conectar ao servidor. Tente novamente.');
-    console.error(err);
+    if (!controller.signal.aborted) {
+      showError('A comunicação com o servidor falhou. Tente novamente.');
+      console.error(err);
+    }
   } finally {
+    activeEvaluation = null;
+    evaluationStatus.classList.toggle('hidden', !controller.signal.aborted);
+    evaluationStatus.textContent = controller.signal.aborted ? 'Avaliação cancelada.' : '';
+    if (resultCard.classList.contains('card--streaming')) {
+      resultCard.classList.add('hidden');
+      resultCard.classList.remove('card--streaming');
+      resultFeedback.textContent = '';
+    }
     setLoading(false);
   }
 });

@@ -1,11 +1,9 @@
 """Agente que reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-from langchain_ollama import ChatOllama
-from langchain.agents import create_agent
-
-from app.config import get_settings
 from app.services.interfaces import AgentInterface
 from app.services.utils.ticket_utils import normalize_ticket, TicketData
+from app.services.agent.chat import chat_model
+from langchain.agents import create_agent
 
 
 class TicketSummarizerAgent(AgentInterface):
@@ -23,17 +21,7 @@ class TicketSummarizerAgent(AgentInterface):
 
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
-        settings = get_settings()
-        model = (
-            ChatOllama(
-                model=settings.local_model_name,
-                base_url=settings.local_models_base_url,
-                reasoning=False,
-                temperature=0,
-            )
-            if settings.use_local_models
-            else f"openai:{settings.openai_model}"
-        )
+        model = chat_model()
         agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
 
         ticket_text = normalize_ticket(ticket)
@@ -47,6 +35,13 @@ class TicketSummarizerAgent(AgentInterface):
                 ]
             }
         )
+        self._benchmark_model(
+            model_name=model if isinstance(model, str) else model.model,
+            num_threads=model.num_threads if hasattr(model, "num_threads") else -1,
+            num_ctx=model.num_ctx if hasattr(model, "num_ctx") else 4096,
+            reasoning=model.reasoning if hasattr(model, "reasoning") else False,
+            response=response,
+        )
         message = response["messages"][-1]
         summary = message.text.strip()
         if not summary:
@@ -54,3 +49,41 @@ class TicketSummarizerAgent(AgentInterface):
                 "O modelo retornou uma resposta sem texto para o resumo."
             )
         return summary
+
+    def _benchmark_model(
+        self,
+        model_name: str,
+        num_threads,
+        num_ctx: int,
+        reasoning: bool,
+        response: dict,
+    ) -> None:
+        ai_message = response["messages"][-1]
+        metadada = (
+            ai_message.response_metadata
+            if hasattr(ai_message, "response_metadata")
+            else {}
+        )
+        """Apresenta informações de benchmark do modelo para o agente de sumarização."""
+        print("Benchmark Model:", model_name)
+        print("Num Threads:", num_threads)
+        print("Num Context:", num_ctx)
+        print("Reasoning:", reasoning)
+        print(f"-" * 50)
+        print(
+            "Load Duration:", int(metadada.get("load_duration", "N/A")) / 1e9, "seconds"
+        )
+        print(
+            "Prompt Eval Duration:",
+            int(metadada.get("prompt_eval_duration", "N/A")) / 1e9,
+            "seconds",
+        )
+        print(
+            "Eval Duration:", int(metadada.get("eval_duration", "N/A")) / 1e9, "seconds"
+        )
+        print(
+            "Total Duration:",
+            int(metadada.get("total_duration", "N/A")) / 1e9,
+            "seconds",
+        )
+        print("Eval Counts:", metadada.get("eval_count", "N/A"))

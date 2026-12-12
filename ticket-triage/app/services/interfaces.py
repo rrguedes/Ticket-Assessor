@@ -9,6 +9,7 @@ implements an interface must be transparently replaceable.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import AsyncGenerator
 from typing import List, Tuple
 
 from langchain_core.documents import Document
@@ -44,6 +45,24 @@ class AgentInterface(ABC):
 
     @abstractmethod
     def run_agent() -> str: ...
+
+
+class StreamingEvaluatorInterface(AgentInterface):
+    @abstractmethod
+    async def run_agent(
+        self,
+        ticket_text: str,
+        requirements_context: str | None = None,
+        test_cases_context: str | None = None,
+    ) -> AIEvaluationResult: ...
+
+    @abstractmethod
+    def stream_evaluation(
+        self,
+        ticket_text: str,
+        requirements_context: str | None = None,
+        test_cases_context: str | None = None,
+    ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 
 class RequirementsRetrieverInterface(ABC):

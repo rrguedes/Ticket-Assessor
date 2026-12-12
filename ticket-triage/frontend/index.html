@@ -56,13 +56,15 @@
             <span id="btn-label">Analisar Ticket</span>
             <span id="btn-spinner" class="spinner hidden" aria-hidden="true"></span>
           </button>
+          <button class="btn btn--ghost hidden" type="button" id="cancel-evaluation">Cancelar</button>
+          <p id="evaluation-status" class="hidden" role="status"></p>
           <p id="error-msg" class="error-msg hidden" role="alert"></p>
         </form>
       </div>
 
       <!-- Results (hidden until first evaluation) -->
       <div class="card card--result hidden" id="result-card">
-        <div class="result-header">
+        <div class="result-header result-final">
           <div class="result-header__meta">
             <span class="result-header__type" id="result-type"></span>
             <h2 class="result-header__title" id="result-title"></h2>
@@ -83,16 +85,16 @@
         </div>
 
         <div class="result-section">
-          <h3 class="result-section__heading">Avaliação</h3>
+          <h3 class="result-section__heading" id="result-feedback-heading">Avaliação</h3>
           <p class="result-section__text" id="result-feedback"></p>
         </div>
 
-        <div class="result-section" id="strengths-section">
+        <div class="result-section result-final" id="strengths-section">
           <h3 class="result-section__heading">Pontos Positivos</h3>
           <ul class="chip-list" id="strengths-list"></ul>
         </div>
 
-        <div class="result-section" id="questions-section">
+        <div class="result-section result-final" id="questions-section">
           <div class="questions-banner">
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fill-rule="evenodd"
@@ -103,11 +105,11 @@
           </div>
           <ol class="questions-list" id="questions-list"></ol>
         </div>
-        <div class="result-section hidden" id="test-cases-section">
+        <div class="result-section result-final hidden" id="test-cases-section">
           <h3 class="result-section__heading">Cobertura por Casos de Teste</h3>
           <p class="result-section__text test-case-coverage" id="test-case-coverage"></p>
         </div>
-        <div class="verdict-section">
+        <div class="verdict-section result-final">
           <h3 class="verdict-section__heading">Veredito Final</h3>
           <p class="verdict-section__text" id="result-verdict"></p>
         </div>

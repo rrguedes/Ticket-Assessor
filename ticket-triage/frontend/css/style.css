@@ -377,6 +377,8 @@ input { font: inherit; }
   margin-bottom: 8px;
 }
 .result-section__text { font-size: .9rem; line-height: 1.65; color: var(--color-text); }
+.card--streaming .result-final { display: none; }
+#result-feedback { white-space: pre-wrap; }
 
 /* ── Chip list (strengths) ─────────────────────────────────────────────────── */
 .chip-list {

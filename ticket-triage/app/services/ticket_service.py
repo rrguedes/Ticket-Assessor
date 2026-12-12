@@ -8,7 +8,11 @@ pushed to the concrete implementations injected at construction time.
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
+
 from langchain_core.documents import Document
+from starlette.concurrency import run_in_threadpool
 
 from app.schemas.ticket import (
     EvaluationResponse,
@@ -20,6 +24,7 @@ from app.services.interfaces import (
     AgentInterface,
     EvaluationRepositoryInterface,
     RequirementsRetrieverInterface,
+    StreamingEvaluatorInterface,
     TestCaseRetrieverInterface,
     TicketFetcherInterface,
 )
@@ -38,7 +43,7 @@ class TicketTriageService:
     def __init__(
         self,
         ticket_fetcher: TicketFetcherInterface,
-        ai_evaluator: AgentInterface,
+        ai_evaluator: StreamingEvaluatorInterface,
         summarizer: AgentInterface,
         evaluation_repo: EvaluationRepositoryInterface,
         requirements_retriever: RequirementsRetrieverInterface | None = None,
@@ -57,17 +62,42 @@ class TicketTriageService:
         check_documents: bool = False,
         check_test_cases: bool = False,
     ) -> EvaluationResponse:
-        """Fetch, evaluate, persist and return the evaluation for *ticket_id*."""
+        async with aclosing(
+            self._evaluate(ticket_id, check_documents, check_test_cases, stream=False)
+        ) as events:
+            async for _, payload in events:
+                if isinstance(payload, EvaluationResponse):
+                    return payload
+        raise RuntimeError("Evaluation ended without a saved result.")
+
+    def stream_evaluation(
+        self,
+        ticket_id: str,
+        check_documents: bool = False,
+        check_test_cases: bool = False,
+    ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
+        return self._evaluate(ticket_id, check_documents, check_test_cases, stream=True)
+
+    async def _evaluate(
+        self,
+        ticket_id: str,
+        check_documents: bool,
+        check_test_cases: bool,
+        *,
+        stream: bool,
+    ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
+        yield "status", "Buscando ticket no Azure DevOps…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
 
-        # Test
         ticket_text = self._summarizer.run_agent(ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []
         test_cases_context = None
         if check_documents and self._requirements_retriever is not None:
-            requirement_documents = self._requirements_retriever.search(
+            yield "status", "Consultando requisitos…"
+            requirement_documents = await run_in_threadpool(
+                self._requirements_retriever.search,
                 self._build_requirements_query(ticket_data), k=3
             )
             requirements_context = self._format_requirements_context(
@@ -79,7 +109,9 @@ class TicketTriageService:
                 raise RuntimeError(
                     "O serviço de busca dos casos de teste não está configurado."
                 )
-            test_cases = self._test_case_retriever.search(
+            yield "status", "Consultando casos de teste…"
+            test_cases = await run_in_threadpool(
+                self._test_case_retriever.search,
                 self._build_test_cases_query(ticket_data), k=3
             )
             test_cases_context = self._format_test_cases_context(test_cases)
@@ -89,11 +121,25 @@ class TicketTriageService:
             evaluation_context["requirements_context"] = requirements_context
         if test_cases_context is not None:
             evaluation_context["test_cases_context"] = test_cases_context
-        ai_result = await self._ai_evaluator.run_agent(
-            ticket_text,
-            **evaluation_context,
+        yield "status", "Gerando avaliação…"
+        if stream:
+            ai_result = None
+            async with aclosing(
+                self._ai_evaluator.stream_evaluation(ticket_text, **evaluation_context)
+            ) as events:
+                async for event in events:
+                    if isinstance(event, str):
+                        yield "preview", event
+                    else:
+                        ai_result = event
+            if ai_result is None:
+                raise RuntimeError("Evaluation stream ended without a result.")
+        else:
+            ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
+        yield "status", "Salvando avaliação…"
+        saved_evaluation = await run_in_threadpool(
+            self._evaluation_repo.save_evaluation, ticket_data, ai_result
         )
-        saved_evaluation = self._evaluation_repo.save_evaluation(ticket_data, ai_result)
         response_updates = {}
         if requirement_documents:
             response_updates["consulted_requirements"] = self._serialize_requirements(
@@ -109,7 +155,7 @@ class TicketTriageService:
             response_updates["consulted_test_cases"] = self._serialize_test_cases(
                 test_cases
             )
-        return (
+        yield "result", (
             saved_evaluation.model_copy(update=response_updates)
             if response_updates
             else saved_evaluation

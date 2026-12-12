@@ -5,12 +5,19 @@ Single Responsibility: only maps HTTP requests to service calls and formats resp
 
 from __future__ import annotations
 
+import json
+import logging
+from contextlib import aclosing
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database.connection import get_db
+from app.database.connection import SessionLocal, get_db
 from app.schemas.ticket import (
     EvaluateTicketRequest,
     EvaluationListResponse,
@@ -25,6 +32,7 @@ from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
+logger = logging.getLogger(__name__)
 # Full paths: /triage/tickets/evaluate, /triage/tickets/evaluations, …
 
 
@@ -83,6 +91,49 @@ async def evaluate_ticket(
         )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.post(
+    "/evaluate/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/x-ndjson": {}}}},
+)
+async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResponse:
+    """Stream status, feedback previews, and the saved ticket evaluation."""
+
+    async def events():
+        try:
+            # FastAPI 0.115 closes yield dependencies before streaming the body.
+            with SessionLocal() as db:
+                service = await run_in_threadpool(_get_service, db)
+                evaluation = service.stream_evaluation(
+                    form.ticket_id,
+                    check_documents=form.check_documents,
+                    check_test_cases=form.check_test_cases,
+                )
+                async with aclosing(evaluation):
+                    async for event_type, payload in evaluation:
+                        data = (
+                            payload.model_dump(mode="json")
+                            if isinstance(payload, EvaluationResponse)
+                            else payload
+                        )
+                        yield json.dumps({"type": event_type, "data": data}) + "\n"
+        except Exception as exc:
+            logger.exception("Ticket evaluation stream failed")
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+                message = f"Ticket #{form.ticket_id} não encontrado no Azure DevOps."
+            else:
+                message = "Não foi possível concluir a avaliação. Tente novamente."
+            yield json.dumps({"type": "error", "data": message}) + "\n"
+
+    body = events()
+    return StreamingResponse(
+        body,
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        background=BackgroundTask(body.aclose),
+    )
 
 
 @router.get("/evaluations", response_model=EvaluationListResponse)

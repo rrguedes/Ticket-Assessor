@@ -3,19 +3,17 @@ Ticket evaluator — concrete implementation of AIEvaluatorInterface.
 Single Responsibility: only evaluates tickets through a LangChain chat model.
 """
 
-import json
-import os
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 
 from dotenv import load_dotenv
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_ollama import ChatOllama
-from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
+from pydantic_core import from_json
 
-from app.config import get_settings
-from app.schemas.ticket import AIEvaluationResult, TicketData
-from app.services.interfaces import AgentInterface
+from app.schemas.ticket import AIEvaluationResult
+from app.services.interfaces import StreamingEvaluatorInterface
+from app.services.agent.chat import chat_model
 
 load_dotenv()
 _OUTPUT_SCHEMA = """
@@ -102,41 +100,18 @@ similaridade como prova de cobertura. Não invente detalhes nem infle a pontuaç
 avaliação anterior já estiver precisa e completa, retorne-a sem alterações."""
 
 
-class TicketEvaluatorAgent(AgentInterface):
+class TicketEvaluatorAgent(StreamingEvaluatorInterface):
     """Evaluates tickets with LangChain and an OpenAI-compatible chat model."""
 
-    def __init__(self) -> None:
-        pass
-
-    async def _generate_chain(self):
-        settings = get_settings()
-        base_url = settings.local_models_base_url if settings.use_local_models else None
-        self._model_name = (
-            settings.local_model_name
-            if settings.use_local_models
-            else settings.openai_model
-        )
-
-        if os.environ.get("USE_LOCAL_MODELS") == "true":
-            chat_model = ChatOllama(
-                model=self._model_name,
-                base_url=base_url,
-                temperature=0,
-                format="json",
-                reasoning=False,
-            )
-        else:
-            chat_model = ChatOpenAI(
-                model=self._model_name,
-                api_key=SecretStr(settings.openai_api_key),
-                base_url=base_url,
-                temperature=0,
-                reasoning=False,
-            )
+    def _generate_chain(self):
         parser = PydanticOutputParser(pydantic_object=AIEvaluationResult)
         prompt = ChatPromptTemplate.from_messages(
             [
-                ("system", "{system_prompt}\n\n{format_instructions}"),
+                (
+                    "system",
+                    "{system_prompt}\n\n{format_instructions}\n"
+                    "No objeto JSON, escreva o campo feedback primeiro, antes dos demais campos.",
+                ),
                 (
                     "human",
                     (
@@ -149,8 +124,7 @@ class TicketEvaluatorAgent(AgentInterface):
                 ),
             ]
         )
-        self._format_instructions = parser.get_format_instructions()
-        self._chain = prompt | chat_model
+        return prompt | chat_model(), parser.get_format_instructions()
 
     async def run_agent(
         self,
@@ -158,40 +132,66 @@ class TicketEvaluatorAgent(AgentInterface):
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
     ) -> AIEvaluationResult:
+        async with aclosing(
+            self.stream_evaluation(ticket_text, requirements_context, test_cases_context)
+        ) as events:
+            async for event in events:
+                if isinstance(event, AIEvaluationResult):
+                    return event
+        raise RuntimeError("Evaluation stream ended without a result.")
+
+    async def stream_evaluation(
+        self,
+        ticket_text: str,
+        requirements_context: str | None = None,
+        test_cases_context: str | None = None,
+    ) -> AsyncGenerator[str | AIEvaluationResult, None]:
         requirements_context = requirements_context or (
             "(Nenhum requisito do modo de operação foi consultado.)"
         )
         test_cases_context = test_cases_context or (
             "(A consulta de casos de teste não foi solicitada.)"
         )
-        await self._generate_chain()
+        chain, format_instructions = self._generate_chain()
+        feedback = ""
         previous_result: AIEvaluationResult | None = None
         for iteration in range(_MAX_EVALUATION_ITERATIONS):
-            print(f"Interação {iteration + 1} de {_MAX_EVALUATION_ITERATIONS}")
-            result = await self._chain.ainvoke(
-                {
-                    "system_prompt": _SYSTEM_PROMPT,
-                    "ticket": ticket_text,
-                    "requirements_context": requirements_context,
-                    "test_cases_context": test_cases_context,
-                    "previous_evaluation": (
-                        previous_result
-                        if previous_result is not None
-                        else "(Nenhuma avaliação anterior; esta é a avaliação inicial.)"
-                    ),
-                    "iteration_instruction": (
-                        _INITIAL_ITERATION_INSTRUCTION
-                        if previous_result is None
-                        else _REFINEMENT_INSTRUCTION
-                    ),
-                    "format_instructions": self._format_instructions,
-                }
-            )
-            print(f"Resultado bruto da IA: {result}")
-            raw_content = json.loads(str(result.content))
-            current_result = AIEvaluationResult.model_validate(raw_content)
-            if previous_result is not None and current_result == previous_result:
-                return current_result
+            inputs = {
+                "system_prompt": _SYSTEM_PROMPT,
+                "ticket": ticket_text,
+                "requirements_context": requirements_context,
+                "test_cases_context": test_cases_context,
+                "previous_evaluation": (
+                    previous_result
+                    if previous_result is not None
+                    else "(Nenhuma avaliação anterior; esta é a avaliação inicial.)"
+                ),
+                "iteration_instruction": (
+                    _INITIAL_ITERATION_INSTRUCTION
+                    if previous_result is None
+                    else _REFINEMENT_INSTRUCTION
+                ),
+                "format_instructions": format_instructions,
+            }
+            content = ""
+            async with aclosing(chain.astream(inputs)) as chunks:
+                async for chunk in chunks:
+                    text = chunk.text
+                    if not text:
+                        continue
+                    content += text
+                    if iteration != _MAX_EVALUATION_ITERATIONS - 1:
+                        continue
+                    try:
+                        partial = from_json(content, allow_partial="trailing-strings")
+                    except ValueError:
+                        continue
+                    preview = partial.get("feedback") if isinstance(partial, dict) else None
+                    if isinstance(preview, str) and preview != feedback:
+                        feedback = preview
+                        yield feedback
+            current_result = AIEvaluationResult.model_validate_json(content)
+            if current_result == previous_result:
+                break
             previous_result = current_result
-        assert previous_result is not None
-        return previous_result
+        yield current_result
