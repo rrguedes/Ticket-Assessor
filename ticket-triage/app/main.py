@@ -13,9 +13,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 # ── Create tables (idempotent) ────────────────────────────────────────────────
-Base.metadata.create_all(bind=engine)
+with engine.begin() as connection:
+    Base.metadata.create_all(bind=connection)
+    # Existing databases need the new columns because create_all only creates tables.
+    connection.execute(text("""
+        ALTER TABLE ticket_evaluations
+            ADD COLUMN IF NOT EXISTS test_case_coverage TEXT,
+            ADD COLUMN IF NOT EXISTS consulted_test_cases JSON NOT NULL DEFAULT '[]',
+            ADD COLUMN IF NOT EXISTS consulted_requirements JSON NOT NULL DEFAULT '[]'
+    """))
 
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(

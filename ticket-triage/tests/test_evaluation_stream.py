@@ -7,11 +7,17 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.documents import Document
 from langchain_core.messages import AIMessageChunk
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.api.routes import tickets
+from app.database.connection import Base
 from app.schemas.ticket import AIEvaluationResult, EvaluateTicketRequest, EvaluationResponse
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
+from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.ticket_service import TicketTriageService
 
 
@@ -113,3 +119,58 @@ async def test_existing_service_method_returns_saved_response(monkeypatch, strea
     monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
     assert await service.evaluate_ticket("12345") == saved
     repo.save_evaluation.assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_cases_found", [True, False])
+async def test_history_restores_saved_evaluation_context(
+    monkeypatch, sample_ticket, test_cases_found
+):
+    evaluator = TicketEvaluatorAgent()
+    result = AIEvaluationResult(score=8, feedback="Avaliação.", verdict="Pronto.")
+
+    async def chunks(_):
+        yield AIMessageChunk(content=result.model_dump_json())
+
+    monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    try:
+        Base.metadata.create_all(engine)
+        with Session(engine) as session:
+            service = TicketTriageService(
+                ticket_fetcher=AsyncMock(fetch_ticket=AsyncMock(return_value=sample_ticket)),
+                ai_evaluator=evaluator,
+                summarizer=Mock(run_agent=Mock(return_value="Resumo")),
+                evaluation_repo=PostgreSQLEvaluationRepository(session),
+                requirements_retriever=Mock(search=Mock(return_value=[
+                    Document(page_content="Requisito consultado.", metadata={"page": 2}),
+                ])),
+                test_case_retriever=Mock(search=Mock(return_value=[
+                    {"case_id": 42, "content": "Caso consultado."},
+                ] if test_cases_found else [])),
+            )
+            events = [
+                event async for event in service.stream_evaluation(
+                    sample_ticket.ticket_id, check_documents=True, check_test_cases=True
+                )
+            ]
+        with Session(engine) as session:
+            repo = PostgreSQLEvaluationRepository(session)
+            history, total = repo.get_evaluations()
+            assert total == 1
+            assert repo.get_evaluations_by_ticket_id(sample_ticket.ticket_id) == history
+            saved = history[0]
+            assert events[-1] == ("result", saved)
+            assert saved.consulted_requirements[0].content == "Requisito consultado."
+            if test_cases_found:
+                assert saved.consulted_test_cases[0].case_id == 42
+                assert "não forneceu uma conclusão" in saved.test_case_coverage
+            else:
+                assert saved.consulted_test_cases == []
+                assert "Nenhum caso relevante" in saved.test_case_coverage
+    finally:
+        engine.dispose()

@@ -136,30 +136,23 @@ class TicketTriageService:
                 raise RuntimeError("Evaluation stream ended without a result.")
         else:
             ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
-        yield "status", "Salvando avaliação…"
-        saved_evaluation = await run_in_threadpool(
-            self._evaluation_repo.save_evaluation, ticket_data, ai_result
-        )
-        response_updates = {}
-        if requirement_documents:
-            response_updates["consulted_requirements"] = self._serialize_requirements(
-                requirement_documents
-            )
+        coverage = None
         if check_test_cases:
-            response_updates["test_case_coverage"] = ai_result.test_case_coverage or (
+            coverage = ai_result.test_case_coverage or (
                 "Nenhum caso relevante foi encontrado no RAG; não há evidência "
                 "suficiente para confirmar cobertura."
                 if not test_cases
                 else "A IA não forneceu uma conclusão de cobertura para os casos recuperados."
             )
-            response_updates["consulted_test_cases"] = self._serialize_test_cases(
-                test_cases
-            )
-        yield "result", (
-            saved_evaluation.model_copy(update=response_updates)
-            if response_updates
-            else saved_evaluation
+        yield "status", "Salvando avaliação…"
+        saved_evaluation = await run_in_threadpool(
+            self._evaluation_repo.save_evaluation,
+            ticket_data,
+            ai_result.model_copy(update={"test_case_coverage": coverage}),
+            consulted_requirements=self._serialize_requirements(requirement_documents),
+            consulted_test_cases=self._serialize_test_cases(test_cases),
         )
+        yield "result", saved_evaluation
 
     @staticmethod
     def _build_requirements_query(ticket_data: TicketData) -> str:

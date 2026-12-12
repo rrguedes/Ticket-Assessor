@@ -4,7 +4,7 @@ Single Responsibility: Only defines the database schema.
 """
 
 from app.database.connection import Base
-from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text
+from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, text
 from sqlalchemy.sql import func
 
 
@@ -26,3 +26,6 @@ class TicketEvaluation(Base):
     )
     verdict = Column(Text, nullable=False)
     model = Column(String(100), nullable=True)
+    test_case_coverage = Column(Text, nullable=True)
+    consulted_test_cases = Column(JSON, nullable=False, server_default=text("'[]'"))
+    consulted_requirements = Column(JSON, nullable=False, server_default=text("'[]'"))

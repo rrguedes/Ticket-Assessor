@@ -162,11 +162,11 @@ function renderRequirements(requirements = null) {
 }
 
 function renderResult(data, { checkTestCases = false, checkDocuments = false } = {}) {
-  const showRequirements = checkDocuments && consultarDocumentosInput.checked;
-  renderRequirements(showRequirements ? (data.consulted_requirements ?? []) : null);
+  const requirements = data.consulted_requirements ?? [];
+  renderRequirements(checkDocuments || requirements.length ? requirements : null);
 
-  const showTestCases = checkTestCases && consultarCasosDeTestesInput.checked;
-  renderTestCases(showTestCases ? (data.consulted_test_cases ?? []) : null);
+  const testCases = data.consulted_test_cases ?? [];
+  renderTestCases(checkTestCases || data.test_case_coverage || testCases.length ? testCases : null);
 
   resultType.textContent = data.ticket_type || 'Ticket';
   resultTitle.textContent = data.ticket_title || `#${data.ticket_id}`;
@@ -380,12 +380,6 @@ form.addEventListener('submit', async (e) => {
 
 // ── Refresh history button ────────────────────────────────────────────────────
 refreshBtn.addEventListener('click', loadHistory);
-consultarDocumentosInput.addEventListener('change', () => {
-  if (!consultarDocumentosInput.checked) renderRequirements();
-});
-consultarCasosDeTestesInput.addEventListener('change', () => {
-  if (!consultarCasosDeTestesInput.checked) renderTestCases();
-});
 
 // ── Initial load ──────────────────────────────────────────────────────────────
 loadHistory();

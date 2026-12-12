@@ -14,7 +14,13 @@ from typing import List, Tuple
 
 from langchain_core.documents import Document
 
-from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
+from app.schemas.ticket import (
+    AIEvaluationResult,
+    EvaluationResponse,
+    RequirementExcerpt,
+    TestCaseExcerpt,
+    TicketData,
+)
 
 
 class TicketFetcherInterface(ABC):
@@ -88,7 +94,12 @@ class EvaluationRepositoryInterface(ABC):
 
     @abstractmethod
     def save_evaluation(
-        self, ticket_data: TicketData, evaluation: AIEvaluationResult
+        self,
+        ticket_data: TicketData,
+        evaluation: AIEvaluationResult,
+        *,
+        consulted_requirements: list[RequirementExcerpt] | None = None,
+        consulted_test_cases: list[TestCaseExcerpt] | None = None,
     ) -> EvaluationResponse:
         """Persist a new evaluation and return the saved record."""
         ...

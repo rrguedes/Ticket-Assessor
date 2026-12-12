@@ -10,7 +10,13 @@ from __future__ import annotations
 from typing import List, Tuple
 
 from app.database.models import TicketEvaluation
-from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
+from app.schemas.ticket import (
+    AIEvaluationResult,
+    EvaluationResponse,
+    RequirementExcerpt,
+    TestCaseExcerpt,
+    TicketData,
+)
 from app.services.interfaces import EvaluationRepositoryInterface
 from sqlalchemy.orm import Session
 
@@ -22,7 +28,12 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         self._db = db
 
     def save_evaluation(
-        self, ticket_data: TicketData, evaluation: AIEvaluationResult
+        self,
+        ticket_data: TicketData,
+        evaluation: AIEvaluationResult,
+        *,
+        consulted_requirements: list[RequirementExcerpt] | None = None,
+        consulted_test_cases: list[TestCaseExcerpt] | None = None,
     ) -> EvaluationResponse:
         record = TicketEvaluation(
             ticket_id=ticket_data.ticket_id,
@@ -36,6 +47,13 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
             additional_questions=evaluation.additional_questions,
             verdict=evaluation.verdict,
             model=evaluation.model,
+            test_case_coverage=evaluation.test_case_coverage,
+            consulted_requirements=[
+                excerpt.model_dump(mode="json") for excerpt in consulted_requirements or []
+            ],
+            consulted_test_cases=[
+                excerpt.model_dump(mode="json") for excerpt in consulted_test_cases or []
+            ],
         )
         self._db.add(record)
         self._db.commit()
