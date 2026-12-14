@@ -15,8 +15,8 @@ def chat_model():
         else settings.openai_model
     )
     reasoning = False
-    num_threads = -1
-    num_ctx = 4096
+    num_threads = 8
+    num_ctx = 32768
     if os.environ.get("USE_LOCAL_MODELS") == "true":
         chat_model = ChatOllama(
             model=_model_name,
@@ -24,6 +24,7 @@ def chat_model():
             temperature=0,
             format="json",
             reasoning=reasoning,
+            num_threads=num_threads,
             num_ctx=num_ctx,
             keep_alive=-1,
         )
