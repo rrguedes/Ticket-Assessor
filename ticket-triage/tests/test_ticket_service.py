@@ -218,6 +218,75 @@ async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
 
 
 @pytest.mark.asyncio
+async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
+    mock_fetcher,
+    mock_repo,
+    sample_ticket,
+):
+    evaluator = AsyncMock()
+    evaluator.run_agent.return_value = AIEvaluationResult(
+        score=8,
+        feedback="Ticket adequado.",
+        verdict="Pode ser testado.",
+    )
+    summarizer = MagicMock()
+    summarizer.run_agent.return_value = "Resumo do ticket atual."
+    defect_retriever = MagicMock()
+    defect_retriever.search.return_value = [
+        {
+            "defect_id": 88,
+            "project": "MRS",
+            "title": "Mapa não carrega no CAD",
+            "ticket_type": "Bug",
+            "state": "Closed",
+            "priority": "High",
+            "created_at": "2024-06-02T10:00:00Z",
+            "url": "https://dev.azure.com/example/MRS/_workitems/edit/88",
+            "content": "Description: O mapa fica em branco.",
+            "distance": 0.12,
+        }
+    ]
+    defect_analyzer = AsyncMock()
+    defect_analyzer.analyze.return_value = "Possivelmente relacionado; confirmar a versão."
+    mock_fetcher.fetch_ticket.return_value = sample_ticket
+    mock_repo.save_evaluation.return_value = EvaluationResponse(
+        id=1,
+        ticket_id=sample_ticket.ticket_id,
+        ticket_title=sample_ticket.title,
+        ticket_type=sample_ticket.ticket_type,
+        ticket_state=sample_ticket.state,
+        score=8,
+        feedback="Ticket adequado.",
+        strengths=[],
+        additional_questions=[],
+        evaluated_at=datetime.now(timezone.utc),
+        verdict="Pode ser testado.",
+    )
+    service = TicketTriageService(
+        ticket_fetcher=mock_fetcher,
+        ai_evaluator=evaluator,
+        summarizer=summarizer,
+        evaluation_repo=mock_repo,
+        defect_retriever=defect_retriever,
+        defect_analyzer=defect_analyzer,
+    )
+
+    await service.evaluate_ticket("12345", check_existing_defects=True)
+
+    query = defect_retriever.search.call_args.args[0]
+    assert sample_ticket.title in query
+    defect_analyzer.analyze.assert_awaited_once()
+    assert (
+        evaluator.run_agent.call_args.kwargs["existing_defects_context"]
+        .find("Possivelmente relacionado")
+        >= 0
+    )
+    saved_kwargs = mock_repo.save_evaluation.call_args.kwargs
+    assert saved_kwargs["existing_defect_analysis"].startswith("Possivelmente")
+    assert saved_kwargs["consulted_defects"][0].defect_id == 88
+
+
+@pytest.mark.asyncio
 async def test_evaluate_ticket_propagates_fetcher_exception(
     service,
     mock_fetcher,

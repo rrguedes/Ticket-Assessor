@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.schemas.ticket import (
     EvaluationResponse,
+    DefectExcerpt,
     RequirementExcerpt,
     TestCaseExcerpt,
     TicketData,
@@ -23,6 +24,8 @@ from app.schemas.ticket import (
 from app.services.interfaces import (
     AgentInterface,
     EvaluationRepositoryInterface,
+    DefectAnalyzerInterface,
+    DefectRetrieverInterface,
     RequirementsRetrieverInterface,
     StreamingEvaluatorInterface,
     TestCaseRetrieverInterface,
@@ -48,12 +51,16 @@ class TicketTriageService:
         evaluation_repo: EvaluationRepositoryInterface,
         requirements_retriever: RequirementsRetrieverInterface | None = None,
         test_case_retriever: TestCaseRetrieverInterface | None = None,
+        defect_retriever: DefectRetrieverInterface | None = None,
+        defect_analyzer: DefectAnalyzerInterface | None = None,
     ) -> None:
         self._ticket_fetcher = ticket_fetcher
         self._ai_evaluator = ai_evaluator
         self._evaluation_repo = evaluation_repo
         self._requirements_retriever = requirements_retriever
         self._test_case_retriever = test_case_retriever
+        self._defect_retriever = defect_retriever
+        self._defect_analyzer = defect_analyzer
         self._summarizer = summarizer
 
     async def evaluate_ticket(
@@ -61,9 +68,16 @@ class TicketTriageService:
         ticket_id: str,
         check_documents: bool = False,
         check_test_cases: bool = False,
+        check_existing_defects: bool = False,
     ) -> EvaluationResponse:
         async with aclosing(
-            self._evaluate(ticket_id, check_documents, check_test_cases, stream=False)
+            self._evaluate(
+                ticket_id,
+                check_documents,
+                check_test_cases,
+                check_existing_defects,
+                stream=False,
+            )
         ) as events:
             async for _, payload in events:
                 if isinstance(payload, EvaluationResponse):
@@ -75,14 +89,22 @@ class TicketTriageService:
         ticket_id: str,
         check_documents: bool = False,
         check_test_cases: bool = False,
+        check_existing_defects: bool = False,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
-        return self._evaluate(ticket_id, check_documents, check_test_cases, stream=True)
+        return self._evaluate(
+            ticket_id,
+            check_documents,
+            check_test_cases,
+            check_existing_defects,
+            stream=True,
+        )
 
     async def _evaluate(
         self,
         ticket_id: str,
         check_documents: bool,
         check_test_cases: bool,
+        check_existing_defects: bool,
         *,
         stream: bool,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
@@ -94,6 +116,9 @@ class TicketTriageService:
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []
         test_cases_context = None
+        defects: list[dict] = []
+        defect_analysis = None
+        existing_defects_context = None
         if check_documents and self._requirements_retriever is not None:
             yield "status", "Consultando requisitos…"
             requirement_documents = await run_in_threadpool(
@@ -116,11 +141,29 @@ class TicketTriageService:
             )
             test_cases_context = self._format_test_cases_context(test_cases)
 
+        if check_existing_defects:
+            if self._defect_retriever is None or self._defect_analyzer is None:
+                raise RuntimeError(
+                    "O serviço de busca e análise de defeitos não está configurado."
+                )
+            yield "status", "Consultando defeitos existentes…"
+            defects = await run_in_threadpool(
+                self._defect_retriever.search,
+                ticket_text, # self._build_test_cases_query(ticket_data),
+                k=3,
+            )
+            defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
+            existing_defects_context = self._format_defect_context(
+                defects, defect_analysis
+            )
+
         evaluation_context = {}
         if requirements_context:
             evaluation_context["requirements_context"] = requirements_context
         if test_cases_context is not None:
             evaluation_context["test_cases_context"] = test_cases_context
+        if existing_defects_context is not None:
+            evaluation_context["existing_defects_context"] = existing_defects_context
         yield "status", "Gerando avaliação…"
         if stream:
             ai_result = None
@@ -145,12 +188,18 @@ class TicketTriageService:
                 else "A IA não forneceu uma conclusão de cobertura para os casos recuperados."
             )
         yield "status", "Salvando avaliação…"
+        save_options = {
+            "consulted_requirements": self._serialize_requirements(requirement_documents),
+            "consulted_test_cases": self._serialize_test_cases(test_cases),
+        }
+        if check_existing_defects:
+            save_options["existing_defect_analysis"] = defect_analysis
+            save_options["consulted_defects"] = self._serialize_defects(defects)
         saved_evaluation = await run_in_threadpool(
             self._evaluation_repo.save_evaluation,
             ticket_data,
             ai_result.model_copy(update={"test_case_coverage": coverage}),
-            consulted_requirements=self._serialize_requirements(requirement_documents),
-            consulted_test_cases=self._serialize_test_cases(test_cases),
+            **save_options,
         )
         yield "result", saved_evaluation
 
@@ -213,6 +262,19 @@ class TicketTriageService:
         return "\n\n".join(excerpts)
 
     @staticmethod
+    def _format_defect_context(defects: list[dict], analysis: str) -> str:
+        excerpts = [
+            f"[{defect['project']} #{defect['defect_id']} | "
+            f"{defect.get('title', '')} | estado={defect.get('state', 'N/A')}]\n"
+            f"{defect['content']}"
+            for defect in defects
+        ]
+        if not excerpts:
+            excerpts.append("Nenhum defeito semelhante foi recuperado.")
+        excerpts.append(f"Análise dos defeitos recuperados:\n{analysis}")
+        return "\n\n".join(excerpts)
+
+    @staticmethod
     def _serialize_requirements(
         documents: list[Document],
     ) -> list[RequirementExcerpt]:
@@ -266,6 +328,28 @@ class TicketTriageService:
                 )
             )
         return excerpts
+
+    @staticmethod
+    def _serialize_defects(defects: list[dict]) -> list[DefectExcerpt]:
+        return [
+            DefectExcerpt(
+                defect_id=int(defect["defect_id"]),
+                project=str(defect["project"]),
+                title=str(defect.get("title", "")),
+                ticket_type=str(defect.get("ticket_type") or "") or None,
+                state=str(defect.get("state") or "") or None,
+                priority=str(defect.get("priority") or "") or None,
+                created_at=str(defect.get("created_at") or "") or None,
+                url=str(defect["url"]),
+                content=str(defect["content"]),
+                distance=(
+                    float(defect["distance"])
+                    if defect.get("distance") is not None
+                    else None
+                ),
+            )
+            for defect in defects
+        ]
 
     def get_all_evaluations(
         self, limit: int = 20, offset: int = 0

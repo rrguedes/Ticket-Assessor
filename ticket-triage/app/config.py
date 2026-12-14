@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     chroma_persist_directory: str = "chroma_db"
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"
     test_case_index: str = "sample_index.json"
+    azure_devops_defect_projects: str = "RUMO"
+    defect_area_path: str = r"RUMO\RUMO-MVP\IVOC Stabilization TWC"
+    defect_iteration_path: str = r"RUMO\RUMO-MVP\IVOC Stabilization TWC"
+    defect_start_date: str = "2024-01-01"
+    defect_index_manifest: str = "app/vector_store/defects/manifest.json"
+    defect_index_snapshot: str = "app/vector_store/defects/work_items.json"
 
     class Config:
         env_file = ".env"

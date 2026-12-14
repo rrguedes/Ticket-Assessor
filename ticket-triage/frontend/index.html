@@ -51,6 +51,10 @@
               <input type="checkbox" id="check_test_cases" name="check_test_cases" />
               <span>Consultar Cobertura de Testes (QA)</span>
             </label>
+            <label class="checkbox-label" for="check_existing_defects">
+              <input type="checkbox" id="check_existing_defects" name="check_existing_defects" />
+              <span>Consultar bugs/defects existentes</span>
+            </label>
           </div>
           <button class="btn btn--primary" type="submit" id="submit-btn">
             <span id="btn-label">Analisar Ticket</span>
@@ -120,6 +124,13 @@
         <h2 class="card__title" id="test-cases-title">Casos de teste mais próximos</h2>
         <ul class="test-cases-list" id="test-cases-list"></ul>
         <p class="history-list__empty hidden" id="test-cases-empty">Nenhum caso de teste encontrado.</p>
+      </section>
+
+      <section class="card hidden" id="existing-defects-card" aria-labelledby="existing-defects-title">
+        <h2 class="card__title" id="existing-defects-title">Bugs/defects existentes semelhantes</h2>
+        <p class="result-section__text hidden" id="existing-defect-analysis"></p>
+        <ul class="defects-list" id="existing-defects-list"></ul>
+        <p class="history-list__empty hidden" id="existing-defects-empty">Nenhum defeito semelhante encontrado.</p>
       </section>
 
       <section class="card hidden" id="requirements-card" aria-labelledby="requirements-title">

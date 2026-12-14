@@ -16,6 +16,7 @@ from langchain_core.documents import Document
 
 from app.schemas.ticket import (
     AIEvaluationResult,
+    DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
     TestCaseExcerpt,
@@ -41,6 +42,7 @@ class AIEvaluatorInterface(ABC):
         ticket: TicketData,
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
+        existing_defects_context: str | None = None,
     ) -> AIEvaluationResult:
         """Return a structured AI evaluation for the given ticket."""
         ...
@@ -60,6 +62,7 @@ class StreamingEvaluatorInterface(AgentInterface):
         ticket_text: str,
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
+        existing_defects_context: str | None = None,
     ) -> AIEvaluationResult: ...
 
     @abstractmethod
@@ -68,6 +71,7 @@ class StreamingEvaluatorInterface(AgentInterface):
         ticket_text: str,
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
+        existing_defects_context: str | None = None,
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 
@@ -89,6 +93,22 @@ class TestCaseRetrieverInterface(ABC):
         ...
 
 
+class DefectRetrieverInterface(ABC):
+    """Searches the indexed Azure DevOps defects."""
+
+    @abstractmethod
+    def search(self, query: str, k: int = 5) -> list[dict]:
+        ...
+
+
+class DefectAnalyzerInterface(ABC):
+    """Analyzes the relationship between a ticket and retrieved defects."""
+
+    @abstractmethod
+    async def analyze(self, ticket_text: str, defects: list[dict]) -> str:
+        ...
+
+
 class EvaluationRepositoryInterface(ABC):
     """Persists and retrieves ticket evaluations."""
 
@@ -100,6 +120,8 @@ class EvaluationRepositoryInterface(ABC):
         *,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        existing_defect_analysis: str | None = None,
+        consulted_defects: list[DefectExcerpt] | None = None,
     ) -> EvaluationResponse:
         """Persist a new evaluation and return the saved record."""
         ...

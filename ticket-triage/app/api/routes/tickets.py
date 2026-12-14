@@ -25,9 +25,11 @@ from app.schemas.ticket import (
 )
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.azure_devops import AzureDevOpsTicketFetcher
+from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
+from app.services.defect_retriever import DefectIndexNotReadyError, DefectRetriever
 from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
 
@@ -56,6 +58,11 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
             settings=cfg,
             manifest_path=cfg.test_case_manifest,
         ),
+        defect_retriever=DefectRetriever(
+            settings=cfg,
+            manifest_path=cfg.defect_index_manifest,
+        ),
+        defect_analyzer=ExistingDefectAnalyzer(),
     )
 
 
@@ -73,6 +80,7 @@ async def evaluate_ticket(
             form.ticket_id,
             check_documents=form.check_documents,
             check_test_cases=form.check_test_cases,
+            check_existing_defects=form.check_existing_defects,
         )
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
@@ -88,6 +96,14 @@ async def evaluate_ticket(
         raise HTTPException(
             status_code=503,
             detail=f"Could not reach Azure DevOps: {exc}",
+        )
+    except DefectIndexNotReadyError:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Índice de defeitos não encontrado. Execute uma sincronização "
+                "completa antes de consultar defeitos existentes."
+            ),
         )
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc))
@@ -110,6 +126,7 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                     form.ticket_id,
                     check_documents=form.check_documents,
                     check_test_cases=form.check_test_cases,
+                    check_existing_defects=form.check_existing_defects,
                 )
                 async with aclosing(evaluation):
                     async for event_type, payload in evaluation:
@@ -121,7 +138,12 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                         yield json.dumps({"type": event_type, "data": data}) + "\n"
         except Exception as exc:
             logger.exception("Ticket evaluation stream failed")
-            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+            if isinstance(exc, DefectIndexNotReadyError):
+                message = (
+                    "Índice de defeitos não encontrado. Execute uma sincronização "
+                    "completa antes de consultar defeitos existentes."
+                )
+            elif isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
                 message = f"Ticket #{form.ticket_id} não encontrado no Azure DevOps."
             else:
                 message = "Não foi possível concluir a avaliação. Tente novamente."

@@ -52,6 +52,17 @@
                 "sync"
             ],
             "console": "integratedTerminal"
-        }
+        },
+        {
+            "name": "Sync Defects",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "scripts.defects",
+            "cwd": "${workspaceFolder}/ticket-triage",
+            "args": [
+                "full"
+            ],
+            "console": "integratedTerminal"
+        }        
     ]
 }

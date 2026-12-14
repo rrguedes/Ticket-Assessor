@@ -10,6 +10,7 @@ const form = document.getElementById('evaluate-form');
 const ticketInput = document.getElementById('ticket-id');
 const consultarDocumentosInput = document.getElementById('check_documents');
 const consultarCasosDeTestesInput = document.getElementById('check_test_cases');
+const consultarDefeitosInput = document.getElementById('check_existing_defects');
 const submitBtn = document.getElementById('submit-btn');
 const btnLabel = document.getElementById('btn-label');
 const btnSpinner = document.getElementById('btn-spinner');
@@ -44,6 +45,11 @@ const requirementsEmpty = document.getElementById('requirements-empty');
 const testCasesCard = document.getElementById('test-cases-card');
 const testCasesList = document.getElementById('test-cases-list');
 const testCasesEmpty = document.getElementById('test-cases-empty');
+
+const existingDefectsCard = document.getElementById('existing-defects-card');
+const existingDefectAnalysis = document.getElementById('existing-defect-analysis');
+const existingDefectsList = document.getElementById('existing-defects-list');
+const existingDefectsEmpty = document.getElementById('existing-defects-empty');
 
 const historyList = document.getElementById('history-list');
 const historyLoading = document.getElementById('history-loading');
@@ -161,12 +167,62 @@ function renderRequirements(requirements = null) {
   }
 }
 
-function renderResult(data, { checkTestCases = false, checkDocuments = false } = {}) {
+function renderDefects(defects = null, analysis = null) {
+  existingDefectsList.replaceChildren();
+  existingDefectsCard.classList.toggle(
+    'hidden',
+    defects === null && !analysis,
+  );
+  if (defects === null && !analysis) return;
+
+  existingDefectAnalysis.textContent = analysis || '';
+  existingDefectAnalysis.classList.toggle('hidden', !analysis);
+  existingDefectsEmpty.classList.toggle('hidden', Boolean(defects?.length));
+  for (const defect of defects ?? []) {
+    const item = document.createElement('li');
+    item.className = 'defects-list__item';
+
+    const link = document.createElement('a');
+    link.href = defect.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `${defect.project} #${defect.defect_id} — ${defect.title}`;
+    item.appendChild(link);
+
+    const meta = document.createElement('p');
+    meta.className = 'defects-list__meta';
+    meta.textContent = [
+      defect.ticket_type,
+      defect.state,
+      defect.priority ? `Prioridade ${defect.priority}` : null,
+    ].filter(Boolean).join(' · ');
+    item.appendChild(meta);
+
+    const content = document.createElement('p');
+    content.className = 'defects-list__content';
+    content.textContent = defect.content;
+    item.appendChild(content);
+    existingDefectsList.appendChild(item);
+  }
+}
+
+function renderResult(data, {
+  checkTestCases = false,
+  checkDocuments = false,
+  checkExistingDefects = false,
+} = {}) {
   const requirements = data.consulted_requirements ?? [];
   renderRequirements(checkDocuments || requirements.length ? requirements : null);
 
   const testCases = data.consulted_test_cases ?? [];
   renderTestCases(checkTestCases || data.test_case_coverage || testCases.length ? testCases : null);
+  const defects = data.consulted_defects ?? [];
+  renderDefects(
+    checkExistingDefects || data.existing_defect_analysis || defects.length
+      ? defects
+      : null,
+    data.existing_defect_analysis,
+  );
 
   resultType.textContent = data.ticket_type || 'Ticket';
   resultTitle.textContent = data.ticket_title || `#${data.ticket_id}`;
@@ -306,8 +362,10 @@ form.addEventListener('submit', async (e) => {
 
   const checkTestCases = consultarCasosDeTestesInput.checked;
   const checkDocuments = consultarDocumentosInput.checked;
+  const checkExistingDefects = consultarDefeitosInput.checked;
   renderTestCases();
   renderRequirements();
+  renderDefects();
   resultCard.classList.add('hidden');
   const controller = new AbortController();
   activeEvaluation = controller;
@@ -323,6 +381,7 @@ form.addEventListener('submit', async (e) => {
         ticket_id: ticketId,
         check_documents: checkDocuments,
         check_test_cases: checkTestCases,
+        check_existing_defects: checkExistingDefects,
       }),
     });
 
@@ -353,7 +412,11 @@ form.addEventListener('submit', async (e) => {
           showError(event.data);
           return;
         } else if (event.type === 'result') {
-          renderResult(event.data, { checkTestCases, checkDocuments });
+          renderResult(event.data, {
+            checkTestCases,
+            checkDocuments,
+            checkExistingDefects,
+          });
           void loadHistory();
           return;
         }

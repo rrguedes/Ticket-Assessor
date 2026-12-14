@@ -12,6 +12,7 @@ from typing import List, Tuple
 from app.database.models import TicketEvaluation
 from app.schemas.ticket import (
     AIEvaluationResult,
+    DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
     TestCaseExcerpt,
@@ -34,6 +35,8 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         *,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        existing_defect_analysis: str | None = None,
+        consulted_defects: list[DefectExcerpt] | None = None,
     ) -> EvaluationResponse:
         record = TicketEvaluation(
             ticket_id=ticket_data.ticket_id,
@@ -48,11 +51,15 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
             verdict=evaluation.verdict,
             model=evaluation.model,
             test_case_coverage=evaluation.test_case_coverage,
+            existing_defect_analysis=existing_defect_analysis,
             consulted_requirements=[
                 excerpt.model_dump(mode="json") for excerpt in consulted_requirements or []
             ],
             consulted_test_cases=[
                 excerpt.model_dump(mode="json") for excerpt in consulted_test_cases or []
+            ],
+            consulted_defects=[
+                excerpt.model_dump(mode="json") for excerpt in consulted_defects or []
             ],
         )
         self._db.add(record)

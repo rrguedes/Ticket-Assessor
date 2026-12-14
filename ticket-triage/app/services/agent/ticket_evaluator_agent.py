@@ -65,11 +65,16 @@ Para Bugs ou Defeitos:
 - Um bug sem evidências ou comportamento esperado claramente definido não deve receber mais de 6/10.
 
 Cobertura por casos de teste:
-- Quando os casos de teste forem fornecidos, preencha "test_case_coverage" com uma conclusão em português sobre cobertura total, parcial, não identificada ou inconclusiva.
+- Quando os casos de teste forem fornecidos, preencha "test_case_coverage" com uma conclusão de até três frases em português sobre cobertura total, parcial, não identificada ou inconclusiva.
 - Compare o cenário, as pré-condições, os passos e os resultados esperados; não considere similaridade semântica como prova de cobertura.
 - Se a busca não retornar casos, informe que não há evidência suficiente para confirmar cobertura.
 - Quando a consulta não for solicitada, retorne null em "test_case_coverage".
 - Quando o campo Resultado Esperado, verifique se o campo do step já é suficiente para inferir o que se espera.
+
+Defeitos existentes:
+- Use os defeitos recuperados somente como evidência contextual.
+- Não afirme que o ticket é duplicado apenas por similaridade semântica; descreva diferenças e incertezas.
+- Quando nenhum defeito for recuperado, informe que isso não comprova a inexistência de defeitos relacionados.
 
 Para Funcionalidades Críticas TMDS:
 - Verifique se o impacto operacional está descrito.
@@ -86,17 +91,21 @@ Existem lacunas significativas.
 Faltam informações críticas.
 
 Veredito Final:
-Explique se o item pode ser priorizado, estimado, implementado e testado com segurança.
+Explique se o item pode ser priorizado, estimado, implementado e testado com segurança em no máximo 3 frases.
 Não utilize caractéres especiais em suas respostas que possam impedir a conversão delas para o formato Json.
 """).strip()
 
 _MAX_EVALUATION_ITERATIONS = 1
-_INITIAL_ITERATION_INSTRUCTION = "Avalie usando as informações do ticket e, quando fornecidos, os requisitos e casos de teste consultados."
+_INITIAL_ITERATION_INSTRUCTION = (
+    "Avalie usando as informações do ticket e, quando fornecidos, os requisitos, "
+    "casos de teste e defeitos existentes consultados."
+)
 _REFINEMENT_INSTRUCTION = """
 Revise criticamente a avaliação anterior em relação ao ticket. Refine a pontuação,
 o feedback, os pontos fortes ou as perguntas apenas quando houver evidências no ticket.
 Para "test_case_coverage", considere também os casos de teste recuperados e não trate
-similaridade como prova de cobertura. Não invente detalhes nem infle a pontuação. Se a
+similaridade como prova de cobertura. Não trate defeitos semelhantes como duplicados
+sem evidências suficientes. Não invente detalhes nem infle a pontuação. Se a
 avaliação anterior já estiver precisa e completa, retorne-a sem alterações."""
 
 
@@ -115,9 +124,10 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                 (
                     "human",
                     (
-                        "Avalie este ticket do Azure DevOps:\n\n{ticket}\n\n"
-                        "Requisitos relevantes do modo de operação:\n{requirements_context}\n\n"
+                        "Avalie o ticket do Azure DevOps:\n\n{ticket}\n\n"
+                        "Considerando o contexto do documento de modo de operação:\n{requirements_context}\n\n"
                         "Casos de teste recuperados para análise de cobertura:\n{test_cases_context}\n\n"
+                        "Defeitos semelhantes já existentes:\n{existing_defects_context}\n\n"
                         "Avaliação anterior:\n{previous_evaluation}\n\n"
                         "Instrução da iteração:\n{iteration_instruction}"
                     ),
@@ -131,9 +141,15 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
         ticket_text: str,
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
+        existing_defects_context: str | None = None,
     ) -> AIEvaluationResult:
         async with aclosing(
-            self.stream_evaluation(ticket_text, requirements_context, test_cases_context)
+            self.stream_evaluation(
+                ticket_text,
+                requirements_context,
+                test_cases_context,
+                existing_defects_context,
+            )
         ) as events:
             async for event in events:
                 if isinstance(event, AIEvaluationResult):
@@ -145,12 +161,16 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
         ticket_text: str,
         requirements_context: str | None = None,
         test_cases_context: str | None = None,
+        existing_defects_context: str | None = None,
     ) -> AsyncGenerator[str | AIEvaluationResult, None]:
         requirements_context = requirements_context or (
             "(Nenhum requisito do modo de operação foi consultado.)"
         )
         test_cases_context = test_cases_context or (
             "(A consulta de casos de teste não foi solicitada.)"
+        )
+        existing_defects_context = existing_defects_context or (
+            "(A consulta de defeitos existentes não foi solicitada.)"
         )
         chain, format_instructions = self._generate_chain()
         feedback = ""
@@ -161,6 +181,7 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                 "ticket": ticket_text,
                 "requirements_context": requirements_context,
                 "test_cases_context": test_cases_context,
+                "existing_defects_context": existing_defects_context,
                 "previous_evaluation": (
                     previous_result
                     if previous_result is not None

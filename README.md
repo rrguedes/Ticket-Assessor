@@ -162,3 +162,11 @@ Para indexar o retrato já baixado, execute `python -m scripts.tpi index` a part
 A publicação do índice ocorre após a indexação completa. Se ela falhar, o JSON pode estar mais recente que o índice anterior, cuja data de sincronização é apresentada na busca. Cada reconstrução cria uma nova coleção; coleções anteriores permanecem no Chroma e podem ocupar espaço. Para validar a qualidade da busca, compare os resultados com casos conhecidos antes de usá-los na avaliação de cobertura.
 
 Na interface, marque **Consultar Casos de Testes (Segmento)** para buscar os casos mais relevantes para o cenário do ticket. A avaliação informa a conclusão de cobertura da IA e apresenta os casos recuperados com links para o Azure DevOps. A similaridade da busca é apenas indicativa: revise pré-condições, passos e resultados esperados para confirmar a cobertura. O índice precisa estar criado antes da consulta; a localização do manifesto pode ser configurada em `TEST_CASE_MANIFEST` (padrão: `app/vector_store/test_cases/manifest.json`).
+
+### Sincronização do índice de bugs/defects
+
+Configure `AZURE_DEVOPS_DEFECT_PROJECTS=MRS,RUMO` e, se necessário, ajuste `DEFECT_AREA_PATH`, `DEFECT_ITERATION_PATH` e `DEFECT_START_DATE` (padrão: `2024-01-01`). O PAT precisa de acesso de leitura aos work items dos dois projetos.
+
+A partir de `ticket-triage/`, execute `python -m scripts.defects full` para carregar ou reconciliar todos os defeitos elegíveis desde 2024. Esse modo atualiza também as versões mais recentes de itens antigos. Para indexar somente work items novos desde o último marco bem-sucedido, execute `python -m scripts.defects incremental`. A carga incremental exige que uma sincronização completa tenha sido concluída antes.
+
+O snapshot e o manifesto ficam em `app/vector_store/defects/`; seus caminhos podem ser configurados por `DEFECT_INDEX_SNAPSHOT` e `DEFECT_INDEX_MANIFEST`. Para consultar o índice manualmente, use `python -m scripts.defects search "descrição do defeito" -k 5`. O modelo de embeddings e o diretório Chroma devem ser os mesmos usados pela aplicação. Na avaliação, marque **Consultar bugs/defects existentes** para exibir os itens relacionados e a análise da IA.

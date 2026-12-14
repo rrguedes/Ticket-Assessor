@@ -25,6 +25,10 @@ class EvaluateTicketRequest(BaseModel):
         default=False,
         description="Consultar casos de teste relevantes para o cenário do ticket",
     )
+    check_existing_defects: bool = Field(
+        default=False,
+        description="Consultar defeitos existentes semelhantes ao work item",
+    )
 
 
 # ── Domain objects (internal) ─────────────────────────────────────────────────
@@ -102,6 +106,19 @@ class TestCaseExcerpt(BaseModel):
     distance: Optional[float] = None
 
 
+class DefectExcerpt(BaseModel):
+    defect_id: int
+    project: str
+    title: str
+    ticket_type: Optional[str] = None
+    state: Optional[str] = None
+    priority: Optional[str] = None
+    created_at: Optional[str] = None
+    url: str
+    content: str
+    distance: Optional[float] = None
+
+
 class EvaluationResponse(BaseModel):
     id: int
     ticket_id: str
@@ -118,6 +135,8 @@ class EvaluationResponse(BaseModel):
     consulted_requirements: List[RequirementExcerpt] = Field(default_factory=list)
     test_case_coverage: Optional[str] = None
     consulted_test_cases: List[TestCaseExcerpt] = Field(default_factory=list)
+    existing_defect_analysis: Optional[str] = None
+    consulted_defects: List[DefectExcerpt] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 

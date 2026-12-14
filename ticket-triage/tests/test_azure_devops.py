@@ -202,6 +202,67 @@ async def test_fetch_ticket_raises_on_404(fetcher):
             await fetcher.fetch_ticket("99999")
 
 
+@pytest.mark.asyncio
+async def test_query_work_item_ids_pages_using_id_cursor(fetcher):
+    first_page = _make_http_response({"workItems": [{"id": 2}, {"id": 5}]})
+    second_page = _make_http_response({"workItems": [{"id": 9}]})
+    post = AsyncMock(side_effect=[first_page, second_page])
+
+    with patch("httpx.AsyncClient") as mock_client:
+        mock_client.return_value.__aenter__.return_value.post = post
+        ids = await fetcher.query_work_item_ids(
+            "MRS", "[System.WorkItemType] = 'Bug'", page_size=2
+        )
+
+    assert ids == [2, 5, 9]
+    assert post.await_count == 2
+    assert post.await_args_list[0].args[0].endswith("/MRS/_apis/wit/wiql")
+    assert "[System.Id] > 5" in post.await_args_list[1].kwargs["json"]["query"]
+
+
+@pytest.mark.asyncio
+async def test_fetch_work_items_batches_ids(fetcher):
+    first_batch = _make_http_response(
+        {"value": [{"id": 1, "fields": _full_fields()}, {"id": 2, "fields": _full_fields()}]}
+    )
+    second_batch = _make_http_response(
+        {"value": [{"id": 3, "fields": _full_fields()}]}
+    )
+    post = AsyncMock(side_effect=[first_batch, second_batch])
+
+    with patch("httpx.AsyncClient") as mock_client:
+        mock_client.return_value.__aenter__.return_value.post = post
+        items = await fetcher.fetch_work_items(
+            "RUMO", [1, 2, 3], include_comments=False, batch_size=2
+        )
+
+    assert [item["id"] for item in items] == [1, 2, 3]
+    assert post.await_count == 2
+    assert post.await_args_list[0].kwargs["json"] == {"ids": [1, 2]}
+    assert post.await_args_list[1].kwargs["json"]["ids"] == [3]
+    assert post.await_args_list[0].args[0].endswith(
+        "/RUMO/_apis/wit/workitemsbatch"
+    )
+
+
+@pytest.mark.asyncio
+async def test_fetch_work_items_includes_azure_error_body(fetcher):
+    error_response = _make_http_response({})
+    error_response.text = '{"message":"invalid field"}'
+    error_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "400 Bad Request",
+        request=MagicMock(),
+        response=error_response,
+    )
+
+    with patch("httpx.AsyncClient") as mock_client:
+        mock_client.return_value.__aenter__.return_value.post = AsyncMock(
+            return_value=error_response
+        )
+        with pytest.raises(httpx.HTTPStatusError, match="invalid field"):
+            await fetcher.fetch_work_items("MRS", [1])
+
+
 # ── _strip_html helper ────────────────────────────────────────────────────────
 
 

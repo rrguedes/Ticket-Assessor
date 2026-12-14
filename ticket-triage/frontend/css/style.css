@@ -235,6 +235,31 @@ input { font: inherit; }
 .test-cases-list__description {
   white-space: pre-wrap;
 }
+.defects-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.defects-list__item {
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.defects-list__item a { color: var(--color-primary); font-weight: 600; }
+.defects-list__meta {
+  margin-top: 4px;
+  color: var(--color-text-soft);
+  font-size: .78rem;
+}
+.defects-list__content {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
 
 /* ── Buttons ───────────────────────────────────────────────────────────────── */
 .btn {

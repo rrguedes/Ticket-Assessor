@@ -6,8 +6,11 @@ Open/Closed: extend by subclassing or swapping; no changes needed here for other
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
+from collections.abc import Sequence
+from urllib.parse import quote
 
 import httpx
 from app.schemas.ticket import TicketData
@@ -41,24 +44,28 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             "Accept": "application/json",
         }
 
+    def _project_url(self, project: str) -> str:
+        return f"{self._base_url}/{quote(project, safe='')}"
+
     async def fetch_ticket(self, ticket_id: str) -> TicketData:
-        url = f"{self._base_url}/{self._project}" f"/_apis/wit/workitems/{ticket_id}"
+        url = f"{self._project_url(self._project)}/_apis/wit/workitems/{ticket_id}"
         params = {"api-version": "7.0", "$expand": "all"}
 
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.get(url, headers=self._headers, params=params)
-            print(response)
             response.raise_for_status()
             data = response.json()
-            comments = await self._fetch_comments(client, ticket_id)
+            data["comments"] = await self._fetch_comments(client, ticket_id)
+        return self.to_ticket_data(data)
 
+    @staticmethod
+    def to_ticket_data(data: dict) -> TicketData:
+        """Map an Azure DevOps work item to the same fields used in evaluation."""
         fields: dict = data.get("fields", {})
-
         priority_raw = fields.get("Microsoft.VSTS.Common.Priority")
         priority = (
             _PRIORITY_MAP.get(priority_raw, str(priority_raw)) if priority_raw else None
         )
-
         assigned_to_raw = fields.get("System.AssignedTo")
         if isinstance(assigned_to_raw, dict):
             assigned_to = assigned_to_raw.get("displayName")
@@ -66,7 +73,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             assigned_to = str(assigned_to_raw) if assigned_to_raw else None
 
         return TicketData(
-            ticket_id=str(ticket_id),
+            ticket_id=str(data.get("id", "")),
             title=fields.get("System.Title", ""),
             description=_strip_html(fields.get("System.Description")),
             acceptance_criteria=_strip_html(
@@ -82,16 +89,108 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             fix_description=_strip_html(
                 fields.get("Microsoft.VSTS.TCM.FixDescription")
             ),
-            comments=comments,
+            comments=data.get("comments", []),
         )
 
+    async def query_work_item_ids(
+        self, project: str, where_clause: str, page_size: int = 20_000
+    ) -> list[int]:
+        """Run a paged WIQL query using the work-item ID as a stable cursor."""
+        if page_size <= 0 or page_size > 20_000:
+            raise ValueError("page_size must be between 1 and 20000")
+
+        url = f"{self._project_url(project)}/_apis/wit/wiql"
+        ids: list[int] = []
+        last_id = 0
+        async with httpx.AsyncClient(timeout=60) as client:
+            while True:
+                query = (
+                    "SELECT [System.Id] FROM WorkItems WHERE "
+                    f"{where_clause} AND [System.Id] > {last_id} "
+                    "ORDER BY [System.Id]"
+                )
+                response = await client.post(
+                    url,
+                    headers=self._headers,
+                    params={"api-version": "7.1", "$top": page_size},
+                    json={"query": query},
+                )
+                response.raise_for_status()
+                page = [
+                    int(item["id"])
+                    for item in response.json().get("workItems", [])
+                    if item.get("id") is not None
+                ]
+                if not page:
+                    return ids
+                if page != sorted(set(page)) or page[0] <= last_id:
+                    raise ValueError("Azure DevOps returned invalid WIQL pagination")
+                ids.extend(page)
+                last_id = page[-1]
+                if len(page) < page_size:
+                    return ids
+
+    async def fetch_work_items(
+        self,
+        project: str,
+        work_item_ids: Sequence[int],
+        *,
+        include_comments: bool = True,
+        batch_size: int = 200,
+    ) -> list[dict]:
+        """Fetch work items in batches, optionally including their paged comments."""
+        if batch_size <= 0 or batch_size > 200:
+            raise ValueError("batch_size must be between 1 and 200")
+        if len(set(work_item_ids)) != len(work_item_ids):
+            raise ValueError("work_item_ids must not contain duplicates")
+
+        url = f"{self._project_url(project)}/_apis/wit/workitemsbatch"
+        items: list[dict] = []
+        async with httpx.AsyncClient(timeout=60) as client:
+            for offset in range(0, len(work_item_ids), batch_size):
+                batch = list(work_item_ids[offset : offset + batch_size])
+                response = await client.post(
+                    url,
+                    headers=self._headers,
+                    params={"api-version": "7.1"},
+                    json={"ids": batch},
+                )
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    raise httpx.HTTPStatusError(
+                        f"{exc}. Azure DevOps response: {response.text[:2000]}",
+                        request=exc.request,
+                        response=exc.response,
+                    ) from exc
+                page = response.json().get("value", [])
+                if {item.get("id") for item in page} != set(batch):
+                    raise ValueError(
+                        "Azure DevOps did not return every requested work item"
+                    )
+                items.extend(page)
+
+            if include_comments and items:
+                semaphore = asyncio.Semaphore(8)
+
+                async def add_comments(item: dict) -> None:
+                    async with semaphore:
+                        item["comments"] = await self._fetch_comments(
+                            client, str(item["id"]), project=project
+                        )
+
+                await asyncio.gather(*(add_comments(item) for item in items))
+        return items
+
     async def _fetch_comments(
-        self, client: httpx.AsyncClient, ticket_id: str
+        self,
+        client: httpx.AsyncClient,
+        ticket_id: str,
+        *,
+        project: str | None = None,
     ) -> list[str]:
-        url = (
-            f"{self._base_url}/{self._project}"
-            f"/_apis/wit/workItems/{ticket_id}/comments"
-        )
+        project_url = self._project_url(project or self._project)
+        url = f"{project_url}/_apis/wit/workItems/{ticket_id}/comments"
         comments: list[str] = []
         continuation_token: str | None = None
 
