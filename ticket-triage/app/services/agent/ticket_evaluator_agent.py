@@ -12,8 +12,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic_core import from_json
 
 from app.schemas.ticket import AIEvaluationResult
-from app.services.interfaces import StreamingEvaluatorInterface
 from app.services.agent.chat import chat_model
+from app.services.interfaces import StreamingEvaluatorInterface
 
 load_dotenv()
 _OUTPUT_SCHEMA = """
@@ -119,7 +119,7 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                 (
                     "system",
                     "{system_prompt}\n\n{format_instructions}\n"
-                    "No objeto JSON, escreva o campo feedback primeiro, antes dos demais campos.",
+                    "No objeto JSON, escreva o campo feedback primeiro, antes dos demais campos."
                 ),
                 (
                     "human",

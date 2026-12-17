@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from urllib.parse import quote
 
 import httpx
+
 from app.schemas.ticket import TicketData
 from app.services.interfaces import TicketFetcherInterface
 

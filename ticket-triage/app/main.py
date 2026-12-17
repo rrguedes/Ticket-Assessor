@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import os
 
-from app.api.routes import tickets
-from app.database.connection import Base, engine
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+
+from app.api.routes import tickets
+from app.database.connection import Base, engine
 
 # ── Create tables (idempotent) ────────────────────────────────────────────────
 with engine.begin() as connection:

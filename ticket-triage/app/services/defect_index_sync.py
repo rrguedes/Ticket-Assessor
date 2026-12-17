@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.services.azure_devops import AzureDevOpsTicketFetcher
@@ -34,7 +34,7 @@ class DefectIndexSync:
         if mode == "incremental" and current_snapshot is None:
             raise ValueError("Run a full defect sync before incremental sync")
 
-        started_at = datetime.now(timezone.utc).isoformat()
+        started_at = datetime.now(UTC).isoformat()
         existing_items = (
             current_snapshot.get("work_items", []) if current_snapshot else []
         )
@@ -90,7 +90,7 @@ class DefectIndexSync:
             )
         )
         return {
-            "synced_at": datetime.now(timezone.utc).isoformat(),
+            "synced_at": datetime.now(UTC).isoformat(),
             "projects": self._projects,
             "area_path": self._area_path,
             "iteration_path": self._iteration_path,

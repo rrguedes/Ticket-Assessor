@@ -9,29 +9,29 @@ pushed to the concrete implementations injected at construction time.
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
 
 from langchain_core.documents import Document
 from starlette.concurrency import run_in_threadpool
 
 from app.schemas.ticket import (
-    EvaluationResponse,
     DefectExcerpt,
+    EvaluationResponse,
     RequirementExcerpt,
     TestCaseExcerpt,
     TicketData,
 )
 from app.services.interfaces import (
     AgentInterface,
-    EvaluationRepositoryInterface,
     DefectAnalyzerInterface,
     DefectRetrieverInterface,
+    EvaluationRepositoryInterface,
     RequirementsRetrieverInterface,
     StreamingEvaluatorInterface,
     TestCaseRetrieverInterface,
     TicketFetcherInterface,
 )
-from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 
 
 class TicketTriageService:
@@ -110,7 +110,6 @@ class TicketTriageService:
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         yield "status", "Buscando ticket no Azure DevOps…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
-
         ticket_text = self._summarizer.run_agent(ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
@@ -123,7 +122,8 @@ class TicketTriageService:
             yield "status", "Consultando requisitos…"
             requirement_documents = await run_in_threadpool(
                 self._requirements_retriever.search,
-                self._build_requirements_query(ticket_data), k=3
+                self._build_requirements_query(ticket_data),
+                k=3,
             )
             requirements_context = self._format_requirements_context(
                 requirement_documents
@@ -147,11 +147,22 @@ class TicketTriageService:
                     "O serviço de busca e análise de defeitos não está configurado."
                 )
             yield "status", "Consultando defeitos existentes…"
-            defects = await run_in_threadpool(
+            raw_defects = await run_in_threadpool(
                 self._defect_retriever.search,
                 ticket_text, # self._build_test_cases_query(ticket_data),
                 k=3,
             )
+            defect_tickets = [
+                self._defect_search_result_to_ticket_data(defect)
+                for defect in raw_defects
+            ]
+            summaries = await run_in_threadpool(
+                self._get_defect_summaries, defect_tickets
+            )
+            defects = [
+                {**defect, "content": summary}
+                for defect, summary in zip(raw_defects, summaries, strict=True)
+            ]
             defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
             existing_defects_context = self._format_defect_context(
                 defects, defect_analysis
@@ -360,3 +371,27 @@ class TicketTriageService:
     def get_evaluations_by_ticket(self, ticket_id: str) -> list[EvaluationResponse]:
         """Return every evaluation ever created for the given ticket."""
         return self._evaluation_repo.get_evaluations_by_ticket_id(ticket_id)
+
+    @staticmethod
+    def _defect_search_result_to_ticket_data(defect: dict[str, object]) -> TicketData:
+        # DEFEITO AQUI
+        serialized_ticket = defect.get("ticket_data")
+        if not isinstance(serialized_ticket, str):
+            raise ValueError(
+                "Defect search result is missing structured ticket_data; "
+                "rebuild the defect index."
+            )
+        try:
+            return TicketData.model_validate_json(serialized_ticket)
+        except ValueError as exc:
+            raise ValueError(
+                "Defect search result contains invalid ticket_data; "
+                "rebuild the defect index."
+            ) from exc
+
+    def _get_defect_summaries(self, tickets: list[TicketData]) -> list[str]:
+        if not tickets:
+            return []
+
+        with ThreadPoolExecutor(max_workers=min(len(tickets), 5)) as executor:
+            return list(executor.map(self._summarizer.run_agent, tickets))

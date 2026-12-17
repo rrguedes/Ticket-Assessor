@@ -3,13 +3,13 @@ Unit tests for TicketTriageService.
 All dependencies are replaced with mocks — no real network or DB calls.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from langchain_core.documents import Document
 
-from app.schemas.ticket import AIEvaluationResult, EvaluationResponse
+from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
 from app.services.ticket_service import TicketTriageService
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
         feedback="Ticket adequado.",
         strengths=[],
         additional_questions=[],
-        evaluated_at=datetime.now(timezone.utc),
+        evaluated_at=datetime.now(UTC),
         verdict="Pode ser testado.",
     )
     service = TicketTriageService(
@@ -201,7 +201,7 @@ async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
         feedback="Ticket incompleto.",
         strengths=[],
         additional_questions=[],
-        evaluated_at=datetime.now(timezone.utc),
+        evaluated_at=datetime.now(UTC),
         verdict="Precisa de esclarecimentos.",
     )
     service = TicketTriageService(
@@ -240,6 +240,15 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
             "ticket_type": "Bug",
             "state": "Closed",
             "priority": "High",
+            "ticket_data": TicketData(
+                ticket_id="88",
+                title="Mapa não carrega no CAD",
+                description="O mapa fica em branco.",
+                ticket_type="Bug",
+                state="Closed",
+                priority="High",
+                comments=["Falha reproduzida."],
+            ).model_dump_json(),
             "created_at": "2024-06-02T10:00:00Z",
             "url": "https://dev.azure.com/example/MRS/_workitems/edit/88",
             "content": "Description: O mapa fica em branco.",
@@ -247,7 +256,9 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
         }
     ]
     defect_analyzer = AsyncMock()
-    defect_analyzer.analyze.return_value = "Possivelmente relacionado; confirmar a versão."
+    defect_analyzer.analyze.return_value = (
+        "Possivelmente relacionado; confirmar a versão."
+    )
     mock_fetcher.fetch_ticket.return_value = sample_ticket
     mock_repo.save_evaluation.return_value = EvaluationResponse(
         id=1,
@@ -259,7 +270,7 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
         feedback="Ticket adequado.",
         strengths=[],
         additional_questions=[],
-        evaluated_at=datetime.now(timezone.utc),
+        evaluated_at=datetime.now(UTC),
         verdict="Pode ser testado.",
     )
     service = TicketTriageService(
@@ -274,16 +285,31 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
     await service.evaluate_ticket("12345", check_existing_defects=True)
 
     query = defect_retriever.search.call_args.args[0]
-    assert sample_ticket.title in query
+    assert query == "Resumo do ticket atual."
+    assert summarizer.run_agent.call_count == 2
+    summarized_ticket = summarizer.run_agent.call_args_list[1].args[0]
+    assert isinstance(summarized_ticket, TicketData)
+    assert summarized_ticket.ticket_id == "88"
+    assert summarized_ticket.comments == ["Falha reproduzida."]
     defect_analyzer.analyze.assert_awaited_once()
+    analyzed_defects = defect_analyzer.analyze.call_args.args[1]
+    assert analyzed_defects[0]["project"] == "MRS"
+    assert analyzed_defects[0]["defect_id"] == 88
+    assert analyzed_defects[0]["content"] == "Resumo do ticket atual."
     assert (
-        evaluator.run_agent.call_args.kwargs["existing_defects_context"]
-        .find("Possivelmente relacionado")
+        evaluator.run_agent.call_args.kwargs["existing_defects_context"].find(
+            "Possivelmente relacionado"
+        )
         >= 0
     )
     saved_kwargs = mock_repo.save_evaluation.call_args.kwargs
     assert saved_kwargs["existing_defect_analysis"].startswith("Possivelmente")
     assert saved_kwargs["consulted_defects"][0].defect_id == 88
+
+
+def test_defect_search_result_requires_structured_ticket_data():
+    with pytest.raises(ValueError, match="rebuild the defect index"):
+        TicketTriageService._defect_search_result_to_ticket_data({"defect_id": 88})
 
 
 @pytest.mark.asyncio

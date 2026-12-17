@@ -4,8 +4,8 @@ import asyncio
 from pathlib import Path
 
 from app.config import get_settings
-from app.services.test_plan_sync import TestPlanSync
 from app.services.agent.rag.test_case_index import create_test_case_index
+from app.services.test_plan_sync import TestPlanSync
 from scripts.tci import MANIFEST, SNAPSHOT
 
 

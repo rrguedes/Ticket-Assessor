@@ -72,6 +72,10 @@ def test_defect_index_search_returns_project_and_source_url():
         assert results[0]["url"].endswith("/MRS/_workitems/edit/45")
         assert "Falha reproduzida" in results[0]["content"]
         assert "Description: O mapa fica em branco." in results[0]["content"]
+        ticket = json.loads(results[0]["ticket_data"])
+        assert ticket["ticket_id"] == "45"
+        assert ticket["description"] == "O mapa fica em branco."
+        assert ticket["comments"] == ["Falha reproduzida no ambiente de teste."]
 
 
 def test_failed_rebuild_keeps_published_manifest():

@@ -6,7 +6,6 @@ Single Responsibility: Only describes data shapes for the API layer.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -39,17 +38,17 @@ class TicketData(BaseModel):
 
     ticket_id: str
     title: str
-    description: Optional[str] = None
-    acceptance_criteria: Optional[str] = None
-    ticket_type: Optional[str] = None
-    state: Optional[str] = None
-    priority: Optional[str] = None
-    assigned_to: Optional[str] = None
-    tags: Optional[str] = None
-    story_points: Optional[float] = None
-    repro_steps: Optional[str] = None
-    fix_description: Optional[str] = None
-    comments: List[str] = Field(
+    description: str | None = None
+    acceptance_criteria: str | None = None
+    ticket_type: str | None = None
+    state: str | None = None
+    priority: str | None = None
+    assigned_to: str | None = None
+    tags: str | None = None
+    story_points: float | None = None
+    repro_steps: str | None = None
+    fix_description: str | None = None
+    comments: list[str] = Field(
         default_factory=list,
         description="Comments associated with the ticket",
     )
@@ -68,11 +67,11 @@ class AIEvaluationResult(BaseModel):
         ...,
         description="Feedback resumindo a qualidade do ticket e as principais lacunas",
     )
-    strengths: List[str] = Field(
+    strengths: list[str] = Field(
         default_factory=list,
         description="Pontos fortes do ticket",
     )
-    additional_questions: List[str] = Field(
+    additional_questions: list[str] = Field(
         default_factory=list,
         description="Perguntas adicionais para esclarecer lacunas do ticket",
     )
@@ -80,11 +79,11 @@ class AIEvaluationResult(BaseModel):
         ...,
         description="Veredito final explicando se o ticket pode ser priorizado, estimado, implementado e testado",
     )
-    test_case_coverage: Optional[str] = Field(
+    test_case_coverage: str | None = Field(
         default=None,
         description="Conclusão sobre a cobertura do cenário pelos casos de teste consultados",
     )
-    model: Optional[str] = None
+    model: str | None = None
 
 
 # ── Outbound ──────────────────────────────────────────────────────────────────
@@ -93,54 +92,54 @@ class AIEvaluationResult(BaseModel):
 class RequirementExcerpt(BaseModel):
     content: str
     collection: str
-    page: Optional[int] = None
-    similarity_score: Optional[float] = None
+    page: int | None = None
+    similarity_score: float | None = None
 
 
 class TestCaseExcerpt(BaseModel):
     case_id: int
     title: str
-    products: List[str] = Field(default_factory=list)
+    products: list[str] = Field(default_factory=list)
     url: str
     content: str
-    distance: Optional[float] = None
+    distance: float | None = None
 
 
 class DefectExcerpt(BaseModel):
     defect_id: int
     project: str
     title: str
-    ticket_type: Optional[str] = None
-    state: Optional[str] = None
-    priority: Optional[str] = None
-    created_at: Optional[str] = None
+    ticket_type: str | None = None
+    state: str | None = None
+    priority: str | None = None
+    created_at: str | None = None
     url: str
     content: str
-    distance: Optional[float] = None
+    distance: float | None = None
 
 
 class EvaluationResponse(BaseModel):
     id: int
     ticket_id: str
-    ticket_title: Optional[str]
-    ticket_type: Optional[str]
-    ticket_state: Optional[str]
+    ticket_title: str | None
+    ticket_type: str | None
+    ticket_state: str | None
     score: float
     feedback: str
-    strengths: List[str]
-    additional_questions: List[str]
+    strengths: list[str]
+    additional_questions: list[str]
     evaluated_at: datetime
     verdict: str
-    model: Optional[str] = None
-    consulted_requirements: List[RequirementExcerpt] = Field(default_factory=list)
-    test_case_coverage: Optional[str] = None
-    consulted_test_cases: List[TestCaseExcerpt] = Field(default_factory=list)
-    existing_defect_analysis: Optional[str] = None
-    consulted_defects: List[DefectExcerpt] = Field(default_factory=list)
+    model: str | None = None
+    consulted_requirements: list[RequirementExcerpt] = Field(default_factory=list)
+    test_case_coverage: str | None = None
+    consulted_test_cases: list[TestCaseExcerpt] = Field(default_factory=list)
+    existing_defect_analysis: str | None = None
+    consulted_defects: list[DefectExcerpt] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 
 
 class EvaluationListResponse(BaseModel):
-    evaluations: List[EvaluationResponse]
+    evaluations: list[EvaluationResponse]
     total: int

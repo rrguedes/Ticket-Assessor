@@ -2,9 +2,10 @@
 Shared pytest fixtures.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
+
 from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
 
 
@@ -84,5 +85,5 @@ def saved_evaluation() -> EvaluationResponse:
         feedback="Ticket bem estruturado.",
         strengths=["Título descritivo"],
         additional_questions=[],
-        evaluated_at=datetime(2024, 6, 1, 10, 0, tzinfo=timezone.utc),
+        evaluated_at=datetime(2024, 6, 1, 10, 0, tzinfo=UTC),
     )

@@ -7,7 +7,7 @@ Open/Closed: swap for a different database by providing another implementation
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from sqlalchemy.orm import Session
 
 from app.database.models import TicketEvaluation
 from app.schemas.ticket import (
@@ -19,7 +19,6 @@ from app.schemas.ticket import (
     TicketData,
 )
 from app.services.interfaces import EvaluationRepositoryInterface
-from sqlalchemy.orm import Session
 
 
 class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
@@ -69,7 +68,7 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
 
     def get_evaluations(
         self, limit: int = 20, offset: int = 0
-    ) -> Tuple[List[EvaluationResponse], int]:
+    ) -> tuple[list[EvaluationResponse], int]:
         total = self._db.query(TicketEvaluation).count()
         rows = (
             self._db.query(TicketEvaluation)
@@ -80,7 +79,7 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         )
         return [EvaluationResponse.model_validate(r) for r in rows], total
 
-    def get_evaluations_by_ticket_id(self, ticket_id: str) -> List[EvaluationResponse]:
+    def get_evaluations_by_ticket_id(self, ticket_id: str) -> list[EvaluationResponse]:
         rows = (
             self._db.query(TicketEvaluation)
             .filter(TicketEvaluation.ticket_id == ticket_id)

@@ -1,7 +1,7 @@
 import asyncio
 import json
 from contextlib import nullcontext
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -15,7 +15,11 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.routes import tickets
 from app.database.connection import Base
-from app.schemas.ticket import AIEvaluationResult, EvaluateTicketRequest, EvaluationResponse
+from app.schemas.ticket import (
+    AIEvaluationResult,
+    EvaluateTicketRequest,
+    EvaluationResponse,
+)
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.ticket_service import TicketTriageService
@@ -32,7 +36,7 @@ def stream_service(monkeypatch, sample_ticket):
         ticket_title=sample_ticket.title,
         ticket_type=sample_ticket.ticket_type,
         ticket_state=sample_ticket.state,
-        evaluated_at=datetime.now(timezone.utc),
+        evaluated_at=datetime.now(UTC),
     )
     repo = Mock()
     repo.save_evaluation.return_value = saved

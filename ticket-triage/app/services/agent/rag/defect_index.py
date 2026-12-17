@@ -34,6 +34,7 @@ class DefectDocumentBuilder:
             "ticket_type": str(fields.get("System.WorkItemType", "")),
             "state": str(fields.get("System.State", "")),
             "priority": str(ticket.priority or ""),
+            "ticket_data": ticket.model_dump_json(),
             "created_at": str(fields.get("System.CreatedDate", "")),
             "url": (
                 f"{self._org_url}/{quote(project, safe='')}"

@@ -1,8 +1,9 @@
 import os
 
-from pydantic import SecretStr
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
+from pydantic import SecretStr
+
 from app.config import get_settings
 
 

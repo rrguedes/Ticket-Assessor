@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator
-from typing import List, Tuple
 
 from langchain_core.documents import Document
 
@@ -129,12 +128,12 @@ class EvaluationRepositoryInterface(ABC):
     @abstractmethod
     def get_evaluations(
         self, limit: int = 20, offset: int = 0
-    ) -> Tuple[List[EvaluationResponse], int]:
+    ) -> tuple[list[EvaluationResponse], int]:
         """Return a paginated list of evaluations and the total count."""
         ...
 
     @abstractmethod
-    def get_evaluations_by_ticket_id(self, ticket_id: str) -> List[EvaluationResponse]:
+    def get_evaluations_by_ticket_id(self, ticket_id: str) -> list[EvaluationResponse]:
         """Return all evaluations for a given ticket ID."""
         ...
 

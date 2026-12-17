@@ -6,11 +6,12 @@ import base64
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
 import httpx
+
 from app.services.test_case_text import normalize_test_case
 
 
@@ -104,7 +105,7 @@ class TestPlanSync:
 
         return {
             "plan_id": self.plan_id,
-            "synced_at": datetime.now(timezone.utc).isoformat(),
+            "synced_at": datetime.now(UTC).isoformat(),
             "cases": [cases[case_id]["normalized"] for case_id in ids],
         }
 

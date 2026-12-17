@@ -3,9 +3,10 @@ SQLAlchemy ORM models.
 Single Responsibility: Only defines the database schema.
 """
 
-from app.database.connection import Base
 from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, text
 from sqlalchemy.sql import func
+
+from app.database.connection import Base
 
 
 class TicketEvaluation(Base):

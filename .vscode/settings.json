@@ -1,4 +1,12 @@
 {
     "python.terminal.useEnvFile": true,
-    "robotcode.disableExtension": true
+    "robotcode.disableExtension": true,
+    "python.analysis.typeCheckingMode": "strict",
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+        }
+    }    
 }

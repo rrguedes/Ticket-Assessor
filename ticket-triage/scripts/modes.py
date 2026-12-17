@@ -1,8 +1,8 @@
 """Indexa os documentos de modo de operação: python -m scripts.modes --help."""
 
 import argparse
-import sys
 import re
+import sys
 import unicodedata
 from pathlib import Path
 

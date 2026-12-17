@@ -1,9 +1,9 @@
 """Testes para os módulos de carregamento, embedding, splitting e indexação de documentos de modos de operação."""
 
-from unittest.mock import AsyncMock, MagicMock, mock_open, patch
+from unittest.mock import MagicMock, mock_open, patch
 
-import httpx
 import pytest
+
 from app.services.agent.rag.document_loader import PDFDocumentLoaderRAGService
 
 

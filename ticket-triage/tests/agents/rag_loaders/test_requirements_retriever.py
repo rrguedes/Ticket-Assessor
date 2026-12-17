@@ -1,7 +1,8 @@
 from unittest.mock import MagicMock, patch
 
-from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from langchain_core.documents import Document
+
+from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 
 
 def test_search_combines_collections_and_returns_best_results():

@@ -12,9 +12,9 @@ from contextlib import aclosing
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
-from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database.connection import SessionLocal, get_db
@@ -23,13 +23,13 @@ from app.schemas.ticket import (
     EvaluationListResponse,
     EvaluationResponse,
 )
-from app.services.agent.rag.requirements_retriever import RequirementsRetriever
-from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
-from app.services.evaluation_repository import PostgreSQLEvaluationRepository
+from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
+from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.defect_retriever import DefectIndexNotReadyError, DefectRetriever
+from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
 
