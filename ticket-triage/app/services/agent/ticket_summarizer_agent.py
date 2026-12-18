@@ -3,7 +3,7 @@
 from langchain.agents import create_agent
 
 from app.services.agent.chat import chat_model
-from app.services.interfaces import AgentInterface
+from app.services.interfaces import AgentInterface, DefectExcerpt
 from app.services.utils.ticket_utils import TicketData, normalize_ticket
 
 
@@ -136,10 +136,41 @@ class TicketSummarizerAgent(AgentInterface):
             )
         return summary
 
+    def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
+        """Reduz o ticket em um resumo conciso."""
+        model = chat_model()
+        agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
+
+        response = agent.invoke(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": f"Por favor, resuma:\n\n{ticket.content}",
+                    }
+                ]
+            }
+        )
+        self._benchmark_model(
+            model_name=model if isinstance(model, str) else model.model,
+            num_threads=model.num_threads if hasattr(model, "num_threads") else -1,
+            num_ctx=model.num_ctx if hasattr(model, "num_ctx") else 4096,
+            reasoning=model.reasoning if hasattr(model, "reasoning") else False,
+            response=response,
+        )
+        message = response["messages"][-1]
+        summary = message.text.strip()
+        if not summary:
+            raise RuntimeError(
+                "O modelo retornou uma resposta sem texto para o resumo."
+            )
+        return summary
+
+
     def _benchmark_model(
         self,
         model_name: str,
-        num_threads,
+        num_threads: int,
         num_ctx: int,
         reasoning: bool,
         response: dict,

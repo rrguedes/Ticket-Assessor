@@ -49,9 +49,7 @@ class AIEvaluatorInterface(ABC):
 
 class AgentInterface(ABC):
     """Interface padrão para a implementação de agentes"""
-
-    @abstractmethod
-    def run_agent() -> str: ...
+    def run_agent(self) -> str: ...
 
 
 class StreamingEvaluatorInterface(AgentInterface):

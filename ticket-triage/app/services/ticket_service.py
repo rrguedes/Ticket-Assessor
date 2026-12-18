@@ -5,9 +5,9 @@ Dependency Inversion Principle: depends on the three abstract interfaces, never
 on concrete classes.  Business logic lives here; infrastructure concerns are
 pushed to the concrete implementations injected at construction time.
 """
-
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
@@ -147,21 +147,22 @@ class TicketTriageService:
                     "O serviço de busca e análise de defeitos não está configurado."
                 )
             yield "status", "Consultando defeitos existentes…"
+            # Busca os k defeitos mais relevantes com base no texto do defeito original
             raw_defects = await run_in_threadpool(
                 self._defect_retriever.search,
                 ticket_text, # self._build_test_cases_query(ticket_data),
                 k=3,
             )
-            defect_tickets = [
-                self._defect_search_result_to_ticket_data(defect)
-                for defect in raw_defects
-            ]
+            # Serializa os defeitos brutos em instâncias de DefectExcerpt e obtem os resumos correspondentes
+            defect_excerpts : list[DefectExcerpt] = self._serialize_defects(raw_defects)
             summaries = await run_in_threadpool(
-                self._get_defect_summaries, defect_tickets
+                self._get_defect_summaries, defect_excerpts
             )
+
+            # Cria um dict contendo os dados do Defect Excerpt e o resumo do ticket
             defects = [
-                {**defect, "content": summary}
-                for defect, summary in zip(raw_defects, summaries, strict=True)
+                {**defect.model_dump(), "summary": json.loads(summary)}
+                for defect, summary in zip(defect_excerpts, summaries)
             ]
             defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
             existing_defects_context = self._format_defect_context(
@@ -341,7 +342,7 @@ class TicketTriageService:
         return excerpts
 
     @staticmethod
-    def _serialize_defects(defects: list[dict]) -> list[DefectExcerpt]:
+    def _serialize_defects(defects: list[dict[str, str]]) -> list[DefectExcerpt]:
         return [
             DefectExcerpt(
                 defect_id=int(defect["defect_id"]),
@@ -372,26 +373,18 @@ class TicketTriageService:
         """Return every evaluation ever created for the given ticket."""
         return self._evaluation_repo.get_evaluations_by_ticket_id(ticket_id)
 
-    @staticmethod
-    def _defect_search_result_to_ticket_data(defect: dict[str, object]) -> TicketData:
-        # DEFEITO AQUI
-        serialized_ticket = defect.get("ticket_data")
-        if not isinstance(serialized_ticket, str):
-            raise ValueError(
-                "Defect search result is missing structured ticket_data; "
-                "rebuild the defect index."
-            )
-        try:
-            return TicketData.model_validate_json(serialized_ticket)
-        except ValueError as exc:
-            raise ValueError(
-                "Defect search result contains invalid ticket_data; "
-                "rebuild the defect index."
-            ) from exc
 
-    def _get_defect_summaries(self, tickets: list[TicketData]) -> list[str]:
+    def _get_defect_summaries(self, tickets: list[DefectExcerpt]) -> list[str]:
+        """Generate summaries for a list of tickets using the summarizer agent.
+
+        Args:
+            tickets (list[DefectExcerpt]): The list of tickets to summarize.
+
+        Returns:
+            list[str]: A list of summary strings corresponding to the tickets.
+        """
         if not tickets:
             return []
 
         with ThreadPoolExecutor(max_workers=min(len(tickets), 5)) as executor:
-            return list(executor.map(self._summarizer.run_agent, tickets))
+            return list(executor.map(self._summarizer.run_agent_from_defect_excerpt, tickets))
