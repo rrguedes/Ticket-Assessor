@@ -136,12 +136,12 @@ class TicketSummarizerAgent(AgentInterface):
             )
         return summary
 
-    def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
+    async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
         """Reduz o ticket em um resumo conciso."""
         model = chat_model()
         agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
 
-        response = agent.invoke(
+        response = await agent.ainvoke(
             {
                 "messages": [
                     {
@@ -150,13 +150,6 @@ class TicketSummarizerAgent(AgentInterface):
                     }
                 ]
             }
-        )
-        self._benchmark_model(
-            model_name=model if isinstance(model, str) else model.model,
-            num_threads=model.num_threads if hasattr(model, "num_threads") else -1,
-            num_ctx=model.num_ctx if hasattr(model, "num_ctx") else 4096,
-            reasoning=model.reasoning if hasattr(model, "reasoning") else False,
-            response=response,
         )
         message = response["messages"][-1]
         summary = message.text.strip()

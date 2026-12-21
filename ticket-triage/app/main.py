@@ -34,6 +34,7 @@ app = FastAPI(
     title="Ticket Triage System",
     description="AI-powered Azure DevOps ticket quality evaluation.",
     version="1.0.0",
+    debug=False,
     docs_url="/triage/docs",
     redoc_url="/triage/redoc",
 )

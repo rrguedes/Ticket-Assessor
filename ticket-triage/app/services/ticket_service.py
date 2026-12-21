@@ -7,9 +7,9 @@ pushed to the concrete implementations injected at construction time.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncGenerator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
 
 from langchain_core.documents import Document
@@ -155,9 +155,7 @@ class TicketTriageService:
             )
             # Serializa os defeitos brutos em instâncias de DefectExcerpt e obtem os resumos correspondentes
             defect_excerpts : list[DefectExcerpt] = self._serialize_defects(raw_defects)
-            summaries = await run_in_threadpool(
-                self._get_defect_summaries, defect_excerpts
-            )
+            summaries = await self._get_defect_summaries(defect_excerpts)
 
             # Cria um dict contendo os dados do Defect Excerpt e o resumo do ticket
             defects = [
@@ -374,7 +372,7 @@ class TicketTriageService:
         return self._evaluation_repo.get_evaluations_by_ticket_id(ticket_id)
 
 
-    def _get_defect_summaries(self, tickets: list[DefectExcerpt]) -> list[str]:
+    async def _get_defect_summaries(self, tickets: list[DefectExcerpt]) -> list[str]:
         """Generate summaries for a list of tickets using the summarizer agent.
 
         Args:
@@ -385,6 +383,18 @@ class TicketTriageService:
         """
         if not tickets:
             return []
-
-        with ThreadPoolExecutor(max_workers=min(len(tickets), 5)) as executor:
-            return list(executor.map(self._summarizer.run_agent_from_defect_excerpt, tickets))
+        print("Generating defect summaries for", len(tickets), "tickets")
+        print("Starting summary generation...")
+        import time
+        start_time = time.time()
+        summaries: list[str] = []
+        summaries: list[str] = []
+        summaries = await asyncio.gather(
+            *(self._summarizer.run_agent_from_defect_excerpt(ticket) for ticket in tickets)
+        )
+        for ticket in tickets:
+            print("Summary for ticket", ticket.defect_id, "generated.")
+        end_time = time.time()
+        print("Summary generation completed in", end_time - start_time, "seconds")
+        print("Total summaries generated:", len(summaries))
+        return summaries
