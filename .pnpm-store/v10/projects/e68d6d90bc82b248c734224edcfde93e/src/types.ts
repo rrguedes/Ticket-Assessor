@@ -14,7 +14,12 @@ export type Row = Summary & {
   high_similarity: boolean;
   coverage_checked: boolean;
 };
-export type Overview = { project: string; ticket_base: string; items: Row[] };
+export type Overview = {
+  project: string;
+  ticket_base: string;
+  model_name?: string | null;
+  items: Row[];
+};
 export type Defect = {
   defect_id: number;
   project: string;

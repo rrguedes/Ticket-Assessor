@@ -2,17 +2,17 @@ from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from app.config import get_settings
+from app.config import Settings, get_settings
+
+
+def chat_model_name(settings: Settings) -> str:
+    return settings.local_model_name if settings.use_local_models else settings.openai_model
 
 
 def chat_model(*, temperature: float = 0.1, ollama_options: dict | None = None):
     settings = get_settings()
     base_url = settings.local_models_base_url if settings.use_local_models else None
-    _model_name = (
-        settings.local_model_name
-        if settings.use_local_models
-        else settings.openai_model
-    )
+    _model_name = chat_model_name(settings)
     reasoning = False
     num_ctx = 32768
     if settings.use_local_models:

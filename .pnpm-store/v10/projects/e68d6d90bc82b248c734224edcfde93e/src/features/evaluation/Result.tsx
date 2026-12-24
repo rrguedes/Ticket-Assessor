@@ -104,7 +104,7 @@ export function Result({
           )}
           {checks.includes('documents') && (
             <TabsTrigger value="docs">
-              Requisitos ({i.consulted_requirements.length})
+              Documentos de modos de operação ({i.consulted_requirements.length})
             </TabsTrigger>
           )}
           <TabsTrigger value="ticket">Ticket original</TabsTrigger>

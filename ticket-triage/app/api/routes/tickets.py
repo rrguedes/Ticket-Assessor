@@ -27,6 +27,7 @@ from app.schemas.ticket import (
     TicketSuggestion,
     WorkspaceOverview,
 )
+from app.services.agent.chat import chat_model_name
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
@@ -197,7 +198,7 @@ def _get_reader(db: Session = Depends(get_db)) -> WorkspaceReader:
 
 @router.get("/overview", response_model=WorkspaceOverview)
 def overview(reader: WorkspaceReader = Depends(_get_reader)):
-    return reader.overview()
+    return {**reader.overview(), "model_name": chat_model_name(get_settings())}
 
 
 @router.get("/suggestions", response_model=list[TicketSuggestion])

@@ -108,6 +108,7 @@ try {
         json: path.endsWith('/overview')
           ? {
               project: 'RUMO',
+              model_name: 'qwen3.5:4b',
               items: versions,
               ticket_base: 'https://example.com/',
             }
@@ -134,6 +135,8 @@ try {
   });
   await page.goto('http://localhost:4555/');
   await page.locator('a.record').first().waitFor();
+  await page.locator('.status').getByText('qwen3.5:4b').waitFor();
+  await page.getByRole('link', { name: 'Documentos de modos de operação' }).waitFor();
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     return ['h1', '.ticket-id'].map((selector) => {

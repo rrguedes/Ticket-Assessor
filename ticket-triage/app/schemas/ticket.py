@@ -239,6 +239,7 @@ class EvaluationSummary(BaseModel):
 
 
 class WorkspaceOverview(BaseModel):
+    model_name: str | None = None
     project: str
     ticket_base: str
     items: list[EvaluationSummary]

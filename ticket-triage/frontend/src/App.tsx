@@ -39,7 +39,7 @@ const main = [
 const sources = [
   ['/defects', 'Defeitos', Bug],
   ['/tests', 'Casos de teste', ClipboardCheck],
-  ['/requirements', 'Requisitos', BookOpen],
+  ['/requirements', 'Documentos de modos de operação', BookOpen],
 ] as const;
 const settings = ['/settings', 'Configurações', Settings] as const;
 function usePreference<T>(key: string, initial: T) {
@@ -117,7 +117,11 @@ export default function App() {
       )}
       <aside>
         <Link to="/" className="brand" aria-label="Wabtec - Ticket Assessor">
-          <img className="wordmark" src="/static/css/wabtec-white.svg" alt="Wabtec" />
+          <img
+            className="wordmark"
+            src="/static/css/wabtec-white.svg"
+            alt="Wabtec"
+          />
           <img className="brandIcon" src="/static/css/wabtec.ico" alt="" />
         </Link>
         <nav>
@@ -170,12 +174,20 @@ export default function App() {
               <Link to="/">Em análise #{id}</Link>
             ) : (
               <small className="status">
-                <i className={error ? 'bad' : data ? 'ok' : ''} />
-                {error
-                  ? 'API indisponível'
-                  : data
-                    ? 'API conectada'
-                    : 'Conectando'}
+                <span className="connection">
+                  <i className={error ? 'bad' : data ? 'ok' : ''} />
+                  {error
+                    ? 'API indisponível'
+                    : data
+                      ? 'API conectada'
+                      : 'Conectando'}
+                </span>
+                {!error && data?.model_name && (
+                  <span className="model-name" title={data.model_name}>
+                    <span>Modelo: </span>
+                    {data.model_name}
+                  </span>
+                )}
               </small>
             )}
             <button
