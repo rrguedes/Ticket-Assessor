@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -6,18 +6,33 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  CodeXml,
+  FilePenLine,
+  FlaskConical,
   LoaderCircle,
   ScanLine,
-} from 'lucide-react';
-import { Records } from '../features/history/History';
-import { TicketSearch } from '../features/evaluation/TicketSearch';
-import { Result } from '../features/evaluation/Result';
-import type { useEvaluation } from '../features/evaluation/useEvaluation';
-import type { Check as Option, Evaluation, Row } from '../types';
+} from "lucide-react";
+import { Records } from "../features/history/History";
+import { TicketSearch } from "../features/evaluation/TicketSearch";
+import { Result } from "../features/evaluation/Result";
+import type { useEvaluation } from "../features/evaluation/useEvaluation";
+import type { Check as Option, Evaluation, Row } from "../types";
 export const options = [
-  ['documents', 'Documentos de modos de operação', 'Modos TWC e CBL', BookOpen],
-  ['test_cases', 'Casos de teste', 'Cobertura de QA', ClipboardCheck],
-  ['existing_defects', 'Defeitos similares', 'Possíveis duplicidades', Bug],
+  ["documents", "Documentos de modos de operação", "Modos TWC e CBL", BookOpen],
+  ["test_cases", "Casos de teste", "Cobertura de QA", ClipboardCheck],
+  ["existing_defects", "Defeitos similares", "Possíveis duplicidades", Bug],
+  [
+    null,
+    "Cobertura adicional",
+    "Casos de teste específicos para o defeito",
+    FlaskConical,
+  ],
+  [
+    null,
+    "Revisão de requisitos",
+    "Reestruturação, reescrita e critérios de aceitação",
+    FilePenLine,
+  ],
 ] as const;
 export function Options({
   value,
@@ -30,13 +45,15 @@ export function Options({
     <div className="choices">
       {options.map(([key, label, desc, Icon]) => (
         <label
-          key={key}
-          className={value.includes(key) ? 'choice active' : 'choice'}
+          key={key ?? label}
+          className={key && value.includes(key) ? "choice active" : "choice"}
         >
           <input
             type="checkbox"
-            checked={value.includes(key)}
+            disabled={key === null}
+            checked={key !== null && value.includes(key)}
             onChange={(e) =>
+              key !== null &&
               change(
                 e.target.checked
                   ? [...value, key]
@@ -49,9 +66,14 @@ export function Options({
           </span>
           <span>
             <strong>{label}</strong>
-            <small>{desc}</small>
+            <small>
+              {key === null && "Em breve · "}
+              {desc}
+            </small>
           </span>
-          <span className="tick">{value.includes(key) && <Check />}</span>
+          <span className="tick">
+            {key && value.includes(key) && <Check />}
+          </span>
         </label>
       ))}
     </div>
@@ -66,7 +88,7 @@ function Timer({ start }: { start: number }) {
   const seconds = Math.max(0, Math.floor((now - start) / 1000));
   return (
     <time>
-      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
     </time>
   );
 }
@@ -123,6 +145,13 @@ export function Evaluate({
                   <ArrowRight />
                 </>
               )}
+            </button>
+            <button type="button" className="automation" disabled>
+              <CodeXml />
+              <span>
+                Criar testes automatizados
+                <small>Em breve</small>
+              </span>
             </button>
           </div>
           <div className="fieldLabel">

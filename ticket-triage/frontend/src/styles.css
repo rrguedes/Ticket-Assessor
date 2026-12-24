@@ -45,9 +45,6 @@ summary,
 .choice {
   cursor: pointer;
 }
-button,
-.button,
-select,
 .ticket-search {
   position: relative;
   flex: 1;
@@ -92,6 +89,9 @@ select,
   color: var(--accent);
   flex-shrink: 0;
 }
+button,
+.button,
+select,
 .search {
   display: inline-flex;
   align-items: center;
@@ -108,7 +108,7 @@ select,
 }
 button:hover,
 .button:hover,
-.choice:hover,
+.choice:not(:has(input:disabled)):hover,
 select:hover {
   border-color: var(--accent);
   color: var(--accent);
@@ -442,10 +442,27 @@ main {
   opacity: 1;
 }
 .entryRow .search,
-.primary {
+.primary,
+.automation {
   min-height: 51px;
   font-size: 15px;
   padding: 0 17px;
+}
+.automation {
+  font-size: 14px;
+  cursor: not-allowed;
+}
+.automation small {
+  display: block;
+  font-weight: 400;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .entryRow {
+    flex-wrap: wrap;
+  }
+  .entryRow .ticket-search {
+    flex-basis: 100%;
+  }
 }
 .primary {
   color: #fff;
@@ -459,9 +476,6 @@ main {
 .primary:hover {
   background: var(--brand-red-hover);
   color: white;
-}
-.primary svg:last-child {
-  margin-left: 10px;
 }
 .choices {
   display: grid;
@@ -477,6 +491,9 @@ main {
   border-radius: 10px;
   padding: 16px 14px;
   line-height: 1.45;
+}
+.choice:has(input:disabled) {
+  cursor: not-allowed;
 }
 .choice.active {
   border-color: var(--accent);

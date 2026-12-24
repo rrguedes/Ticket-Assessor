@@ -205,8 +205,25 @@ try {
   await ticket.press('Escape');
   assert.equal(await ticket.inputValue(), '999999');
   await ticket.fill('1203');
-  await page.locator('.choice').nth(1).click();
-  await page.locator('.choice').last().click();
+  const choices = page.locator('.choices');
+  const checkButtonLayout = async () => {
+    const automation = page.getByRole('button', {
+      name: 'Criar testes automatizados Em breve',
+    });
+    assert(await automation.isVisible());
+    assert(await automation.isDisabled());
+    const button = await page.locator('.primary').boundingBox();
+    const search = await page.locator('.ticket-search .search').boundingBox();
+    assert.equal(button.height, search.height);
+    const icons = page.locator('.primary svg');
+    for (const icon of await icons.all()) {
+      const box = await icon.boundingBox();
+      assert(Math.abs(box.y + box.height / 2 - button.y - button.height / 2) < 1);
+    }
+  };
+  await checkButtonLayout();
+  await choices.getByText('Casos de teste', { exact: true }).click();
+  await choices.getByText('Defeitos similares', { exact: true }).click();
   await page.locator('.primary').click();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();
@@ -233,12 +250,18 @@ try {
   await page.getByRole('link', { name: 'Visão geral' }).click();
   await page.locator('.metrics').waitFor();
   await page.getByRole('link', { name: 'Avaliar ticket' }).click();
+  for (const name of ['Cobertura adicional', 'Revisão de requisitos']) {
+    const checkbox = page.getByRole('checkbox', { name });
+    assert(await checkbox.isDisabled());
+    assert(!(await checkbox.isChecked()));
+  }
   slow = true;
   await page.locator('.primary').click();
   await page.getByText('Cancelar').click();
   await page.getByText('Avaliação cancelada.').waitFor();
   await page.getByLabel('Alternar tema').click();
   await page.setViewportSize({ width: 375, height: 760 });
+  await checkButtonLayout();
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= 375),
   );
