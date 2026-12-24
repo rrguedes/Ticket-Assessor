@@ -673,6 +673,11 @@ main {
   gap: 18px;
 }
 .verdict .score {
+  flex: none;
+  white-space: nowrap;
+  min-width: 72px;
+  min-height: 64px;
+  line-height: 1.2;
   font-size: 28px;
   font-weight: 700;
   padding: 12px;

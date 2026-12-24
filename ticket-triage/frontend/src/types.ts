@@ -2,6 +2,7 @@ export type Check =
   'documents' | 'test_cases' | 'existing_defects' | 'additional_coverage';
 export type ReviewedProposals = {
   ticket_id: string;
+  unreviewed_cases?: number[];
   proposals: {
     rationale: string;
     clarification_questions: string[];
@@ -16,11 +17,6 @@ export type ReviewedProposals = {
       }[];
     }[];
   };
-  reviews: {
-    case_number: number;
-    assessment: string;
-    improvements: string[];
-  }[];
 };
 export type Summary = {
   id: number;

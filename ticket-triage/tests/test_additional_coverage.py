@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
@@ -34,10 +35,9 @@ async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch)
         inputs.append(prompt.messages[1].content)
         if len(inputs) == 1:
             return proposals()
-        return ReviewReport(reviews=[dict(
-            case_number=1, assessment="Falta precisão",
-            improvements=["Passo 1: especificar a evidência da recusa."],
-        )])
+        revised = proposals().cases[0]
+        revised.steps[0].step_expected = "A sessão permanece encerrada."
+        return ReviewReport(reviews=[dict(case_number=1, revised_case=revised)]).model_dump()
 
     model = Mock()
     model.with_structured_output.return_value = RunnableLambda(respond)
@@ -51,8 +51,8 @@ async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch)
     assert all(saved_evaluation.ticket_title in text for text in inputs)
     assert "Recusar senha inválida" in inputs[1]
     assert '"case_number": 1' in inputs[1]
-    assert result.proposals == proposals()
-    assert result.reviews[0].improvements
+    assert result.proposals.cases[0].steps[0].step_expected == "A sessão permanece encerrada."
+    assert result.proposals.rationale == proposals().rationale
 
 
 async def test_skip_unnecessary_calls(saved_evaluation):
@@ -66,22 +66,105 @@ async def test_skip_unnecessary_calls(saved_evaluation):
     author.run_agent.return_value = CaseProposals(
         cases=[], clarification_questions=["Qual a regra?"], rationale="Faltam dados"
     )
-    assert (await service.recommend(1)).reviews == []
+    assert (await service.recommend(1)).proposals == author.run_agent.return_value
     critic.run_agent.assert_not_awaited()
 
 
-@pytest.mark.parametrize("numbers", [[], [2], [1, 1]])
+async def test_single_review_with_ticket_id_needs_no_retry(saved_evaluation):
+    repository = Mock()
+    repository.get_evaluation.return_value = saved_evaluation.model_copy(
+        update={"ticket_id": "784195"}
+    )
+    author, critic = AsyncMock(), AsyncMock()
+    author.run_agent.return_value = proposals()
+    critic.run_agent.return_value = ReviewReport(reviews=[
+        dict(case_number=784195, revised_case=None)
+    ])
+    result = await AdditionalCoverageService(repository, author, critic).recommend(1)
+    assert result.ticket_id == "784195"
+    assert result.proposals == proposals()
+    critic.run_agent.assert_awaited_once()
+
+
+@pytest.mark.parametrize("numbers", [[], [2, 3], [1, 1]])
 async def test_reject_mismatched_reviews(saved_evaluation, numbers):
     repository = Mock()
     repository.get_evaluation.return_value = saved_evaluation
     author, critic = AsyncMock(), AsyncMock()
     author.run_agent.return_value = proposals()
     critic.run_agent.return_value = ReviewReport(reviews=[
-        dict(case_number=n, assessment="Adequado", improvements=[]) for n in numbers
+        dict(case_number=n, revised_case=None) for n in numbers
     ])
-    with pytest.raises(ValueError, match="cada proposta"):
-        await AdditionalCoverageService(repository, author, critic).recommend(1)
+    result = await AdditionalCoverageService(repository, author, critic).recommend(1)
+    assert result.unreviewed_cases == [1]
+    assert result.proposals == proposals()
     assert critic.run_agent.await_count == 2
+
+
+async def test_partial_invalid_review_and_failed_retry(saved_evaluation, monkeypatch):
+    repository = Mock()
+    repository.get_evaluation.return_value = saved_evaluation
+    author = AsyncMock()
+    draft = proposals()
+    second = draft.cases[0].model_copy(update={"title": "Bloquear conta"})
+    draft.cases.append(second)
+    author.run_agent.return_value = draft
+    revised = draft.cases[0].model_dump()
+    revised["title"] = "Recusar credenciais inválidas"
+    invalid = second.model_dump()
+    invalid["steps"][0]["test_step"] = 2
+    prompts = []
+
+    def respond(prompt):
+        prompts.append(prompt.messages[1].content)
+        if len(prompts) > 1:
+            raise OutputParserException("JSON inválido")
+        return {"reviews": [
+            {"case_number": 1, "revised_case": revised},
+            {"case_number": 2, "revised_case": invalid},
+        ]}
+
+    model = Mock()
+    model.with_structured_output.return_value = RunnableLambda(respond)
+    monkeypatch.setattr(reviewer, "chat_model", Mock(return_value=model))
+    service = AdditionalCoverageService(repository, author, reviewer.TestCaseReviewer())
+    result = await service.recommend(1)
+    assert len(prompts) == 2
+    assert second.title in prompts[1] and draft.cases[0].title not in prompts[1]
+    assert result.proposals.cases[0].title == revised["title"]
+    assert result.proposals.cases[1] == second
+    assert result.unreviewed_cases == [2]
+
+
+async def test_excess_reviews_and_missing_steps(saved_evaluation, monkeypatch):
+    repository = Mock()
+    repository.get_evaluation.return_value = saved_evaluation
+    author = AsyncMock()
+    draft = proposals()
+    draft.cases.append(draft.cases[0].model_copy(update={"title": "Bloquear conta"}))
+    author.run_agent.return_value = draft
+    incomplete = draft.cases[1].model_dump(exclude={"steps"})
+    rows = [
+        {"case_number": 1, "revised_case": None},
+        {"case_number": 2, "revised_case": incomplete},
+        *({"case_number": 722530 + i, "revised_case": incomplete} for i in range(16)),
+    ]
+    model = Mock()
+
+    def structured(schema, method):
+        count = schema["properties"]["reviews"]["maxItems"]
+        assert schema["properties"]["reviews"]["minItems"] == count
+        numbers = schema["$defs"]["CaseReview"]["properties"]["case_number"]["enum"]
+        assert numbers == list(range(1, count + 1))
+        return RunnableLambda(lambda _: {"reviews": rows if count == 2 else [rows[1]]})
+
+    model.with_structured_output.side_effect = structured
+    monkeypatch.setattr(reviewer, "chat_model", Mock(return_value=model))
+    service = AdditionalCoverageService(repository, author, reviewer.TestCaseReviewer())
+    result = await service.recommend(1)
+    assert model.with_structured_output.call_count == 2
+    assert result.unreviewed_cases == [2]
+    assert result.proposals == draft
 
 
 @pytest.mark.parametrize("numbers", [[3, 1], [2, 1, 2, 3], [3, 99, 1]])
@@ -97,19 +180,23 @@ async def test_retry_only_missing_or_ambiguous_case(saved_evaluation, numbers):
     author.run_agent.return_value = draft
     critic.run_agent.side_effect = [
         ReviewReport(reviews=[
-            dict(case_number=n, assessment=f"Original {n}", improvements=[])
+            dict(case_number=n, revised_case=draft.cases[0].model_copy(
+                update={"title": f"Original {n}"}
+            ))
             for n in numbers
         ]),
         ReviewReport(reviews=[
-            dict(case_number=1, assessment="Individual", improvements=[])
+            dict(case_number=784195, revised_case=draft.cases[1].model_copy(
+                update={"title": "Individual"}
+            ))
         ]),
     ]
     result = await AdditionalCoverageService(repository, author, critic).recommend(1)
     author.run_agent.assert_awaited_once()
     assert critic.run_agent.await_count == 2
     assert critic.run_agent.await_args.args[0].proposals.cases == [draft.cases[1]]
-    assert [(r.case_number, r.assessment) for r in result.reviews] == [
-        (1, "Original 1"), (2, "Individual"), (3, "Original 3")
+    assert [case.title for case in result.proposals.cases] == [
+        "Original 1", "Individual", "Original 3"
     ]
 
 
@@ -135,11 +222,12 @@ def test_proposal_endpoint(saved_evaluation):
         repository.get_evaluation.return_value = saved_evaluation
         author.run_agent.return_value = proposals()
         critic.run_agent.return_value = ReviewReport(reviews=[])
-        assert client.post(path).status_code == 502
+        assert client.post(path).json()["unreviewed_cases"] == [1]
         critic.run_agent.return_value = ReviewReport(reviews=[
-            dict(case_number=1, assessment="Adequado", improvements=[])
+            dict(case_number=1, revised_case=None)
         ])
         response = client.post(path)
         assert response.status_code == 200
         assert response.json()["ticket_id"] == saved_evaluation.ticket_id
-        assert response.json()["reviews"][0]["case_number"] == 1
+        assert response.json()["proposals"] == proposals().model_dump()
+        assert "reviews" not in response.json()

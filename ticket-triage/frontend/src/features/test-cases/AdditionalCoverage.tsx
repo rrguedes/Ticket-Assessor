@@ -32,13 +32,15 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
       </section>
       <Notes title="Pontos a esclarecer" items={clarification_questions} />
       {cases.map((item, index) => {
-        const review = report.reviews.find((r) => r.case_number === index + 1);
         return (
           <article className="evidence stack" key={item.title}>
             <section>
               <h3>
                 {index + 1}. {item.title}
               </h3>
+              {report.unreviewed_cases?.includes(index + 1) && (
+                <p className="notice">Proposta original · Revisão indisponível</p>
+              )}
               <p>{item.objective}</p>
             </section>
             <Notes title="Pré-condições" items={item.preconditions} />
@@ -51,16 +53,6 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
                 </p>
               </section>
             ))}
-            {review && (
-              <section>
-                <h3>Revisão do caso</h3>
-                <p>{review.assessment}</p>
-                <Notes
-                  title="Melhorias sugeridas"
-                  items={review.improvements}
-                />
-              </section>
-            )}
           </article>
         );
       })}

@@ -59,8 +59,7 @@ class ReviewInput(BaseModel):
 
 class CaseReview(DesignOutput):
     case_number: int = Field(ge=1)
-    assessment: Text
-    improvements: list[Text]
+    revised_case: ProposedCase | None
 
 
 class ReviewReport(DesignOutput):
@@ -70,4 +69,4 @@ class ReviewReport(DesignOutput):
 class ReviewedProposals(BaseModel):
     ticket_id: str
     proposals: CaseProposals
-    reviews: list[CaseReview]
+    unreviewed_cases: list[int] = Field(default_factory=list)

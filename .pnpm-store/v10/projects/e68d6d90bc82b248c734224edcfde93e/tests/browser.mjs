@@ -31,7 +31,7 @@ try {
     ][n],
     evaluated_at: '2026-12-10T10:00:00Z',
     score,
-    verdict: 'Revisar os requisitos.',
+    verdict: 'Revisar os requisitos e incluir evidências de reprodução. '.repeat(5),
     feedback: 'Teste de avaliação',
     strengths: ['Descrição'],
     additional_questions: ['Versão?'],
@@ -102,6 +102,7 @@ try {
         return route.fulfill({
           json: {
             ticket_id: '1203',
+            unreviewed_cases: [1],
             proposals: {
               rationale: 'Lacuna na recuperação',
               clarification_questions: ['Qual o tempo limite?'],
@@ -120,13 +121,6 @@ try {
                 },
               ],
             },
-            reviews: [
-              {
-                case_number: 1,
-                assessment: 'Cenário relevante',
-                improvements: ['Detalhar a posição inicial'],
-              },
-            ],
           },
         });
       }
@@ -271,7 +265,23 @@ try {
   await page.getByText(/A avaliação foi salva/).waitFor();
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await page.getByText(/Posição atualizada/).waitFor();
-  await page.getByText(/Detalhar a posição inicial/).waitFor();
+  await page.getByText(/Revisão indisponível/).waitFor();
+  const checkScore = async () => {
+    const score = page.locator('.verdict .score');
+    assert.equal(await score.innerText(), '8,5');
+    assert(await score.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length === 1 &&
+        element.scrollWidth <= element.clientWidth;
+    }));
+  };
+  await checkScore();
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 760 });
+  await checkScore();
+  await page.setViewportSize(desktop);
+  assert.equal(await page.getByText(/Revisão do caso|Melhorias sugeridas/).count(), 0);
   await page.getByText(/Qual o tempo limite/).waitFor();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();

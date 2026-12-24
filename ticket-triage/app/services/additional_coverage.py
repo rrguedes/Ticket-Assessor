@@ -6,7 +6,7 @@ from collections.abc import Awaitable
 from starlette.concurrency import run_in_threadpool
 
 from app.schemas.test_design import (
-    CaseProposals, DesignContext, ReviewedProposals, ReviewInput, ReviewReport,
+    CaseProposals, DesignContext, ProposedCase, ReviewedProposals, ReviewInput, ReviewReport,
 )
 from app.services.interfaces import AgentInterface, EvaluationRepositoryInterface
 
@@ -47,20 +47,25 @@ class AdditionalCoverageService:
             coverage=evaluation.test_case_analysis,
         )
         proposals = await self._recommender.run_agent(context)
-        reviews = []
+        final_cases: list[ProposedCase] = []
+        unreviewed: list[int] = []
         if proposals.cases:
             report = await self._reviewer.run_agent(
                 ReviewInput(context=context, proposals=proposals)
             )
+            # A single proposal and a single review have an unambiguous mapping,
+            # even when the model echoes the ticket ID instead of the position.
             counts = Counter(review.case_number for review in report.reviews)
             unique = {
                 review.case_number: review
                 for review in report.reviews
                 if counts[review.case_number] == 1
             }
+            if len(proposals.cases) == 1 and len(report.reviews) == 1:
+                unique = {1: report.reviews[0]}
             for number, case in enumerate(proposals.cases, 1):
                 if number in unique:
-                    reviews.append(unique[number])
+                    final_cases.append(unique[number].revised_case or case)
                     continue
                 # Retry only missing or ambiguous cases, once each. The isolated
                 # proposal is always position 1 in the reviewer's input.
@@ -68,10 +73,18 @@ class AdditionalCoverageService:
                 retry = await self._reviewer.run_agent(
                     ReviewInput(context=context, proposals=single)
                 )
-                if len(retry.reviews) != 1 or retry.reviews[0].case_number != 1:
-                    raise ValueError("A revisão deve incluir cada proposta exatamente uma vez.")
-                reviews.append(retry.reviews[0].model_copy(update={"case_number": number}))
+                if len(retry.reviews) != 1:
+                    unreviewed.append(number)
+                    final_cases.append(case)
+                    continue
+                final_cases.append(retry.reviews[0].revised_case or case)
 
         return ReviewedProposals(
-            ticket_id=context.ticket_id, proposals=proposals, reviews=reviews
+            ticket_id=context.ticket_id,
+            unreviewed_cases=unreviewed,
+            proposals=CaseProposals(
+                cases=final_cases,
+                rationale=proposals.rationale,
+                clarification_questions=proposals.clarification_questions,
+            ),
         )
