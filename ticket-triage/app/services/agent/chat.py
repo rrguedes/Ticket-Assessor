@@ -1,5 +1,3 @@
-import os
-
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
@@ -17,7 +15,7 @@ def chat_model():
     )
     reasoning = False
     num_ctx = 32768
-    if os.environ.get("USE_LOCAL_MODELS") == "true":
+    if settings.use_local_models:
         chat_model = ChatOllama(
             model=_model_name,
             base_url=base_url,

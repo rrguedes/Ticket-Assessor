@@ -18,7 +18,7 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
         defect_context = "\n\n".join(
             f"[{defect['project']} #{defect['defect_id']} | "
             f"{defect.get('title', '')} | estado={defect.get('state', 'N/A')}]\n"
-            f"{defect['content']}"
+            f"{defect['summary']}"
             for defect in defects
         )
         prompt = ChatPromptTemplate.from_messages(

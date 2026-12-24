@@ -51,7 +51,7 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
             pat=cfg.azure_devops_pat,
         ),
         ai_evaluator=TicketEvaluatorAgent(),
-        summarizer=TicketSummarizerAgent(),
+        summarizer=TicketSummarizerAgent(sessions=SessionLocal),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db),
         requirements_retriever=RequirementsRetriever(),
         test_case_retriever=TestCaseRetriever(

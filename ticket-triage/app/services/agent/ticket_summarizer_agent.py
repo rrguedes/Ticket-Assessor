@@ -2,15 +2,19 @@
 
 from langchain.agents import create_agent
 
+from sqlalchemy.orm import sessionmaker
+
+from app.config import get_settings
 from app.services.agent.chat import chat_model
-from app.services.interfaces import AgentInterface, DefectExcerpt
+from app.services.defect_summary_cache import DefectSummaryCache
+from app.services.interfaces import TicketSummarizerInterface, DefectExcerpt
 from app.services.utils.ticket_utils import TicketData, normalize_ticket
 
 
-class TicketSummarizerAgent(AgentInterface):
+class TicketSummarizerAgent(TicketSummarizerInterface):
     """Reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-    def __init__(self) -> None:
+    def __init__(self, sessions: sessionmaker | None = None) -> None:
         self._SYSTEM_PROMPT = (
             """
                 Você é um Systems Engineer e Product Manager especializado
@@ -105,6 +109,15 @@ class TicketSummarizerAgent(AgentInterface):
             """
         )
 
+        self._cache = None
+        if sessions is not None:
+            cfg = get_settings()
+            model = (
+                f"ollama:{cfg.local_model_name}" if cfg.use_local_models
+                else f"openai:{cfg.openai_model}"
+            )
+            self._cache = DefectSummaryCache(sessions, model, self._SYSTEM_PROMPT)
+
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
         model = chat_model()
@@ -121,13 +134,14 @@ class TicketSummarizerAgent(AgentInterface):
                 ]
             }
         )
-        self._benchmark_model(
-            model_name=model if isinstance(model, str) else model.model,
-            num_threads=model.num_threads if hasattr(model, "num_threads") else -1,
-            num_ctx=model.num_ctx if hasattr(model, "num_ctx") else 4096,
-            reasoning=model.reasoning if hasattr(model, "reasoning") else False,
-            response=response,
-        )
+        if "load_duration" in response["messages"][-1].response_metadata:
+            self._benchmark_model(
+                model_name=model if isinstance(model, str) else model.model,
+                num_threads=model.num_threads if hasattr(model, "num_threads") else -1,
+                num_ctx=model.num_ctx if hasattr(model, "num_ctx") else 4096,
+                reasoning=model.reasoning if hasattr(model, "reasoning") else False,
+                response=response,
+            )
         message = response["messages"][-1]
         summary = message.text.strip()
         if not summary:
@@ -137,6 +151,11 @@ class TicketSummarizerAgent(AgentInterface):
         return summary
 
     async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
+        if self._cache is None:
+            return await self._generate_defect_summary(ticket)
+        return await self._cache.get_or_create(ticket, self._generate_defect_summary)
+
+    async def _generate_defect_summary(self, ticket: DefectExcerpt) -> str:
         """Reduz o ticket em um resumo conciso."""
         model = chat_model()
         agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)

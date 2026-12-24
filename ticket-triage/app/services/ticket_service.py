@@ -8,7 +8,6 @@ pushed to the concrete implementations injected at construction time.
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
@@ -23,7 +22,7 @@ from app.schemas.ticket import (
     TicketData,
 )
 from app.services.interfaces import (
-    AgentInterface,
+    TicketSummarizerInterface,
     DefectAnalyzerInterface,
     DefectRetrieverInterface,
     EvaluationRepositoryInterface,
@@ -47,7 +46,7 @@ class TicketTriageService:
         self,
         ticket_fetcher: TicketFetcherInterface,
         ai_evaluator: StreamingEvaluatorInterface,
-        summarizer: AgentInterface,
+        summarizer: TicketSummarizerInterface,
         evaluation_repo: EvaluationRepositoryInterface,
         requirements_retriever: RequirementsRetrieverInterface | None = None,
         test_case_retriever: TestCaseRetrieverInterface | None = None,
@@ -115,7 +114,7 @@ class TicketTriageService:
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []
         test_cases_context = None
-        defects: list[dict] = []
+        defect_excerpts: list[DefectExcerpt] = []
         defect_analysis = None
         existing_defects_context = None
         if check_documents and self._requirements_retriever is not None:
@@ -147,20 +146,19 @@ class TicketTriageService:
                     "O serviço de busca e análise de defeitos não está configurado."
                 )
             yield "status", "Consultando defeitos existentes…"
-            # Busca os k defeitos mais relevantes com base no texto do defeito original
             raw_defects = await run_in_threadpool(
-                self._defect_retriever.search,
-                ticket_text, # self._build_test_cases_query(ticket_data),
-                k=3,
+                self._defect_retriever.search, ticket_text, k=3
             )
-            # Serializa os defeitos brutos em instâncias de DefectExcerpt e obtem os resumos correspondentes
-            defect_excerpts : list[DefectExcerpt] = self._serialize_defects(raw_defects)
-            summaries = await self._get_defect_summaries(defect_excerpts)
-
-            # Cria um dict contendo os dados do Defect Excerpt e o resumo do ticket
+            defect_excerpts = self._serialize_defects(raw_defects)
+            if defect_excerpts:
+                yield "status", "Preparando resumos dos defeitos..."
+            summaries = await asyncio.gather(*(
+                self._summarizer.run_agent_from_defect_excerpt(defect)
+                for defect in defect_excerpts
+            ))
             defects = [
-                {**defect.model_dump(), "summary": json.loads(summary)}
-                for defect, summary in zip(defect_excerpts, summaries)
+                {**defect.model_dump(exclude={"content"}), "summary": summary}
+                for defect, summary in zip(defect_excerpts, summaries, strict=True)
             ]
             defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
             existing_defects_context = self._format_defect_context(
@@ -204,7 +202,7 @@ class TicketTriageService:
         }
         if check_existing_defects:
             save_options["existing_defect_analysis"] = defect_analysis
-            save_options["consulted_defects"] = self._serialize_defects(defects)
+            save_options["consulted_defects"] = defect_excerpts
         saved_evaluation = await run_in_threadpool(
             self._evaluation_repo.save_evaluation,
             ticket_data,
@@ -276,7 +274,7 @@ class TicketTriageService:
         excerpts = [
             f"[{defect['project']} #{defect['defect_id']} | "
             f"{defect.get('title', '')} | estado={defect.get('state', 'N/A')}]\n"
-            f"{defect['content']}"
+            f"{defect['summary']}"
             for defect in defects
         ]
         if not excerpts:
@@ -370,31 +368,3 @@ class TicketTriageService:
     def get_evaluations_by_ticket(self, ticket_id: str) -> list[EvaluationResponse]:
         """Return every evaluation ever created for the given ticket."""
         return self._evaluation_repo.get_evaluations_by_ticket_id(ticket_id)
-
-
-    async def _get_defect_summaries(self, tickets: list[DefectExcerpt]) -> list[str]:
-        """Generate summaries for a list of tickets using the summarizer agent.
-
-        Args:
-            tickets (list[DefectExcerpt]): The list of tickets to summarize.
-
-        Returns:
-            list[str]: A list of summary strings corresponding to the tickets.
-        """
-        if not tickets:
-            return []
-        print("Generating defect summaries for", len(tickets), "tickets")
-        print("Starting summary generation...")
-        import time
-        start_time = time.time()
-        summaries: list[str] = []
-        summaries: list[str] = []
-        summaries = await asyncio.gather(
-            *(self._summarizer.run_agent_from_defect_excerpt(ticket) for ticket in tickets)
-        )
-        for ticket in tickets:
-            print("Summary for ticket", ticket.defect_id, "generated.")
-        end_time = time.time()
-        print("Summary generation completed in", end_time - start_time, "seconds")
-        print("Total summaries generated:", len(summaries))
-        return summaries

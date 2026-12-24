@@ -52,6 +52,14 @@ class AgentInterface(ABC):
     def run_agent(self) -> str: ...
 
 
+class TicketSummarizerInterface(ABC):
+    @abstractmethod
+    def run_agent(self, ticket: TicketData) -> str: ...
+
+    @abstractmethod
+    async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str: ...
+
+
 class StreamingEvaluatorInterface(AgentInterface):
     @abstractmethod
     async def run_agent(

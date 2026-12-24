@@ -35,6 +35,7 @@ def service(mock_fetcher, mock_evaluator, mock_repo) -> TicketTriageService:
     return TicketTriageService(
         ticket_fetcher=mock_fetcher,
         ai_evaluator=mock_evaluator,
+        summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
     )
 
@@ -53,14 +54,16 @@ async def test_evaluate_ticket_calls_all_dependencies(
     saved_evaluation,
 ):
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.return_value = good_evaluation
+    mock_evaluator.run_agent.return_value = good_evaluation
     mock_repo.save_evaluation.return_value = saved_evaluation
 
     result = await service.evaluate_ticket("12345")
 
     mock_fetcher.fetch_ticket.assert_awaited_once_with("12345")
-    mock_evaluator.evaluate_ticket.assert_awaited_once_with(sample_ticket)
-    mock_repo.save_evaluation.assert_called_once_with(sample_ticket, good_evaluation)
+    mock_evaluator.run_agent.assert_awaited_once_with("Resumo")
+    mock_repo.save_evaluation.assert_called_once_with(
+        sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[]
+    )
     assert result == saved_evaluation
 
 
@@ -75,7 +78,7 @@ async def test_evaluate_ticket_returns_saved_evaluation(
     saved_evaluation,
 ):
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.return_value = good_evaluation
+    mock_evaluator.run_agent.return_value = good_evaluation
     mock_repo.save_evaluation.return_value = saved_evaluation
 
     result = await service.evaluate_ticket("12345")
@@ -102,21 +105,22 @@ async def test_evaluate_ticket_uses_requirements_when_requested(
         )
     ]
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.return_value = good_evaluation
+    mock_evaluator.run_agent.return_value = good_evaluation
     mock_repo.save_evaluation.return_value = saved_evaluation
     service = TicketTriageService(
         ticket_fetcher=mock_fetcher,
         ai_evaluator=mock_evaluator,
+        summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
         requirements_retriever=requirements_retriever,
     )
 
-    await service.evaluate_ticket("12345", consultar_documentos=True)
+    await service.evaluate_ticket("12345", check_documents=True)
 
     requirements_retriever.search.assert_called_once()
     query = requirements_retriever.search.call_args.args[0]
     assert sample_ticket.title in query
-    context = mock_evaluator.evaluate_ticket.call_args.kwargs["requirements_context"]
+    context = mock_evaluator.run_agent.call_args.kwargs["requirements_context"]
     assert "Modos_Operacao_CBL" in context
     assert "página=12" in context
 
@@ -140,7 +144,7 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
         }
     ]
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.return_value = AIEvaluationResult(
+    mock_evaluator.run_agent.return_value = AIEvaluationResult(
         score=8,
         feedback="Ticket adequado.",
         verdict="Pode ser testado.",
@@ -162,18 +166,20 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
     service = TicketTriageService(
         ticket_fetcher=mock_fetcher,
         ai_evaluator=mock_evaluator,
+        summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
         test_case_retriever=test_case_retriever,
     )
 
-    result = await service.evaluate_ticket("12345", consultar_casos_de_testes=True)
+    await service.evaluate_ticket("12345", check_test_cases=True)
+    saved = mock_repo.save_evaluation.call_args
 
     test_case_retriever.search.assert_called_once()
-    context = mock_evaluator.evaluate_ticket.call_args.kwargs["test_cases_context"]
+    context = mock_evaluator.run_agent.call_args.kwargs["test_cases_context"]
     assert "Verificar parada do trem" in context
-    assert result.test_case_coverage.startswith("Cobertura parcial")
-    assert result.consulted_test_cases[0].case_id == 42
-    assert result.consulted_test_cases[0].products == ["TWC", "CBL"]
+    assert saved.args[1].test_case_coverage.startswith("Cobertura parcial")
+    assert saved.kwargs["consulted_test_cases"][0].case_id == 42
+    assert saved.kwargs["consulted_test_cases"][0].products == ["TWC", "CBL"]
 
 
 @pytest.mark.asyncio
@@ -186,7 +192,7 @@ async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
     test_case_retriever = MagicMock()
     test_case_retriever.search.return_value = []
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.return_value = AIEvaluationResult(
+    mock_evaluator.run_agent.return_value = AIEvaluationResult(
         score=6,
         feedback="Ticket incompleto.",
         verdict="Precisa de esclarecimentos.",
@@ -207,14 +213,16 @@ async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
     service = TicketTriageService(
         ticket_fetcher=mock_fetcher,
         ai_evaluator=mock_evaluator,
+        summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
         test_case_retriever=test_case_retriever,
     )
 
-    result = await service.evaluate_ticket("12345", consultar_casos_de_testes=True)
+    await service.evaluate_ticket("12345", check_test_cases=True)
+    saved = mock_repo.save_evaluation.call_args
 
-    assert "não há evidência suficiente" in result.test_case_coverage
-    assert result.consulted_test_cases == []
+    assert "não há evidência suficiente" in saved.args[1].test_case_coverage
+    assert saved.kwargs["consulted_test_cases"] == []
 
 
 @pytest.mark.asyncio
@@ -230,6 +238,7 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
         verdict="Pode ser testado.",
     )
     summarizer = MagicMock()
+    summarizer.run_agent_from_defect_excerpt = AsyncMock(return_value="Resumo 88")
     summarizer.run_agent.return_value = "Resumo do ticket atual."
     defect_retriever = MagicMock()
     defect_retriever.search.return_value = [
@@ -286,16 +295,18 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
 
     query = defect_retriever.search.call_args.args[0]
     assert query == "Resumo do ticket atual."
-    assert summarizer.run_agent.call_count == 2
-    summarized_ticket = summarizer.run_agent.call_args_list[1].args[0]
-    assert isinstance(summarized_ticket, TicketData)
-    assert summarized_ticket.ticket_id == "88"
-    assert summarized_ticket.comments == ["Falha reproduzida."]
+    summarizer.run_agent.assert_called_once_with(sample_ticket)
+    summarizer.run_agent_from_defect_excerpt.assert_awaited_once()
     defect_analyzer.analyze.assert_awaited_once()
     analyzed_defects = defect_analyzer.analyze.call_args.args[1]
     assert analyzed_defects[0]["project"] == "MRS"
     assert analyzed_defects[0]["defect_id"] == 88
-    assert analyzed_defects[0]["content"] == "Resumo do ticket atual."
+    content = defect_retriever.search.return_value[0]["content"]
+    assert "content" not in analyzed_defects[0]
+    assert analyzed_defects[0]["summary"] == "Resumo 88"
+    context = evaluator.run_agent.call_args.kwargs["existing_defects_context"]
+    assert "Resumo 88" in context
+    assert content not in context
     assert (
         evaluator.run_agent.call_args.kwargs["existing_defects_context"].find(
             "Possivelmente relacionado"
@@ -305,11 +316,14 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
     saved_kwargs = mock_repo.save_evaluation.call_args.kwargs
     assert saved_kwargs["existing_defect_analysis"].startswith("Possivelmente")
     assert saved_kwargs["consulted_defects"][0].defect_id == 88
+    assert saved_kwargs["consulted_defects"][0].content == content
 
 
-def test_defect_search_result_requires_structured_ticket_data():
-    with pytest.raises(ValueError, match="rebuild the defect index"):
-        TicketTriageService._defect_search_result_to_ticket_data({"defect_id": 88})
+def test_defect_search_result_requires_content():
+    with pytest.raises(KeyError, match="content"):
+        TicketTriageService._serialize_defects(
+            [{"project": "MRS", "defect_id": 88, "url": "https://example.org/88"}]
+        )
 
 
 @pytest.mark.asyncio
@@ -324,7 +338,7 @@ async def test_evaluate_ticket_propagates_fetcher_exception(
     with pytest.raises(ValueError, match="Ticket not found"):
         await service.evaluate_ticket("00000")
 
-    mock_evaluator.evaluate_ticket.assert_not_awaited()
+    mock_evaluator.run_agent.assert_not_awaited()
     mock_repo.save_evaluation.assert_not_called()
 
 
@@ -337,7 +351,7 @@ async def test_evaluate_ticket_propagates_ai_exception(
     sample_ticket,
 ):
     mock_fetcher.fetch_ticket.return_value = sample_ticket
-    mock_evaluator.evaluate_ticket.side_effect = RuntimeError("OpenAI error")
+    mock_evaluator.run_agent.side_effect = RuntimeError("OpenAI error")
 
     with pytest.raises(RuntimeError, match="OpenAI error"):
         await service.evaluate_ticket("12345")

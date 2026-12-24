@@ -43,6 +43,7 @@ def minimal_ticket() -> TicketData:
 def good_evaluation() -> AIEvaluationResult:
     return AIEvaluationResult(
         score=8.5,
+        verdict="Pode ser testado.",
         feedback=(
             "Ticket bem estruturado com critérios de aceitação claros e valor de negócio definido. "
             "Pequenos detalhes sobre dependências poderiam ser adicionados."
@@ -82,6 +83,7 @@ def saved_evaluation() -> EvaluationResponse:
         ticket_type="User Story",
         ticket_state="Active",
         score=8.5,
+        verdict="Pode ser testado.",
         feedback="Ticket bem estruturado.",
         strengths=["Título descritivo"],
         additional_questions=[],
