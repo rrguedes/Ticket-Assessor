@@ -28,6 +28,7 @@ from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 from app.services.azure_devops import AzureDevOpsTicketFetcher
+from app.services.defect_repository import CachedTicketFetcher, DefectRepository
 from app.services.defect_retriever import DefectIndexNotReadyError, DefectRetriever
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.test_case_retriever import TestCaseRetriever
@@ -45,10 +46,14 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
     """Compose the service with its concrete dependencies (DI via FastAPI)."""
     cfg = get_settings()
     return TicketTriageService(
-        ticket_fetcher=AzureDevOpsTicketFetcher(
-            org_url=cfg.azure_devops_org_url,
+        ticket_fetcher=CachedTicketFetcher(
+            source=AzureDevOpsTicketFetcher(
+                org_url=cfg.azure_devops_org_url,
+                project=cfg.azure_devops_project,
+                pat=cfg.azure_devops_pat,
+            ),
+            repository=DefectRepository(SessionLocal, cfg.azure_devops_org_url),
             project=cfg.azure_devops_project,
-            pat=cfg.azure_devops_pat,
         ),
         ai_evaluator=TicketEvaluatorAgent(),
         summarizer=TicketSummarizerAgent(sessions=SessionLocal),

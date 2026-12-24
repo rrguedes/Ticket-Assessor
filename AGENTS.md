@@ -12,6 +12,14 @@
 - Caso identifique uma oportunidade de mudança arquitetural,
   apresente a proposta antes de implementá-la.
 
+## Idioma e nomenclatura
+
+- Use sempre o inglês para os identificadores em todo o projeto,
+  incluindo nomes de classes, interfaces, funções, métodos, variáveis,
+  parâmetros, constantes, atributos, módulos e chaves de JSON.
+- Mensagens, textos da interface, logs, saídas de `print` e demais
+  strings literais que não sejam identificadores podem ser em português.
+
 ## Arquitetura
 
 - Respeite os princípios SOLID.

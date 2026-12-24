@@ -228,13 +228,21 @@ input { font: inherit; }
   font-size: .85rem;
   overflow-wrap: anywhere;
 }
-.test-cases-list__toggle,
+.details-toggle,
 .test-cases-list__description {
   margin-top: 8px;
 }
 .test-cases-list__description {
   white-space: pre-wrap;
 }
+.defect-analysis { margin-bottom: 16px; overflow-wrap: anywhere; }
+.defect-analysis p { white-space: pre-wrap; }
+.defect-analysis dt { font-weight: 600; }
+.defect-analysis dt::first-letter { text-transform: uppercase; }
+.defect-analysis dd + dt { margin-top: 10px; }
+.defect-analysis dd > dl { padding-left: 12px; border-left: 2px solid var(--color-border); }
+.defect-analysis ul { padding-left: 20px; list-style: disc; }
+.defect-analysis li + li { margin-top: 6px; }
 .defects-list {
   display: grid;
   gap: 10px;
@@ -251,6 +259,7 @@ input { font: inherit; }
   overflow-wrap: anywhere;
 }
 .defects-list__item a { color: var(--color-primary); font-weight: 600; }
+.defects-list__item .details-toggle { height: 32px; padding: 0 10px; }
 .defects-list__meta {
   margin-top: 4px;
   color: var(--color-text-soft);

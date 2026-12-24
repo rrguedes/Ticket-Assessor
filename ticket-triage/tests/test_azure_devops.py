@@ -165,7 +165,7 @@ async def test_fetch_ticket_collects_comments_across_pages(fetcher):
         mock_client.return_value.__aenter__.return_value.get = get
         ticket = await fetcher.fetch_ticket("1")
 
-    assert ticket.comments == ["First  comment", "Second comment"]
+    assert ticket.comments == ["First comment", "Second comment"]
     assert get.await_count == 3
     first_comments_request = get.await_args_list[1]
     second_comments_request = get.await_args_list[2]
@@ -268,7 +268,7 @@ async def test_fetch_work_items_includes_azure_error_body(fetcher):
 
 
 def test_strip_html_removes_tags():
-    assert _strip_html("<p>Hello <b>world</b></p>") == "Hello  world"
+    assert _strip_html("<p>Hello <b>world</b></p>") == "Hello world"
 
 
 def test_strip_html_returns_none_for_none():

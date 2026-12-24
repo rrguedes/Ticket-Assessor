@@ -8,6 +8,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.config import get_settings
+from app.database.connection import SessionLocal, engine
+from app.database.models import Defect
+from app.services.defect_repository import DefectRepository
 from app.services.agent.rag.defect_index import create_defect_index
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.defect_index_sync import DefectIndexSync
@@ -20,7 +23,7 @@ async def _sync(mode: str) -> None:
     snapshot_path = Path(settings.defect_index_snapshot)
     manifest_path = Path(settings.defect_index_manifest)
     current_snapshot = None
-    if mode == "incremental":
+    if mode in {"incremental", "import", "rebuild"}:
         if not snapshot_path.exists():
             raise FileNotFoundError(
                 f"Defect snapshot not found at {snapshot_path}; run the full sync first"
@@ -33,29 +36,42 @@ async def _sync(mode: str) -> None:
         for project in settings.azure_devops_defect_projects.split(",")
         if project.strip()
     ]
-    fetcher = AzureDevOpsTicketFetcher(
-        org_url=settings.azure_devops_org_url,
-        project=settings.azure_devops_project,
-        pat=settings.azure_devops_pat,
-    )
-    sync = DefectIndexSync(
-        fetcher=fetcher,
-        projects=projects,
-        area_path=settings.defect_area_path,
-        iteration_path=settings.defect_iteration_path,
-        start_date=settings.defect_start_date,
-    )
-    snapshot = await sync.sync(mode, current_snapshot)
+    if mode in {"import", "rebuild"}:
+        snapshot = current_snapshot
+    else:
+        fetcher = AzureDevOpsTicketFetcher(
+            org_url=settings.azure_devops_org_url,
+            project=settings.azure_devops_project,
+            pat=settings.azure_devops_pat,
+        )
+        sync = DefectIndexSync(
+            fetcher=fetcher,
+            projects=projects,
+            area_path=settings.defect_area_path,
+            iteration_path=settings.defect_iteration_path,
+            start_date=settings.defect_start_date,
+        )
+        snapshot = await sync.sync(mode, current_snapshot)
 
-    previous_keys = {
-        (item["project"], int(item["id"]))
+    grouped = {project: [] for project in snapshot["projects"]}
+    previous = {
+        (item["project"], item["id"]): item
         for item in (current_snapshot or {}).get("work_items", [])
     }
-    new_count = sum(
-        (item["project"], int(item["id"])) not in previous_keys
-        for item in snapshot["work_items"]
-    )
-    if mode == "full" or new_count or not manifest_path.exists():
+    changed = 0
+    for item in snapshot["work_items"]:
+        if mode == "incremental" and previous.get((item["project"], item["id"])) == item:
+            continue
+        grouped[item["project"]].append(AzureDevOpsTicketFetcher.to_ticket_data(item))
+        changed += 1
+
+    Defect.__table__.create(engine, checkfirst=True)
+    repository = DefectRepository(SessionLocal, settings.azure_devops_org_url)
+    repository.save_batch(grouped, reconcile=mode == "full")
+    print(f"PostgreSQL: {changed} registros processados.")
+    if mode == "import":
+        return
+    if mode in {"full", "rebuild"} or changed or not manifest_path.exists():
         index = create_defect_index(settings, manifest_path)
         manifest = await asyncio.to_thread(index.rebuild, snapshot)
         print(
@@ -63,13 +79,9 @@ async def _sync(mode: str) -> None:
             f"{manifest['collection']}."
         )
     else:
-        print("Nenhum work item novo; o índice publicado permanece inalterado.")
-
-    sync.save_snapshot(snapshot, snapshot_path)
-    print(
-        f"Sincronização {mode} concluída para {len(projects)} projetos; "
-        f"{new_count} work items novos."
-    )
+        print("Sem alterações no índice.")
+    if mode in {"full", "incremental"}:
+        sync.save_snapshot(snapshot, snapshot_path)
 
 
 def main() -> None:
@@ -77,9 +89,11 @@ def main() -> None:
         description="Sincronizar ou consultar o índice de bugs/defects"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("import", help="carregar o snapshot no PostgreSQL sem consultar APIs")
+    commands.add_parser("rebuild", help="reprocessar o snapshot no PostgreSQL e no Chroma")
     commands.add_parser("full", help="reconciliar todos os defeitos desde 2024")
     commands.add_parser(
-        "incremental", help="indexar somente os novos work items desde o último marco"
+        "incremental", help="sincronizar itens novos e modificados"
     )
     search = commands.add_parser("search", help="consultar defeitos indexados")
     search.add_argument("query")

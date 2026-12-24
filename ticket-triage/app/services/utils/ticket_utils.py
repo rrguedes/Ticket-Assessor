@@ -19,4 +19,6 @@ def normalize_ticket(ticket: TicketData) -> str:
         f"Acceptance Criteria: {ticket.acceptance_criteria or '(Nenhum critério de aceitação fornecido)'}",
         f"Comments: {_new_line.join(ticket.comments) or '(Nenhum comentário fornecido)'}",
     ]
+    if ticket.root_cause_description:
+        lines.append(f"Root Cause: {ticket.root_cause_description}")
     return _new_line.join(lines)

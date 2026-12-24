@@ -107,7 +107,7 @@ class TicketTriageService:
         *,
         stream: bool,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
-        yield "status", "Buscando ticket no Azure DevOps…"
+        yield "status", "Buscando ticket…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
         ticket_text = self._summarizer.run_agent(ticket_data)
         requirements_context = None
@@ -146,10 +146,16 @@ class TicketTriageService:
                     "O serviço de busca e análise de defeitos não está configurado."
                 )
             yield "status", "Consultando defeitos existentes…"
+            # Reserve one extra match in case the current work item is indexed.
+            limit = 3
             raw_defects = await run_in_threadpool(
-                self._defect_retriever.search, ticket_text, k=3
+                self._defect_retriever.search, ticket_text, k=limit + 1
             )
-            defect_excerpts = self._serialize_defects(raw_defects)
+            candidates = [
+                defect for defect in raw_defects
+                if str(defect["defect_id"]) != ticket_data.ticket_id
+            ]
+            defect_excerpts = self._serialize_defects(candidates[:limit])
             if defect_excerpts:
                 yield "status", "Preparando resumos dos defeitos..."
             summaries = await asyncio.gather(*(

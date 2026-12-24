@@ -32,11 +32,14 @@ class FakeFetcher:
 @pytest.mark.asyncio
 async def test_incremental_sync_adds_new_items_and_keeps_project_checkpoints():
     fetcher = FakeFetcher(
-        query_pages=[[10], [20], [10, 11], [20]],
+        query_pages=[[10], [20], [10, 11], []],
         fetched_items=[
             [work_item(10, "MRS", "2024-06-01T10:00:00Z")],
             [work_item(20, "RUMO", "2024-06-02T10:00:00Z")],
-            [work_item(11, "MRS", "2024-06-03T10:00:00Z")],
+            [
+                {**work_item(10, "MRS", "2024-06-01T10:00:00Z"), "rev": 2},
+                work_item(11, "MRS", "2024-06-03T10:00:00Z"),
+            ],
         ],
     )
     sync = DefectIndexSync(
@@ -58,7 +61,9 @@ async def test_incremental_sync_adds_new_items_and_keeps_project_checkpoints():
     ]
     assert len(set(incremental_snapshot["incremental_after"].values())) == 1
     assert len(fetcher.fetches) == 3
-    assert fetcher.fetches[-1] == ("MRS", [11])
+    assert fetcher.fetches[-1] == ("MRS", [10, 11])
+    assert incremental_snapshot["work_items"][0]["rev"] == 2
+    assert "[System.ChangedDate] >= " in fetcher.queries[2][1]
     assert "[System.TeamProject] = 'MRS'" in fetcher.queries[0][1]
     assert "[System.CreatedDate] >= '2024-01-01'" in fetcher.queries[0][1]
     assert (

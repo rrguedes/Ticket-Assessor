@@ -24,6 +24,14 @@ from app.schemas.ticket import (
 )
 
 
+class DefectRepositoryInterface(ABC):
+    @abstractmethod
+    def get(self, project: str, ticket_id: str) -> TicketData | None: ...
+
+    @abstractmethod
+    def save(self, project: str, ticket: TicketData) -> None: ...
+
+
 class TicketFetcherInterface(ABC):
     """Fetches a single ticket from an external system."""
 

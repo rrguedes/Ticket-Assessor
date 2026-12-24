@@ -32,3 +32,14 @@ class TicketEvaluation(Base):
     consulted_test_cases = Column(JSON, nullable=False, server_default=text("'[]'"))
     consulted_requirements = Column(JSON, nullable=False, server_default=text("'[]'"))
     consulted_defects = Column(JSON, nullable=False, server_default=text("'[]'"))
+
+
+class Defect(Base):
+    __tablename__ = "defects"
+
+    organization = Column(Text, primary_key=True)
+    project = Column(Text, primary_key=True)
+    ticket_id = Column(String(100), primary_key=True)
+    revision = Column(Integer, nullable=False)
+    ticket_data = Column(JSON, nullable=False)
+    synced_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

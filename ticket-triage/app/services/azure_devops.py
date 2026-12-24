@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import re
 from collections.abc import Sequence
 from urllib.parse import quote
 
@@ -16,6 +15,7 @@ import httpx
 
 from app.schemas.ticket import TicketData
 from app.services.interfaces import TicketFetcherInterface
+from app.services.utils.html_utils import html_to_text
 
 # Azure DevOps numeric priority → human-readable label
 _PRIORITY_MAP: dict[int, str] = {
@@ -27,10 +27,7 @@ _PRIORITY_MAP: dict[int, str] = {
 
 
 def _strip_html(text: str | None) -> str | None:
-    """Remove HTML tags from Azure DevOps rich-text fields."""
-    if not text:
-        return text
-    return re.sub(r"<[^>]+>", " ", text).strip() or None
+    return (html_to_text(text) or None) if text else None
 
 
 class AzureDevOpsTicketFetcher(TicketFetcherInterface):
@@ -88,9 +85,11 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             story_points=fields.get("Microsoft.VSTS.Scheduling.StoryPoints"),
             repro_steps=_strip_html(fields.get("Microsoft.VSTS.TCM.ReproSteps")),
             fix_description=_strip_html(
-                fields.get("Microsoft.VSTS.TCM.FixDescription")
+                fields.get("Microsoft.VSTS.TCM.FixDescription") or fields.get("Custom.FixDescription")
             ),
-            comments=data.get("comments", []),
+            root_cause_description=_strip_html(fields.get("Custom.RootCauseDescription")),
+            revision=data.get("rev"),
+            comments=[text for raw in data.get("comments", []) if (text := _strip_html(raw))],
         )
 
     async def query_work_item_ids(
@@ -208,9 +207,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
                     continue
                 text = comment.get("text")
                 if isinstance(text, str):
-                    cleaned_text = _strip_html(text)
-                    if cleaned_text:
-                        comments.append(cleaned_text)
+                    comments.append(text)
 
             continuation_token = data.get("continuationToken")
             if not continuation_token:

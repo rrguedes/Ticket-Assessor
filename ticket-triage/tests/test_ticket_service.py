@@ -319,6 +319,49 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
     assert saved_kwargs["consulted_defects"][0].content == content
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("matches", "expected"), [
+    ([12345, 88, 89, 90], [88, 89, 90]),
+    ([88, "12345", 89], [88, 89]),
+    ([88, 89, 90, 91], [88, 89, 90]),
+    ([12345], []),
+])
+async def test_only_other_defects_are_summarized_analyzed_and_saved(
+    mock_fetcher, mock_evaluator, mock_repo, sample_ticket, good_evaluation,
+    saved_evaluation, matches, expected,
+):
+    mock_fetcher.fetch_ticket.return_value = sample_ticket
+    mock_evaluator.run_agent.return_value = good_evaluation
+    mock_repo.save_evaluation.return_value = saved_evaluation
+    retriever = MagicMock()
+    retriever.search.return_value = [
+        dict(defect_id=i, project="MRS", url="https://example.org", content=str(i))
+        for i in matches
+    ]
+    summarizer = MagicMock()
+    summarizer.run_agent.return_value = "Ticket"
+    summarizer.run_agent_from_defect_excerpt = AsyncMock(return_value="Resumo")
+    analyzer = AsyncMock()
+    analyzer.analyze.return_value = "Análise"
+    service = TicketTriageService(
+        ticket_fetcher=mock_fetcher,
+        ai_evaluator=mock_evaluator,
+        evaluation_repo=mock_repo,
+        summarizer=summarizer,
+        defect_retriever=retriever,
+        defect_analyzer=analyzer,
+    )
+    await service.evaluate_ticket("12345", check_existing_defects=True)
+
+    retriever.search.assert_called_once_with("Ticket", k=4)
+    calls = summarizer.run_agent_from_defect_excerpt.await_args_list
+    assert [call.args[0].defect_id for call in calls] == expected
+    assert [d["defect_id"] for d in analyzer.analyze.await_args.args[1]] == expected
+    assert "#12345" not in mock_evaluator.run_agent.await_args.kwargs["existing_defects_context"]
+    saved = mock_repo.save_evaluation.call_args.kwargs["consulted_defects"]
+    assert [d.defect_id for d in saved] == expected
+
+
 def test_defect_search_result_requires_content():
     with pytest.raises(KeyError, match="content"):
         TicketTriageService._serialize_defects(

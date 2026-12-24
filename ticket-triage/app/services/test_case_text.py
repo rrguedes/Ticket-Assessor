@@ -2,41 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
-from html.parser import HTMLParser
 
-
-class _TextParser(HTMLParser):
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self._parts = []
-        self._blocks = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4"}
-
-    def handle_starttag(self, tag, attrs):
-        if tag in self._blocks:
-            self._parts.append("\n")
-        elif tag in {"td", "th"}:
-            self._parts.append("\t")
-
-    def handle_endtag(self, tag):
-        if tag in self._blocks:
-            self._parts.append("\n")
-
-    def handle_data(self, data):
-        self._parts.append(data)
-
-
-def html_to_text(value: str) -> str:
-    parser = _TextParser()
-    parser.feed(value)
-    parser.close()
-    lines = [
-        re.sub(r"[^\S\n]+", " ", line).strip()
-        for line in "".join(parser._parts).splitlines()
-    ]
-    return "\n".join(line for line in lines if line)
+from app.services.utils.html_utils import html_to_text
 
 
 _TEXT_FIELDS = {

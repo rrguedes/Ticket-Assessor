@@ -1,8 +1,8 @@
 """Analyze retrieved Azure DevOps defects against the ticket under evaluation."""
 
-from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
+from app.schemas.ticket import DefectAnalysis
 from app.services.agent.chat import chat_model
 from app.services.interfaces import DefectAnalyzerInterface
 
@@ -10,10 +10,13 @@ from app.services.interfaces import DefectAnalyzerInterface
 class ExistingDefectAnalyzer(DefectAnalyzerInterface):
     async def analyze(self, ticket_text: str, defects: list[dict]) -> str:
         if not defects:
-            return (
-                "Nenhum defeito semelhante foi encontrado no índice. "
-                "Isso não comprova que não exista um defeito relacionado."
-            )
+            return DefectAnalysis(
+                analysis=[],
+                conclusion=(
+                    "Nenhum outro defeito semelhante foi encontrado no índice. "
+                    "Isso não comprova que não exista um defeito relacionado."
+                ),
+            ).model_dump_json()
 
         defect_context = "\n\n".join(
             f"[{defect['project']} #{defect['defect_id']} | "
@@ -26,11 +29,21 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
                 (
                     "system",
                     "Você analisa possíveis relações entre um work item e defeitos "
-                    "históricos do Azure DevOps. Responda em português, de forma "
+                    "históricos do Azure DevOps. Compare o item apenas com os outros "
+                    "defeitos listados. Nunca compare o item consigo mesmo. "
+                    "Responda em português, de forma "
                     "concisa. Diferencie defeitos possivelmente iguais de defeitos "
                     "apenas relacionados. Explique evidências e diferenças com base "
                     "somente nos textos fornecidos. Similaridade de busca não prova "
-                    "que seja duplicado; não invente causas, correções ou relações.",
+                    "que seja duplicado; não invente causas, correções ou relações. "
+                    "Retorne JSON com chaves em inglês e valores em português. "
+                    "Em analysis, inclua exatamente uma comparação por defeito listado. "
+                    "Compare cada candidato exclusivamente com o work item em avaliação, "
+                    "nunca com outro candidato. Não cite outros IDs em cada comparação. "
+                    "Copie o ID numérico em defect_id. Classifique similarity como "
+                    "Alta, Média ou Baixa. Em justification e differences, use uma "
+                    "frase por campo e indique quando faltarem evidências. "
+                    "Em conclusion, indique em até duas frases o que verificar.",
                 ),
                 (
                     "human",
@@ -41,10 +54,17 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
                 ),
             ]
         )
-        chain = prompt | chat_model() | StrOutputParser()
-        analysis = (
-            await chain.ainvoke({"ticket": ticket_text, "defects": defect_context})
-        ).strip()
-        if not analysis:
-            raise RuntimeError("O agente não retornou uma análise de defeitos.")
-        return analysis
+        model = chat_model(
+            temperature=0.2,
+            ollama_options={
+                "repeat_penalty": 1.15,
+                "repeat_last_n": 128,
+                "num_predict": 1024,
+            },
+        )
+        chain = prompt | model.with_structured_output(DefectAnalysis, method="json_schema")
+        result = await chain.ainvoke({"ticket": ticket_text, "defects": defect_context})
+        expected = sorted(int(defect["defect_id"]) for defect in defects)
+        if result is None or sorted(item.defect_id for item in result.analysis) != expected:
+            raise ValueError("Os IDs da análise não correspondem aos defeitos consultados.")
+        return result.model_dump_json()

@@ -100,6 +100,24 @@ function formatDate(iso) {
 }
 
 // ── Render result ─────────────────────────────────────────────────────────────
+function createDetailsToggle(panel, label) {
+  panel.hidden = true;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'btn btn--ghost btn--sm details-toggle';
+  toggle.setAttribute('aria-controls', panel.id);
+  function update() {
+    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    toggle.textContent = (panel.hidden ? 'Expandir ' : 'Recolher ') + label;
+  }
+  toggle.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    update();
+  });
+  update();
+  return toggle;
+}
+
 function renderTestCases(cases = null) {
   testCasesList.replaceChildren();
   testCasesCard.classList.toggle('hidden', cases === null);
@@ -118,23 +136,8 @@ function renderTestCases(cases = null) {
       const description = document.createElement('p');
       description.id = `test-case-description-${index}`;
       description.className = 'test-cases-list__description';
-      description.hidden = true;
       description.textContent = testCase.content;
-
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'btn btn--ghost btn--sm test-cases-list__toggle';
-      toggle.textContent = 'Expandir descrição';
-      toggle.setAttribute('aria-controls', description.id);
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.addEventListener('click', () => {
-        const expanded = description.hidden;
-        description.hidden = !expanded;
-        toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.textContent = expanded ? 'Recolher descrição' : 'Expandir descrição';
-      });
-
-      item.append(toggle, description);
+      item.append(createDetailsToggle(description, 'descrição'), description);
     }
 
     testCasesList.appendChild(item);
@@ -167,6 +170,45 @@ function renderRequirements(requirements = null) {
   }
 }
 
+function analysisNode(value) {
+  if (value === null || typeof value !== 'object') {
+    const text = document.createElement('p');
+    text.textContent = typeof value === 'boolean' ? (value ? 'Sim' : 'Não') : value ?? '—';
+    return text;
+  }
+
+  const array = Array.isArray(value);
+  const group = document.createElement(array ? 'ul' : 'dl');
+  for (const [key, child] of Object.entries(value)) {
+    if (!array) {
+      const label = document.createElement('dt');
+      label.textContent = key.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+      group.appendChild(label);
+    }
+    const body = document.createElement(array ? 'li' : 'dd');
+    body.appendChild(analysisNode(child));
+    group.appendChild(body);
+  }
+  if (!group.childElementCount) group.textContent = 'Nenhum item';
+  return group;
+}
+
+function renderDefectAnalysis(analysis) {
+  existingDefectAnalysis.replaceChildren();
+  existingDefectAnalysis.classList.toggle('hidden', !analysis);
+  if (!analysis) return;
+  let value = analysis;
+  if (typeof analysis === 'string') {
+    const json = analysis.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1');
+    try {
+      value = JSON.parse(json);
+    } catch {
+      // Older evaluations may contain plain text.
+    }
+  }
+  existingDefectAnalysis.appendChild(analysisNode(value));
+}
+
 function renderDefects(defects = null, analysis = null) {
   existingDefectsList.replaceChildren();
   existingDefectsCard.classList.toggle(
@@ -175,14 +217,14 @@ function renderDefects(defects = null, analysis = null) {
   );
   if (defects === null && !analysis) return;
 
-  existingDefectAnalysis.textContent = analysis || '';
-  existingDefectAnalysis.classList.toggle('hidden', !analysis);
+  renderDefectAnalysis(analysis);
   existingDefectsEmpty.classList.toggle('hidden', Boolean(defects?.length));
-  for (const defect of defects ?? []) {
+  for (const [index, defect] of (defects ?? []).entries()) {
     const item = document.createElement('li');
     item.className = 'defects-list__item';
 
     const link = document.createElement('a');
+    link.id = `defect-title-${index}`;
     link.href = defect.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -191,17 +233,22 @@ function renderDefects(defects = null, analysis = null) {
 
     const meta = document.createElement('p');
     meta.className = 'defects-list__meta';
-    meta.textContent = [
-      defect.ticket_type,
-      defect.state,
-      defect.priority ? `Prioridade ${defect.priority}` : null,
-    ].filter(Boolean).join(' · ');
+    const created = defect.created_at && !Number.isNaN(Date.parse(defect.created_at))
+      ? formatDate(defect.created_at)
+      : 'não informada';
+    meta.textContent = `Prioridade ${defect.priority || 'não informada'} · Criação: ${created}`;
     item.appendChild(meta);
 
     const content = document.createElement('p');
     content.className = 'defects-list__content';
-    content.textContent = defect.content;
-    item.appendChild(content);
+    content.id = `defect-details-${index}`;
+    const status = [defect.ticket_type, defect.state].filter(Boolean).join(' · ');
+    content.textContent = [status, defect.content].filter(Boolean).join('\n\n');
+    if (content.textContent.trim()) {
+      const toggle = createDetailsToggle(content, 'detalhes');
+      toggle.setAttribute('aria-describedby', link.id);
+      item.append(toggle, content);
+    }
     existingDefectsList.appendChild(item);
   }
 }

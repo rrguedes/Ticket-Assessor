@@ -6,6 +6,7 @@ Single Responsibility: Only describes data shapes for the API layer.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -48,6 +49,8 @@ class TicketData(BaseModel):
     story_points: float | None = None
     repro_steps: str | None = None
     fix_description: str | None = None
+    root_cause_description: str | None = None
+    revision: int | None = None
     comments: list[str] = Field(
         default_factory=list,
         description="Comments associated with the ticket",
@@ -103,6 +106,18 @@ class TestCaseExcerpt(BaseModel):
     url: str
     content: str
     distance: float | None = None
+
+
+class DefectComparison(BaseModel, extra="forbid", str_strip_whitespace=True):
+    defect_id: int
+    similarity: Literal["Alta", "Média", "Baixa"]
+    justification: str = Field(min_length=1)
+    differences: str = Field(min_length=1)
+
+
+class DefectAnalysis(BaseModel, extra="forbid", str_strip_whitespace=True):
+    analysis: list[DefectComparison]
+    conclusion: str = Field(min_length=1)
 
 
 class DefectExcerpt(BaseModel):

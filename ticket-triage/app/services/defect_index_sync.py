@@ -38,10 +38,9 @@ class DefectIndexSync:
         existing_items = (
             current_snapshot.get("work_items", []) if current_snapshot else []
         )
-        indexed_keys = {
-            (str(item["project"]), int(item["id"])) for item in existing_items
-        }
-        work_items = list(existing_items) if mode == "incremental" else []
+        by_key = {
+            (item["project"], int(item["id"])): item for item in existing_items
+        } if mode == "incremental" else {}
         incremental_after = (
             dict(current_snapshot.get("incremental_after", {}))
             if current_snapshot
@@ -62,12 +61,6 @@ class DefectIndexSync:
             work_item_ids = await self._fetcher.query_work_item_ids(
                 project, where_clause
             )
-            if mode == "incremental":
-                work_item_ids = [
-                    item_id
-                    for item_id in work_item_ids
-                    if (project, item_id) not in indexed_keys
-                ]
             if not work_item_ids:
                 incremental_after[project] = started_at
                 continue
@@ -76,12 +69,11 @@ class DefectIndexSync:
             for item in fetched:
                 item["project"] = project
                 key = (project, int(item["id"]))
-                if mode == "incremental" and key in indexed_keys:
-                    continue
-                work_items.append(item)
-                indexed_keys.add(key)
+                if item.get("rev", 0) >= by_key.get(key, {}).get("rev", 0):
+                    by_key[key] = item
             incremental_after[project] = started_at
 
+        work_items = list(by_key.values())
         work_items.sort(
             key=lambda item: (
                 str(item.get("project", "")),
@@ -109,7 +101,8 @@ class DefectIndexSync:
                 "[System.WorkItemType] IN ('Bug', 'Defect')",
                 f"[System.AreaPath] = {wiql_string(self._area_path)}",
                 f"[System.IterationPath] = {wiql_string(self._iteration_path)}",
-                f"[System.CreatedDate] >= {wiql_string(since)}",
+                f"[System.CreatedDate] >= {wiql_string(self._start_date)}",
+                f"[System.ChangedDate] >= {wiql_string(since)}",
             ]
         )
 

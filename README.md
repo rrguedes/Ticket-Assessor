@@ -167,6 +167,15 @@ Na interface, marque **Consultar Casos de Testes (Segmento)** para buscar os cas
 
 Configure `AZURE_DEVOPS_DEFECT_PROJECTS=MRS,RUMO` e, se necessário, ajuste `DEFECT_AREA_PATH`, `DEFECT_ITERATION_PATH` e `DEFECT_START_DATE` (padrão: `2024-01-01`). O PAT precisa de acesso de leitura aos work items dos dois projetos.
 
-A partir de `ticket-triage/`, execute `python -m scripts.defects full` para carregar ou reconciliar todos os defeitos elegíveis desde 2024. Esse modo atualiza também as versões mais recentes de itens antigos. Para indexar somente work items novos desde o último marco bem-sucedido, execute `python -m scripts.defects incremental`. A carga incremental exige que uma sincronização completa tenha sido concluída antes.
+Execute os comandos a partir de `ticket-triage/`, com o ambiente Python do projeto ativo.
+
+| Comando | Uso |
+| --- | --- |
+| `python -m scripts.defects import` | Carrega o snapshot existente no PostgreSQL sem acessar o Azure ou gerar embeddings. |
+| `python -m scripts.defects rebuild` | Reprocessa o snapshot no PostgreSQL e recria o índice local sem consultar o Azure. |
+| `python -m scripts.defects full` | Busca todos os defeitos elegíveis desde a data configurada e reconcilia a base e o índice. Remove do cache dos projetos sincronizados os itens fora dos filtros. |
+| `python -m scripts.defects incremental` | Para execução diária após a carga inicial. Busca itens novos e alterados desde o último marco e reconstrói o índice quando há mudanças. |
+
+A avaliação busca o ID no PostgreSQL por organização e projeto. Se não o encontrar, consulta o Azure e guarda localmente os itens Bug e Defect. Os dados não expiram automaticamente. A atualização depende da execução do script. Use `full` para reconciliar exclusões ou mudanças de filtros. O snapshot preserva os campos de origem e o cache guarda texto normalizado, incluindo comentários. Restrinja o acesso a ambos aos usuários autorizados do projeto.
 
 O snapshot e o manifesto ficam em `app/vector_store/defects/`; seus caminhos podem ser configurados por `DEFECT_INDEX_SNAPSHOT` e `DEFECT_INDEX_MANIFEST`. Para consultar o índice manualmente, use `python -m scripts.defects search "descrição do defeito" -k 5`. O modelo de embeddings e o diretório Chroma devem ser os mesmos usados pela aplicação. Na avaliação, marque **Consultar bugs/defects existentes** para exibir os itens relacionados e a análise da IA.
