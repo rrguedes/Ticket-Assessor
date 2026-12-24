@@ -1,5 +1,6 @@
 import type {
   Check,
+  ReviewedProposals,
   Evaluation,
   Overview,
   StreamEvent,
@@ -7,6 +8,20 @@ import type {
   TicketSuggestion,
 } from '../types';
 const base = '/triage/tickets/';
+export async function proposeCases(
+  id: number,
+  signal: AbortSignal,
+): Promise<ReviewedProposals> {
+  const response = await fetch(
+    base + 'evaluations/' + id + '/test-case-proposals',
+    {
+      method: 'POST',
+      signal,
+    },
+  );
+  if (!response.ok) throw Error('Falha ao gerar ou revisar os casos de teste.');
+  return response.json();
+}
 async function read<T>(path: string): Promise<T> {
   const res = await fetch(base + path);
   if (!res.ok) throw Error('Falha ao carregar dados. Tente novamente.');
@@ -50,7 +65,12 @@ export async function evaluate(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ticket_id: id,
-      ...Object.fromEntries(checks.map((c) => ['check_' + c, true])),
+      ...Object.fromEntries(
+        checks.map((c) => [
+          'check_' + (c === 'additional_coverage' ? 'test_cases' : c),
+          true,
+        ]),
+      ),
     }),
   });
   if (!res.ok || !res.body)

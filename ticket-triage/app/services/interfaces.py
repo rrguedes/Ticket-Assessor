@@ -140,6 +140,9 @@ class EvaluationRepositoryInterface(ABC):
         ...
 
     @abstractmethod
+    def get_evaluation(self, evaluation_id: int) -> EvaluationResponse | None: ...
+
+    @abstractmethod
     def get_evaluations(
         self, limit: int = 20, offset: int = 0
     ) -> tuple[list[EvaluationResponse], int]:

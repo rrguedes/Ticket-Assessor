@@ -1,4 +1,27 @@
-export type Check = 'documents' | 'test_cases' | 'existing_defects';
+export type Check =
+  'documents' | 'test_cases' | 'existing_defects' | 'additional_coverage';
+export type ReviewedProposals = {
+  ticket_id: string;
+  proposals: {
+    rationale: string;
+    clarification_questions: string[];
+    cases: {
+      title: string;
+      objective: string;
+      preconditions: string[];
+      steps: {
+        test_step: number;
+        step_action: string;
+        step_expected: string;
+      }[];
+    }[];
+  };
+  reviews: {
+    case_number: number;
+    assessment: string;
+    improvements: string[];
+  }[];
+};
 export type Summary = {
   id: number;
   ticket_id: string;

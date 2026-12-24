@@ -22,9 +22,9 @@ export const options = [
   ["test_cases", "Casos de teste", "Cobertura de QA", ClipboardCheck],
   ["existing_defects", "Defeitos similares", "Possíveis duplicidades", Bug],
   [
-    null,
+    "additional_coverage",
     "Cobertura adicional",
-    "Casos de teste específicos para o defeito",
+    "Consulta testes existentes, propõe novos casos e revisa cada proposta",
     FlaskConical,
   ],
   [

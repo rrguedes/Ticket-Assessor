@@ -91,9 +91,45 @@ try {
     }),
   }));
   let slow = false;
+  let attempts = 0;
   await page.route('http://localhost:4555/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith('/triage/')) {
+      if (path.endsWith('/test-case-proposals')) {
+        assert.equal(path, '/triage/tickets/evaluations/1/test-case-proposals');
+        assert.equal(route.request().method(), 'POST');
+        if (++attempts === 1) return route.fulfill({ status: 502 });
+        return route.fulfill({
+          json: {
+            ticket_id: '1203',
+            proposals: {
+              rationale: 'Lacuna na recuperação',
+              clarification_questions: ['Qual o tempo limite?'],
+              cases: [
+                {
+                  title: 'Recuperar posição',
+                  objective: 'Validar reconexão',
+                  preconditions: ['Mapa ativo'],
+                  steps: [
+                    {
+                      test_step: 1,
+                      step_action: 'Restaurar conexão',
+                      step_expected: 'Posição atualizada',
+                    },
+                  ],
+                },
+              ],
+            },
+            reviews: [
+              {
+                case_number: 1,
+                assessment: 'Cenário relevante',
+                improvements: ['Detalhar a posição inicial'],
+              },
+            ],
+          },
+        });
+      }
       if (path.endsWith('/suggestions'))
         return route.fulfill({
           json: [{ ticket_id: '88', ticket_title: 'Comunicação interrompida' }],
@@ -136,7 +172,9 @@ try {
   await page.goto('http://localhost:4555/');
   await page.locator('a.record').first().waitFor();
   await page.locator('.status').getByText('qwen3.5:4b').waitFor();
-  await page.getByRole('link', { name: 'Documentos de modos de operação' }).waitFor();
+  await page
+    .getByRole('link', { name: 'Documentos de modos de operação' })
+    .waitFor();
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     return ['h1', '.ticket-id'].map((selector) => {
@@ -218,13 +256,23 @@ try {
     const icons = page.locator('.primary svg');
     for (const icon of await icons.all()) {
       const box = await icon.boundingBox();
-      assert(Math.abs(box.y + box.height / 2 - button.y - button.height / 2) < 1);
+      assert(
+        Math.abs(box.y + box.height / 2 - button.y - button.height / 2) < 1,
+      );
     }
   };
   await checkButtonLayout();
-  await choices.getByText('Casos de teste', { exact: true }).click();
+  await choices.getByText('Cobertura adicional', { exact: true }).click();
   await choices.getByText('Defeitos similares', { exact: true }).click();
+  const stream = page.waitForRequest('**/evaluate/stream');
   await page.locator('.primary').click();
+  const body = (await stream).postDataJSON();
+  assert(body.check_test_cases && !body.check_additional_coverage);
+  await page.getByText(/A avaliação foi salva/).waitFor();
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await page.getByText(/Posição atualizada/).waitFor();
+  await page.getByText(/Detalhar a posição inicial/).waitFor();
+  await page.getByText(/Qual o tempo limite/).waitFor();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();
   const firstCase = page.locator('article.evidence').first();
@@ -250,7 +298,8 @@ try {
   await page.getByRole('link', { name: 'Visão geral' }).click();
   await page.locator('.metrics').waitFor();
   await page.getByRole('link', { name: 'Avaliar ticket' }).click();
-  for (const name of ['Cobertura adicional', 'Revisão de requisitos']) {
+  assert.equal(attempts, 2);
+  for (const name of ['Revisão de requisitos']) {
     const checkbox = page.getByRole('checkbox', { name });
     assert(await checkbox.isDisabled());
     assert(!(await checkbox.isChecked()));

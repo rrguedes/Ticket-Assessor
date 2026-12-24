@@ -13,12 +13,16 @@ from contextlib import aclosing
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from langchain_core.exceptions import OutputParserException
+from ollama import ResponseError
+from openai import APIError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.database.connection import SessionLocal, get_db
+from app.schemas.test_design import ReviewedProposals
 from app.schemas.ticket import (
     EvaluateTicketRequest,
     EvaluationListResponse,
@@ -27,7 +31,10 @@ from app.schemas.ticket import (
     TicketSuggestion,
     WorkspaceOverview,
 )
+from app.services.additional_coverage import AdditionalCoverageService
 from app.services.agent.chat import chat_model_name
+from app.services.agent.test_case_recommender import TestCaseRecommender
+from app.services.agent.test_case_reviewer import TestCaseReviewer
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
@@ -169,6 +176,27 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         background=BackgroundTask(body.aclose),
     )
+
+
+def _get_coverage_service(db: Session = Depends(get_db)) -> AdditionalCoverageService:
+    return AdditionalCoverageService(
+        PostgreSQLEvaluationRepository(db), TestCaseRecommender(), TestCaseReviewer()
+    )
+
+
+@router.post("/evaluations/{evaluation_id}/test-case-proposals")
+async def propose_test_cases(
+    evaluation_id: int,
+    service: AdditionalCoverageService = Depends(_get_coverage_service),
+) -> ReviewedProposals:
+    try:
+        result = await service.recommend(evaluation_id)
+    except (ValueError, OutputParserException, ResponseError, APIError, httpx.RequestError) as exc:
+        logger.warning("Falha ao propor casos de teste: %s", type(exc).__name__)
+        raise HTTPException(502, "Falha ao gerar ou revisar casos de teste.") from exc
+    if result is None:
+        raise HTTPException(404, "Avaliação não encontrada.")
+    return result
 
 
 @router.get("/evaluations", response_model=EvaluationListResponse)

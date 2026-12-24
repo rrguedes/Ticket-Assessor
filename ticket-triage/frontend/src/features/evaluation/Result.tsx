@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { proposeCases } from '../../services/api';
+import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
 import { TestCases } from '../test-cases/TestCases';
 import { CheckCircle2, CircleHelp, RotateCcw } from 'lucide-react';
 import type { Check, Evaluation } from '../../types';
@@ -52,6 +55,17 @@ export function Result({
     high = parseAnalysis(i.existing_defect_analysis).analysis.filter(
       (c) => c.similarity === 'Alta',
     ).length;
+  const additional = checks.includes('additional_coverage');
+  const coverage = useQuery({
+    queryKey: ['case-proposals', i.id],
+    queryFn: ({ signal }) => proposeCases(i.id, signal),
+    enabled: additional,
+    staleTime: Infinity,
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   return (
     <section className="panel result stack">
       <div className="row between">
@@ -89,9 +103,12 @@ export function Result({
         {i.additional_questions.length} pendência(s){' '}
         {high > 0 && ' · ' + high + ' com alta similaridade'}
       </div>
-      <Tabs defaultValue="overview" key={i.id}>
+      <Tabs defaultValue={additional ? 'additional' : 'overview'} key={i.id}>
         <TabsList className="tabbar" aria-label="Detalhes da avaliação">
           <TabsTrigger value="overview">Visão geral</TabsTrigger>
+          {additional && (
+            <TabsTrigger value="additional">Cobertura adicional</TabsTrigger>
+          )}
           {checks.includes('existing_defects') && (
             <TabsTrigger value="defects">
               Defeitos ({i.consulted_defects.length})
@@ -104,11 +121,31 @@ export function Result({
           )}
           {checks.includes('documents') && (
             <TabsTrigger value="docs">
-              Documentos de modos de operação ({i.consulted_requirements.length})
+              Documentos de modos de operação ({i.consulted_requirements.length}
+              )
             </TabsTrigger>
           )}
           <TabsTrigger value="ticket">Ticket original</TabsTrigger>
         </TabsList>
+        {additional && (
+          <TabsContent value="additional">
+            {coverage.isFetching ? (
+              <p role="status">Gerando e revisando casos de teste…</p>
+            ) : coverage.data ? (
+              <AdditionalCoverage report={coverage.data} />
+            ) : (
+              <div className="stack">
+                <p role="alert">
+                  Não foi possível gerar ou revisar os casos. A avaliação foi
+                  salva.
+                </p>
+                <button onClick={() => coverage.refetch()}>
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+          </TabsContent>
+        )}
         <TabsContent value="overview">
           <h3>Avaliação</h3>
           <p>{i.feedback}</p>

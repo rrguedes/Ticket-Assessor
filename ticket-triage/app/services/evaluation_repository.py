@@ -77,6 +77,10 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         self._db.refresh(record)
         return EvaluationResponse.model_validate(record)
 
+    def get_evaluation(self, evaluation_id: int) -> EvaluationResponse | None:
+        record = self._db.get(TicketEvaluation, evaluation_id)
+        return EvaluationResponse.model_validate(record) if record is not None else None
+
     def get_evaluations(
         self, limit: int = 20, offset: int = 0
     ) -> tuple[list[EvaluationResponse], int]:
