@@ -58,7 +58,7 @@ class TicketData(BaseModel):
     )
 
 
-class QualityEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
+class LegacyQualityEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
     problem: str | None
     actual: str | None
     expected: str | None
@@ -69,6 +69,38 @@ class QualityEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
     component: str | None
     environment: str | None
     evidence: str | None
+    critical: bool
+
+
+class QualityFinding(BaseModel, extra="forbid", str_strip_whitespace=True):
+    status: Literal["present", "partial", "absent"]
+    evidence: str | None
+
+    @model_validator(mode="after")
+    def check_status(self):
+        if self.status == "absent":
+            if self.evidence is not None:
+                raise ValueError("Ausência requer evidência nula.")
+            return self
+        text = (self.evidence or "").casefold()
+        if not text or text.startswith(("n/a", "não informado", "não documentado", "ausente", "nenhum", "null")):
+            raise ValueError("A classificação precisa de evidência concreta.")
+        if self.status == "present" and text.startswith(("ambígu", "vago", "vaga:", "parcial", "incerto")):
+            raise ValueError("Evidência ambígua não permite pontuação integral.")
+        return self
+
+
+class QualityEvidence(BaseModel, extra="forbid"):
+    problem: QualityFinding
+    actual: QualityFinding
+    expected: QualityFinding
+    condition: QualityFinding
+    observable: QualityFinding
+    operation: QualityFinding
+    impact: QualityFinding
+    component: QualityFinding
+    environment: QualityFinding
+    evidence: QualityFinding
     critical: bool
 
 
@@ -83,7 +115,7 @@ class QualityAssessment(BaseModel, extra="forbid"):
 class QualityAudit(BaseModel):
     prompt_version: str
     summary: str
-    findings: QualityEvidence
+    findings: QualityEvidence | LegacyQualityEvidence
     points: dict[str, float]
     limits: list[str]
 
@@ -227,6 +259,7 @@ class EvaluationResponse(BaseModel):
     cache_hit: bool | None = None
     requested_checks: list[str] | None = None
     case_proposals: dict | None = None
+    requirement_proposals: dict | None = None
     ticket_type: str | None
     ticket_state: str | None
     score: float
@@ -271,6 +304,7 @@ class EvaluationSummary(BaseModel):
     coverage_checked: bool
     requested_checks: list[str] | None = None
     has_proposals: bool = False
+    has_requirements: bool = False
 
 
 class WorkspaceOverview(BaseModel):

@@ -23,6 +23,10 @@ from starlette.concurrency import run_in_threadpool
 from app.config import get_settings
 from app.database.connection import SessionLocal, get_db
 from app.schemas.test_design import ReviewedProposals
+from app.schemas.requirement_design import RequirementReport
+from app.services.agent.requirement_recommender import RequirementRecommender
+from app.services.agent.requirement_reviewer import RequirementReviewer
+from app.services.requirement_service import RequirementService
 from app.schemas.ticket import (
     EvaluateTicketRequest,
     EvaluationListResponse,
@@ -38,7 +42,7 @@ from app.services.agent.test_case_reviewer import TestCaseReviewer
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
-from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
+from app.services.agent.ticket_evaluator_agent import InconsistentEvaluationError, TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.defect_repository import CachedTicketFetcher, DefectRepository
@@ -125,6 +129,8 @@ async def evaluate_ticket(
                 "completa antes de consultar defeitos existentes."
             ),
         )
+    except InconsistentEvaluationError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(exc))
 
@@ -158,7 +164,9 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                         yield json.dumps({"type": event_type, "data": data}) + "\n"
         except Exception as exc:
             logger.exception("Ticket evaluation stream failed")
-            if isinstance(exc, DefectIndexNotReadyError):
+            if isinstance(exc, InconsistentEvaluationError):
+                message = str(exc)
+            elif isinstance(exc, DefectIndexNotReadyError):
                 message = (
                     "Índice de defeitos não encontrado. Execute uma sincronização "
                     "completa antes de consultar defeitos existentes."
@@ -176,6 +184,27 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         background=BackgroundTask(body.aclose),
     )
+
+
+def _get_requirement_service(db: Session = Depends(get_db)) -> RequirementService:
+    return RequirementService(
+        PostgreSQLEvaluationRepository(db), RequirementRecommender(), RequirementReviewer()
+    )
+
+
+@router.post("/evaluations/{evaluation_id}/requirement-proposals")
+async def propose_requirements(
+    evaluation_id: int,
+    service: RequirementService = Depends(_get_requirement_service),
+) -> RequirementReport:
+    try:
+        result = await service.recommend(evaluation_id)
+    except (ValueError, OutputParserException, ResponseError, APIError, httpx.RequestError) as exc:
+        logger.warning("Falha ao propor requisitos: %s", type(exc).__name__)
+        raise HTTPException(502, "Falha ao gerar ou revisar requisitos.") from exc
+    if result is None:
+        raise HTTPException(404, "Avaliação não encontrada.")
+    return result
 
 
 def _get_coverage_service(db: Session = Depends(get_db)) -> AdditionalCoverageService:

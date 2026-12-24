@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.api.routes import tickets
+from app.services.agent.ticket_evaluator_agent import QUALITY_VERSION
 from app.database.connection import Base, engine
 
 # ── Create tables (idempotent) ────────────────────────────────────────────────
@@ -27,6 +28,7 @@ with engine.begin() as connection:
             ADD COLUMN IF NOT EXISTS cache_hit BOOLEAN,
             ADD COLUMN IF NOT EXISTS requested_checks JSON,
             ADD COLUMN IF NOT EXISTS case_proposals JSON,
+            ADD COLUMN IF NOT EXISTS requirement_proposals JSON,
             ADD COLUMN IF NOT EXISTS quality_audit JSON,
             ADD COLUMN IF NOT EXISTS test_case_coverage TEXT,
             ADD COLUMN IF NOT EXISTS test_case_analysis JSON,
@@ -59,7 +61,7 @@ app.include_router(tickets.router, prefix="/triage")
 
 @app.get("/triage/healthz", tags=["healthz"])
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", "quality_version": QUALITY_VERSION}
 
 
 # ── Static frontend ───────────────────────────────────────────────────────────

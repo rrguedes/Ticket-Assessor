@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { proposeCases } from '../../services/api';
+import { proposeCases, proposeRequirements } from '../../services/api';
+import { Requirements } from '../requirements/Requirements';
 import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
 import { TestCases } from '../test-cases/TestCases';
 import { CheckCircle2, CircleHelp, RotateCcw } from 'lucide-react';
@@ -17,10 +18,12 @@ export function checksFor(item: Evaluation): Check[] {
   if (item.requested_checks) {
     const selected = new Set(item.requested_checks);
     if (item.case_proposals) selected.add('additional_coverage');
+    if (item.requirement_proposals) selected.add('requirement_review');
     return [...selected];
   }
   const checks: Check[] = [];
   if (item.case_proposals) checks.push('additional_coverage');
+  if (item.requirement_proposals) checks.push('requirement_review');
   if (item.consulted_requirements.length) checks.push('documents');
   if (
     item.test_case_analysis ||
@@ -87,15 +90,28 @@ function QualityDetails({ item }: { item: Evaluation }) {
             <div className="row between">
               <strong>{name}</strong>
               <span className="badge neutral">
-                {audit.points[key]} / {Object.keys(criteria).length}
+                {audit.points[key].toLocaleString('pt-BR')} /{' '}
+                {Object.keys(criteria).length}
               </span>
             </div>
-            {Object.entries(criteria).map(([field, label]) => (
-              <p key={field}>
-                <strong>{label}</strong> ·{' '}
-                {audit.findings[field] || 'Não identificado no resumo'}
-              </p>
-            ))}
+            {Object.entries(criteria).map(([field, label]) => {
+              const finding = audit.findings[field];
+              const status = {
+                present: 'Presente',
+                partial: 'Parcial',
+                absent: 'Ausente',
+              };
+              return (
+                <p key={field}>
+                  <strong>{label}</strong> ·{' '}
+                  {finding && typeof finding === 'object'
+                    ? [status[finding.status], finding.evidence]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : finding || 'Não identificado no resumo'}
+                </p>
+              );
+            })}
           </section>
         ))}
         {audit.limits.map((limit) => (
@@ -150,6 +166,23 @@ export function Result({
     refetchOnReconnect: false,
   });
   const report = i.case_proposals ?? coverage.data;
+  const review = checks.includes('requirement_review');
+  const requirements = useQuery({
+    queryKey: ['requirement-proposals', i.id],
+    queryFn: async ({ signal }) => {
+      const data = await proposeRequirements(i.id, signal);
+      client.invalidateQueries({ queryKey: ['overview'] });
+      client.invalidateQueries({ queryKey: ['versions', i.ticket_id] });
+      return data;
+    },
+    enabled: review && !historical && !i.requirement_proposals,
+    staleTime: Infinity,
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const proposal = i.requirement_proposals ?? requirements.data;
   return (
     <section className="panel result stack">
       <div className="row between">
@@ -188,9 +221,19 @@ export function Result({
         {i.additional_questions.length} pendência(s){' '}
         {high > 0 && ' · ' + high + ' com alta similaridade'}
       </div>
-      <Tabs defaultValue={additional ? 'additional' : 'overview'} key={i.id}>
+      <Tabs
+        defaultValue={
+          additional ? 'additional' : review ? 'requirements' : 'overview'
+        }
+        key={i.id}
+      >
         <TabsList className="tabbar" aria-label="Detalhes da avaliação">
           <TabsTrigger value="overview">Visão geral</TabsTrigger>
+          {(review || historical) && (
+            <TabsTrigger value="requirements">
+              Revisão de requisitos
+            </TabsTrigger>
+          )}
           {showCoverage && (
             <TabsTrigger value="additional">Cobertura adicional</TabsTrigger>
           )}
@@ -241,6 +284,35 @@ export function Result({
             )}
           </TabsContent>
         )}
+        <TabsContent value="requirements">
+          {proposal ? (
+            <Requirements
+              report={proposal}
+              documents={i.consulted_requirements}
+            />
+          ) : requirements.isFetching ? (
+            <p role="status">Elaborando e revisando requisitos…</p>
+          ) : (
+            <div className="stack">
+              {requirements.isError ? (
+                <p role="alert">
+                  Não foi possível revisar os requisitos. A avaliação foi
+                  preservada.
+                </p>
+              ) : (
+                <p>
+                  Nenhuma proposta salva. A geração usará os dados desta
+                  avaliação.
+                </p>
+              )}
+              <button onClick={() => requirements.refetch()}>
+                {requirements.isError
+                  ? 'Tentar revisar novamente'
+                  : 'Gerar e salvar requisitos'}
+              </button>
+            </div>
+          )}
+        </TabsContent>
         <TabsContent value="overview">
           <h3>Avaliação</h3>
           <p>{i.feedback}</p>
@@ -310,7 +382,14 @@ export function Result({
         </TabsContent>
       </Tabs>
       <div className="row">
-        <Download value={i} name={'ticket-' + i.ticket_id} />
+        <Download
+          value={{
+            ...i,
+            case_proposals: report,
+            requirement_proposals: proposal,
+          }}
+          name={'ticket-' + i.ticket_id}
+        />
         {repeat && (
           <button onClick={() => repeat(i)}>
             <RotateCcw />

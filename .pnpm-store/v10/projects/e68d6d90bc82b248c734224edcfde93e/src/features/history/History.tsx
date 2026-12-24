@@ -18,11 +18,13 @@ const checkLabels: Record<Check, string> = {
   test_cases: 'Casos de teste',
   existing_defects: 'Defeitos similares',
   additional_coverage: 'Cobertura adicional',
+  requirement_review: 'Revisão de requisitos',
 };
 
 function RecordedChecks({ row }: { row: Row }) {
   const checks = new Set(row.requested_checks);
   if (row.has_proposals) checks.add('additional_coverage');
+  if (row.has_requirements) checks.add('requirement_review');
   return (
     <span className="record-checks" aria-label="Consultas adicionais">
       {[...checks].map((key) => (

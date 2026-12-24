@@ -84,17 +84,23 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         return EvaluationResponse.model_validate(record) if record is not None else None
 
     def save_case_proposals(self, evaluation_id: int, report: dict) -> dict:
+        return self._save_report(evaluation_id, TicketEvaluation.case_proposals, report)
+
+    def save_requirement_proposals(self, evaluation_id: int, report: dict) -> dict:
+        return self._save_report(evaluation_id, TicketEvaluation.requirement_proposals, report)
+
+    def _save_report(self, evaluation_id: int, column, report: dict) -> dict:
         # Preserve the first completed result if two requests overlap.
         self._db.execute(
             update(TicketEvaluation)
             .where(
                 TicketEvaluation.id == evaluation_id,
-                TicketEvaluation.case_proposals.is_(None),
+                column.is_(None),
             )
-            .values(case_proposals=report)
+            .values({column: report})
         )
         self._db.commit()
-        return self._db.query(TicketEvaluation.case_proposals).filter_by(id=evaluation_id).one()[0]
+        return self._db.query(column).filter_by(id=evaluation_id).one()[0]
 
     def get_evaluations(
         self, limit: int = 20, offset: int = 0

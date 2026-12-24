@@ -1,6 +1,7 @@
 import type {
   Check,
   ReviewedProposals,
+  RequirementReport,
   Evaluation,
   Overview,
   StreamEvent,
@@ -8,6 +9,20 @@ import type {
   TicketSuggestion,
 } from '../types';
 const base = '/triage/tickets/';
+export async function proposeRequirements(
+  id: number,
+  signal: AbortSignal,
+): Promise<RequirementReport> {
+  const response = await fetch(
+    base + 'evaluations/' + id + '/requirement-proposals',
+    {
+      method: 'POST',
+      signal,
+    },
+  );
+  if (!response.ok) throw Error('Falha ao gerar ou revisar requisitos.');
+  return response.json();
+}
 export async function proposeCases(
   id: number,
   signal: AbortSignal,
@@ -59,6 +74,14 @@ export async function evaluate(
   signal: AbortSignal,
   onEvent: (e: StreamEvent) => void,
 ) {
+  const health = await fetch('/triage/healthz', { signal, cache: 'no-store' });
+  if (!health.ok) throw Error('Não foi possível verificar a versão da API.');
+  const { quality_version } = await health.json();
+  if (!quality_version?.startsWith('quality-v2-')) {
+    throw Error(
+      'Versão da API incompatível. Reinicie o FastAPI e atualize a página antes de avaliar.',
+    );
+  }
   const res = await fetch(base + 'evaluate/stream', {
     method: 'POST',
     signal,
@@ -66,10 +89,12 @@ export async function evaluate(
     body: JSON.stringify({
       ticket_id: id,
       ...Object.fromEntries(
-        checks.map((c) => [
-          'check_' + (c === 'additional_coverage' ? 'test_cases' : c),
-          true,
-        ]),
+        checks
+          .filter((c) => c !== 'requirement_review')
+          .map((c) => [
+            'check_' + (c === 'additional_coverage' ? 'test_cases' : c),
+            true,
+          ]),
       ),
     }),
   });

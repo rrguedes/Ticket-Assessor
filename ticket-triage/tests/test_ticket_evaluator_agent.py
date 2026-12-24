@@ -39,9 +39,10 @@ def test_model_selection(monkeypatch, local):
 
 
 def assessment(**changes):
-    data = {key: "evidência" for key in QualityEvidence.model_fields}
+    data = {key: dict(status="present", evidence="evidência") for key in QualityEvidence.model_fields}
     data["critical"] = False
-    data.update(changes)
+    data.update({key: dict(status="absent", evidence=None) if value is None else value
+                 for key, value in changes.items()})
     return QualityAssessment(feedback="ok", findings=data, strengths=[],
                              additional_questions=[], verdict="ok")
 
@@ -52,8 +53,8 @@ def assessment(**changes):
     ("Bug", True, {"expected": None}, 6),
     ("Defect", True, {"evidence": None}, 6),
     ("User Story", True, {"impact": None, "critical": True}, 8),
-    ("Defect", True, {"impact": "N/A – não documentado", "critical": True}, 8),
-    ("Defect", True, {"evidence": "Não informado"}, 6),
+    ("Defect", True, {"impact": dict(status="partial", evidence="Impacto sem escala")}, 9.5),
+    ("Defect", True, {"condition": dict(status="partial", evidence="Ambíguo: condição inicial")}, 9.5),
     ("User Story", True, {"actual": None, "condition": None}, 8),
 ])
 def test_score_limits(kind, explicit, changes, score):
@@ -82,6 +83,54 @@ async def test_model_provides_evidence_only(monkeypatch):
 def test_model_cannot_override_score():
     with pytest.raises(ValidationError):
         QualityAssessment.model_validate(dict(assessment().model_dump(), score=0))
+
+
+@pytest.mark.parametrize("value", ["N/A", "Não informado", "Ambíguo: faltam dados", "Vago: tempo"])
+def test_vague_evidence_cannot_receive_full_credit(value):
+    with pytest.raises(ValidationError):
+        assessment(condition={"status": "present", "evidence": value})
+
+
+def empty_assessment():
+    return assessment(**{k: None for k in QualityEvidence.model_fields if k != "critical"})
+
+
+@pytest.mark.parametrize("recovery", [True, False])
+async def test_inconsistent_feedback_retries_once(monkeypatch, recovery):
+    agent = TicketEvaluatorAgent()
+    invalid = empty_assessment()
+    invalid.feedback = "O resumo descreve o problema e o impacto com clareza."
+    responses = [invalid, assessment() if recovery else invalid]
+    attempts = []
+
+    async def chunks(inputs):
+        attempts.append(inputs["retry"])
+        yield AIMessage(content=responses.pop(0).model_dump_json())
+
+    monkeypatch.setattr(agent, "_generate_chain", lambda: Mock(astream=chunks))
+    if recovery:
+        result = await agent.run_agent("Ticket do BOS", has_acceptance=True)
+        assert result.score == 10
+    else:
+        with pytest.raises(ticket_evaluator_agent.InconsistentEvaluationError):
+            await agent.run_agent("Ticket do BOS")
+    assert len(attempts) == 2
+    assert "Feedback" in attempts[1]
+
+
+async def test_zero_needs_two_consistent_assessments(monkeypatch):
+    agent = TicketEvaluatorAgent()
+    calls = []
+
+    async def chunks(inputs):
+        calls.append(inputs["retry"])
+        yield AIMessage(content=empty_assessment().model_dump_json())
+
+    monkeypatch.setattr(agent, "_generate_chain", lambda: Mock(astream=chunks))
+    assert (await agent.run_agent("Sem descrição.")).score == 0
+    assert len(calls) == 2
+    with pytest.raises(ticket_evaluator_agent.InconsistentEvaluationError):
+        await agent.run_agent("1. Iniciar trem\n2. Forçar erro")
 
 
 async def test_cloud_evaluation_uses_same_schema(monkeypatch):

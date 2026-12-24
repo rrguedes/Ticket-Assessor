@@ -28,9 +28,14 @@ from app.services.ticket_service import TicketTriageService
 def assessment(result):
     return json.dumps(dict(
         feedback=result.feedback, verdict=result.verdict, strengths=[], additional_questions=[],
-        findings=dict(problem="x", actual="x", expected="x", condition="x", observable="x",
-                      operation="x", impact="x", component="x", environment=None,
-                      evidence=None, critical=False),
+        findings={
+            **{key: dict(status="present", evidence="x") for key in
+               ("problem", "actual", "expected", "condition", "observable",
+                "operation", "impact", "component")},
+            "environment": dict(status="absent", evidence=None),
+            "evidence": dict(status="absent", evidence=None),
+            "critical": False,
+        },
     ), ensure_ascii=False)
 
 

@@ -1,5 +1,40 @@
 export type Check =
-  'documents' | 'test_cases' | 'existing_defects' | 'additional_coverage';
+  | 'documents'
+  | 'test_cases'
+  | 'existing_defects'
+  | 'additional_coverage'
+  | 'requirement_review';
+export type RequirementReport = {
+  ticket_id: string;
+  clarification_questions: string[];
+  requirements: {
+    identifier: string;
+    title: string;
+    statement: string;
+    category: string;
+    safety: string;
+    safety_rationale: string;
+    safety_evidence: string | null;
+    rationale: string;
+    source_ids: string[];
+    ticket_source: string;
+    parent: string | null;
+    allocation: string | null;
+    modes: string[];
+    business_rules: string[];
+    verification_methods: string[];
+    verification_strategy: string;
+    acceptance_criteria: string[];
+    verification_organization: string | null;
+    owner: string | null;
+    priority: string | null;
+    criticality: string | null;
+    implementation_risk: string | null;
+    author: string;
+    verification_status: string;
+    validation_status: string;
+  }[];
+};
 export type ReviewedProposals = {
   ticket_id: string;
   unreviewed_cases?: number[];
@@ -32,6 +67,7 @@ export type TicketSuggestion = Pick<Summary, 'ticket_id' | 'ticket_title'>;
 export type Row = Summary & {
   requested_checks?: Check[] | null;
   has_proposals?: boolean;
+  has_requirements?: boolean;
   high_similarity: boolean;
   coverage_checked: boolean;
 };
@@ -76,11 +112,21 @@ export type Evaluation = Summary & {
   quality_audit?: {
     prompt_version: string;
     summary: string;
-    findings: Record<string, string | boolean | null>;
+    findings: Record<
+      string,
+      | string
+      | boolean
+      | null
+      | {
+          status: 'present' | 'partial' | 'absent';
+          evidence: string | null;
+        }
+    >;
     points: Record<string, number>;
     limits: string[];
   } | null;
   case_proposals?: ReviewedProposals | null;
+  requirement_proposals?: RequirementReport | null;
   test_case_analysis?: TestCaseAnalysis | null;
   ticket_state?: string;
   ticket_description?: string;

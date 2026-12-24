@@ -51,6 +51,7 @@ class WorkspaceReader:
                 cast(Record.consulted_test_cases, String).not_in(["[]", "null"]).label("has_tests"),
                 cast(Record.consulted_defects, String).not_in(["[]", "null"]).label("has_defects"),
                 Record.case_proposals.is_not(None).label("has_proposals"),
+                Record.requirement_proposals.is_not(None).label("has_requirements"),
                 Record.existing_defect_analysis,
                 Record.test_case_coverage.is_not(None).label("coverage_checked"),
             ).order_by(Record.evaluated_at.desc(), Record.id.desc())

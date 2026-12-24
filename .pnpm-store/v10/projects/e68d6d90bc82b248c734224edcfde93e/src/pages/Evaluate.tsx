@@ -28,9 +28,9 @@ export const options = [
     FlaskConical,
   ],
   [
-    null,
+    "requirement_review",
     "Revisão de requisitos",
-    "Reestruturação, reescrita e critérios de aceitação",
+    "Requisitos, regras de negócio e critérios de aceite",
     FilePenLine,
   ],
 ] as const;
@@ -45,15 +45,13 @@ export function Options({
     <div className="choices">
       {options.map(([key, label, desc, Icon]) => (
         <label
-          key={key ?? label}
-          className={key && value.includes(key) ? "choice active" : "choice"}
+          key={key}
+          className={value.includes(key) ? "choice active" : "choice"}
         >
           <input
             type="checkbox"
-            disabled={key === null}
-            checked={key !== null && value.includes(key)}
+            checked={value.includes(key)}
             onChange={(e) =>
-              key !== null &&
               change(
                 e.target.checked
                   ? [...value, key]
@@ -66,13 +64,10 @@ export function Options({
           </span>
           <span>
             <strong>{label}</strong>
-            <small>
-              {key === null && "Em breve · "}
-              {desc}
-            </small>
+            <small>{desc}</small>
           </span>
           <span className="tick">
-            {key && value.includes(key) && <Check />}
+            {value.includes(key) && <Check />}
           </span>
         </label>
       ))}

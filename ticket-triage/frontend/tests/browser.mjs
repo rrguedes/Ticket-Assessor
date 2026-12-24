@@ -25,7 +25,10 @@ try {
         ? {
             prompt_version: 'quality-v1-test',
             summary: 'Resumo da falha',
-            findings: { problem: 'Perda de sinal' },
+            findings: {
+              problem: 'Perda de sinal',
+              evidence: { status: 'partial', evidence: 'Log incompleto' },
+            },
             points: {
               clarity: 3,
               acceptance: 1,
@@ -110,9 +113,46 @@ try {
   }));
   let slow = false;
   let attempts = 0;
+  let outdated = true;
+  let requirementCalls = 0;
   await page.route('http://localhost:4555/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith('/triage/')) {
+      if (path === '/triage/healthz') {
+        return route.fulfill({
+          json: outdated
+            ? { status: 'ok' }
+            : { status: 'ok', quality_version: 'quality-v2-test' },
+        });
+      }
+      if (path.endsWith('/requirement-proposals')) {
+        assert.equal(route.request().method(), 'POST');
+        requirementCalls++;
+        versions[0].has_requirements = true;
+        versions[0].requirement_proposals = {
+          ticket_id: '1203',
+          clarification_questions: [],
+          requirements: [
+            {
+              identifier: 'REQ-1-01',
+              title: 'Atualizar mapa',
+              statement: 'Ao reconectar, o mapa deve exibir a posição atual.',
+              category: 'Funcional',
+              safety: 'A confirmar',
+              safety_rationale: 'Falta análise de risco',
+              rationale: 'Recuperação da posição',
+              ticket_source: 'description',
+              source_ids: [],
+              modes: [],
+              business_rules: ['Usar a posição confirmada'],
+              verification_methods: ['Teste'],
+              verification_strategy: 'Simular reconexão',
+              acceptance_criteria: ['Posição correta após reconexão'],
+            },
+          ],
+        };
+        return route.fulfill({ json: versions[0].requirement_proposals });
+      }
       if (path.endsWith('/test-case-proposals')) {
         assert.equal(path, '/triage/tickets/evaluations/1/test-case-proposals');
         assert.equal(route.request().method(), 'POST');
@@ -276,11 +316,16 @@ try {
   };
   await checkButtonLayout();
   await choices.getByText('Cobertura adicional', { exact: true }).click();
+  await choices.getByText('Revisão de requisitos', { exact: true }).click();
   await choices.getByText('Defeitos similares', { exact: true }).click();
+  await page.locator('.primary').click();
+  await page.getByText(/Versão da API incompatível/).waitFor();
+  outdated = false;
   const stream = page.waitForRequest('**/evaluate/stream');
   await page.locator('.primary').click();
   const body = (await stream).postDataJSON();
   assert(body.check_test_cases && !body.check_additional_coverage);
+  assert(!body.check_requirement_review);
   await page.getByText(/A avaliação foi salva/).waitFor();
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
   await page.getByText(/Posição atualizada/).waitFor();
@@ -309,6 +354,9 @@ try {
     0,
   );
   await page.getByText(/Qual o tempo limite/).waitFor();
+  await page.getByRole('tab', { name: 'Revisão de requisitos' }).click();
+  await page.getByText(/Usar a posição confirmada/).waitFor();
+  await page.getByText(/Posição correta após reconexão/).waitFor();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();
   const firstCase = page.locator('article.evidence').first();
@@ -327,8 +375,12 @@ try {
   await page.locator('a.record').click();
   await page.reload();
   await page.getByText(/Posição atualizada/).waitFor();
+  await page.getByRole('tab', { name: 'Revisão de requisitos' }).click();
+  await page.getByText(/Simular reconexão/).waitFor();
+  assert.equal(requirementCalls, 1);
   await page.getByText('Composição da nota').click();
   await page.getByText(/Perda de sinal/).waitFor();
+  await page.getByText(/Parcial · Log incompleto/).waitFor();
   await page.getByText(/Critérios fora do campo/).waitFor();
   assert.equal(attempts, 2);
   await page.locator('select').selectOption('2');
@@ -342,11 +394,11 @@ try {
   await page.locator('.metrics').waitFor();
   await page.getByRole('link', { name: 'Avaliar ticket' }).click();
   assert.equal(attempts, 2);
-  for (const name of ['Revisão de requisitos']) {
-    const checkbox = page.getByRole('checkbox', { name });
-    assert(await checkbox.isDisabled());
-    assert(!(await checkbox.isChecked()));
-  }
+  assert(
+    await page
+      .getByRole('checkbox', { name: /Revisão de requisitos/ })
+      .isEnabled(),
+  );
   slow = true;
   await page.locator('#ticket').fill('1203');
   await page.locator('.primary').click();

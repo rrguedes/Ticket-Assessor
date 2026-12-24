@@ -30,6 +30,7 @@ class TicketEvaluation(Base):
     cache_hit = Column(Boolean, nullable=True)
     requested_checks = Column(JSON, nullable=True)
     case_proposals = Column(JSON(none_as_null=True), nullable=True)
+    requirement_proposals = Column(JSON(none_as_null=True), nullable=True)
     quality_audit = Column(JSON(none_as_null=True), nullable=True)
     verdict = Column(Text, nullable=False)
     model = Column(String(100), nullable=True)

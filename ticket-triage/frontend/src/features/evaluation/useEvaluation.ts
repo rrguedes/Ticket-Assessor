@@ -25,16 +25,9 @@ export function useEvaluation() {
         if (e.type === 'status') setSteps((prev) => [...prev, e.data]);
         if (e.type === 'preview') setPreview(e.data);
       });
-      setItem(
-        checks.includes('additional_coverage')
-          ? {
-              ...result,
-              requested_checks: Array.from(
-                new Set<Check>([...checks, 'test_cases']),
-              ),
-            }
-          : result,
-      );
+      const selected = new Set(checks);
+      if (selected.has('additional_coverage')) selected.add('test_cases');
+      setItem({ ...result, requested_checks: [...selected] });
       client.invalidateQueries();
     } catch (e) {
       setError(

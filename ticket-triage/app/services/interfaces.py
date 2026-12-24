@@ -146,6 +146,9 @@ class EvaluationRepositoryInterface(ABC):
     def save_case_proposals(self, evaluation_id: int, report: dict) -> dict: ...
 
     @abstractmethod
+    def save_requirement_proposals(self, evaluation_id: int, report: dict) -> dict: ...
+
+    @abstractmethod
     def get_evaluations(
         self, limit: int = 20, offset: int = 0
     ) -> tuple[list[EvaluationResponse], int]:
