@@ -1,0 +1,59 @@
+# Diretrizes de desenvolvimento
+
+## Regras fundamentais
+
+- Antes de implementar qualquer funcionalidade, analise a
+  arquitetura existente e identifique implementações semelhantes.
+- Siga os padrões arquiteturais, estruturais e de nomenclatura
+  já estabelecidos no projeto.
+- Priorize consistência com o código existente.
+- Reutilize componentes, abstrações e utilitários existentes.
+- Não introduza novos padrões arquiteturais sem justificativa.
+- Caso identifique uma oportunidade de mudança arquitetural,
+  apresente a proposta antes de implementá-la.
+
+## Arquitetura
+
+- Respeite os princípios SOLID.
+- Mantenha a separação de responsabilidades.
+- Utilize injeção de dependências conforme o padrão existente.
+- Defina contratos por meio das interfaces existentes.
+- Evite acoplamento entre regras de negócio e infraestrutura.
+
+## Backend
+Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
+
+- Defina modelos ORM exclusivamente em app/database/models.py.
+- Utilize o padrão declarativo do SQLAlchemy.
+- Centralize schemas Pydantic em app/schemas.
+- Centralize interfaces em app/services/interfaces.py.
+- Mantenha as rotas responsáveis pela comunicação HTTP e
+  composição de dependências.
+- Mantenha os agentes de IA em app/services/agent.
+
+## Implementação
+
+- Preserve o estilo de código existente.
+- Evite duplicação de código.
+- Não altere funcionalidades fora do escopo solicitado.
+- Não adicione dependências desnecessárias.
+- Preserve a compatibilidade com funcionalidades existentes.
+
+## Qualidade
+
+- Implemente ou atualize testes para as alterações realizadas.
+- Execute os testes relevantes antes de concluir.
+- Revise as alterações verificando a aderência à arquitetura.
+- Informe os arquivos modificados e justifique as mudanças.
+
+## Revisão obrigatória antes da conclusão
+
+- Compare a implementação realizada com funcionalidades
+  semelhantes já existentes no projeto.
+- Verifique se cada arquivo, classe e método está na
+  camada arquitetural apropriada.
+- Verifique se foram introduzidas inconsistências com
+  os padrões existentes.
+- Corrija eventuais desvios antes de concluir a tarefa.
+- Informe explicitamente qualquer exceção às diretrizes
+  deste documento e sua justificativa.
