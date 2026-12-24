@@ -120,6 +120,8 @@ class EvaluationRepositoryInterface(ABC):
         ticket_data: TicketData,
         evaluation: AIEvaluationResult,
         *,
+        duration_seconds: float | None = None,
+        requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
         existing_defect_analysis: str | None = None,

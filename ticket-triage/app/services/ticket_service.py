@@ -8,6 +8,7 @@ pushed to the concrete implementations injected at construction time.
 from __future__ import annotations
 
 import asyncio
+from time import perf_counter
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 
@@ -107,9 +108,11 @@ class TicketTriageService:
         *,
         stream: bool,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
+        started = perf_counter()
         yield "status", "Buscando ticket…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
-        ticket_text = self._summarizer.run_agent(ticket_data)
+        yield "status", "Resumindo ticket..."
+        ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
         test_cases: list[dict] = []
@@ -166,6 +169,7 @@ class TicketTriageService:
                 {**defect.model_dump(exclude={"content"}), "summary": summary}
                 for defect, summary in zip(defect_excerpts, summaries, strict=True)
             ]
+            yield "status", "Comparando defeitos..."
             defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
             existing_defects_context = self._format_defect_context(
                 defects, defect_analysis
@@ -203,6 +207,11 @@ class TicketTriageService:
             )
         yield "status", "Salvando avaliação…"
         save_options = {
+            "duration_seconds": perf_counter() - started,
+            "requested_checks": [name for name, enabled in (
+                ("documents", check_documents), ("test_cases", check_test_cases),
+                ("existing_defects", check_existing_defects)
+            ) if enabled],
             "consulted_requirements": self._serialize_requirements(requirement_documents),
             "consulted_test_cases": self._serialize_test_cases(test_cases),
         }

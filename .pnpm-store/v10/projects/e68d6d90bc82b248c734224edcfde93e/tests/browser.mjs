@@ -1,0 +1,197 @@
+import { chromium } from 'playwright-core';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 840 },
+  });
+  page.setDefaultTimeout(4000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const defect = {
+    defect_id: 125,
+    project: 'RUMO',
+    title: 'Sinalização da rota',
+    priority: 'High',
+    state: 'Active',
+    url: 'https://example.com',
+    content: 'Relato do defeito',
+  };
+  const versions = [8.5, 6.5, 9, 5, 8].map((score, n) => ({
+    id: n + 1,
+    ticket_id: '1203',
+    ticket_type: 'Bug',
+    ticket_title: [
+      'Mapa não exibe a posição atual do trem',
+      'Falha de comunicação no painel de controle',
+      'Revisar indicação de parada',
+      'Falha ao iniciar o painel',
+      'Atualização da rota',
+    ][n],
+    evaluated_at: '2026-12-10T10:00:00Z',
+    score,
+    verdict: 'Revisar os requisitos.',
+    feedback: 'Teste de avaliação',
+    strengths: ['Descrição'],
+    additional_questions: ['Versão?'],
+    consulted_requirements: [],
+    consulted_defects: [defect],
+    consulted_test_cases: [],
+    existing_defect_analysis: JSON.stringify({
+      analysis: [
+        {
+          defect_id: 125,
+          similarity: 'Alta',
+          justification: 'Falhas similares',
+          differences: 'Ambientes diferentes',
+        },
+      ],
+      conclusion: 'Revisar',
+    }),
+  }));
+  let slow = false;
+  await page.route('http://localhost:4555/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.startsWith('/triage/')) {
+      if (path.endsWith('/suggestions'))
+        return route.fulfill({
+          json: [{ ticket_id: '88', ticket_title: 'Comunicação interrompida' }],
+        });
+      if (path.endsWith('/stream')) {
+        if (slow) await new Promise((r) => setTimeout(r, 1200));
+        return route.fulfill({
+          body: JSON.stringify({ type: 'result', data: versions[0] }) + '\n',
+        });
+      }
+      return route.fulfill({
+        json: path.endsWith('/overview')
+          ? {
+              project: 'RUMO',
+              items: versions,
+              ticket_base: 'https://example.com/',
+            }
+          : versions,
+      });
+    }
+    if (
+      ['/static/css/wabtec-white.svg', '/static/css/wabtec.ico'].includes(path)
+    )
+      return route.fulfill({ path: path.slice('/static/'.length) });
+    if (path.startsWith('/assets/') && path.endsWith('.woff2'))
+      return route.fulfill({ path: 'dist' + path, contentType: 'font/woff2' });
+    if (path === '/' || path.startsWith('/assets/'))
+      return route.fulfill({
+        body: await readFile('dist' + (path === '/' ? '/index.html' : path)),
+        contentType:
+          path === '/'
+            ? 'text/html'
+            : path.endsWith('.css')
+              ? 'text/css'
+              : 'text/javascript',
+      });
+    return route.abort();
+  });
+  await page.goto('http://localhost:4555/');
+  await page.locator('a.record').first().waitFor();
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return ['h1', '.ticket-id'].map((selector) => {
+      const style = getComputedStyle(document.querySelector(selector));
+      const family = style.fontFamily.split(',')[0].replace(/["']/g, '');
+      return Array.from(document.fonts).some(
+        (font) => font.family === family && font.status === 'loaded',
+      )
+        ? family
+        : null;
+    });
+  });
+  assert.deepEqual(fonts, ['Roboto', 'Roboto Mono']);
+  const checkBrand = async (selector) => {
+    const logo = page.locator(selector);
+    await logo.waitFor();
+    await logo.evaluate((img) => img.decode());
+  };
+  await checkBrand('.wordmark');
+  const toggle = page.locator('header .desktop');
+  await toggle.click();
+  await checkBrand('.brandIcon');
+  await toggle.click();
+  if (process.env.UI_SCREENSHOT)
+    await page.screenshot({ path: process.env.UI_SCREENSHOT });
+  async function checkPalette() {
+    await page.locator('a.record').first().hover();
+    const colors = await page.evaluate(() => {
+      const style = (selector) =>
+        getComputedStyle(document.querySelector(selector));
+      return [
+        [style('.primary').color, style('.primary').backgroundColor],
+        [style('aside .active').color, style('aside .active').backgroundColor],
+        [style('.muted').color, style('.shell').backgroundColor],
+        [style('.ticket b').color, style('.panel').backgroundColor],
+        [style('.ticket b').color, style('a.record').backgroundColor],
+      ];
+    });
+    const luminance = (color) => {
+      const channels = color.match(/\d+/g).map((value) => {
+        const x = Number(value) / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    assert.equal(colors[0][1], 'rgb(215, 0, 16)');
+    for (const [text, background] of colors) {
+      const [a, b] = [text, background].map(luminance);
+      assert((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5);
+    }
+  }
+  await checkPalette();
+  await page.getByLabel('Alternar tema').click();
+  await checkPalette();
+  await page.getByLabel('Alternar tema').click();
+  const ticket = page.locator('#ticket');
+  await ticket.fill('comunicacao');
+  await page.getByRole('option', { name: /Comunicação/ }).waitFor();
+  await ticket.press('ArrowDown');
+  await ticket.press('Enter');
+  assert.equal(await ticket.inputValue(), '88');
+  await ticket.fill('Mapa');
+  await page.getByRole('option', { name: /Mapa/ }).click();
+  assert.equal(await ticket.inputValue(), '1203');
+  await ticket.fill('999999');
+  await ticket.press('Escape');
+  assert.equal(await ticket.inputValue(), '999999');
+  await ticket.fill('1203');
+  await page.locator('.choice').last().click();
+  await page.locator('.primary').click();
+  await page.getByRole('tab', { name: /Defeitos/ }).click();
+  await page.getByText('Falhas similares').waitFor();
+  await page.getByText('Ticket original', { exact: true }).last().click();
+  await page.getByText('Relato do defeito').waitFor();
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
+  await page.locator('input[type=search]').fill('Mapa');
+  assert.equal(await page.locator('a.record').count(), 1);
+  await page.locator('a.record').click();
+  await page.locator('select').selectOption('2');
+  await page.locator('.comparison').waitFor();
+  await page.getByRole('link', { name: 'Visão geral' }).click();
+  await page.locator('.metrics').waitFor();
+  await page.getByRole('link', { name: 'Avaliar ticket' }).click();
+  slow = true;
+  await page.locator('.primary').click();
+  await page.getByText('Cancelar').click();
+  await page.getByText('Avaliação cancelada.').waitFor();
+  await page.getByLabel('Alternar tema').click();
+  await page.setViewportSize({ width: 375, height: 760 });
+  assert(
+    await page.evaluate(() => document.documentElement.scrollWidth <= 375),
+  );
+  await page.getByLabel('Abrir menu').click();
+  await checkBrand('.wordmark');
+  await page.getByRole('link', { name: 'Configurações' }).click();
+  await page.getByText('Consultas padrão').waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Browser checks passed');
+} finally {
+  await browser.close();
+}

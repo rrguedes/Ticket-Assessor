@@ -17,6 +17,24 @@ The application performs the following workflow:
 
 This makes it useful for improving backlog hygiene and supporting ticket refinement processes.
 
+## Interface de avaliação
+
+O FastAPI serve a aplicação React em `/` e a interface anterior em `/legacy`. Para preparar o frontend localmente, use Node.js 22.12 ou superior e pnpm 10.32.1. Os comandos abaixo usam o workspace independente de `ticket-triage/frontend`.
+
+```sh
+cd ticket-triage/frontend
+pnpm install --frozen-lockfile
+pnpm test
+pnpm build
+pnpm test:browser
+```
+
+O teste de navegador usa o Google Chrome instalado e dados simulados. Para desenvolvimento, inicie a API na porta 8000 e execute `pnpm dev` em outro terminal a partir da pasta do frontend. O Vite encaminha as chamadas de API para o FastAPI.
+
+Em produção, compile antes de iniciar o FastAPI ou use o Dockerfile, que gera os arquivos em uma etapa separada. Sem `frontend/dist`, a raiz usa a interface anterior. Reinicie o servidor após a primeira compilação. A inicialização adiciona colunas opcionais em `ticket_evaluations` para guardar o ticket original normalizado, as consultas solicitadas, a duração e o uso do cache. O banco passa a guardar comentários dos tickets nas novas avaliações. Restrinja o acesso ao servidor e aos arquivos JSON exportados.
+
+O histórico permite comparar avaliações salvas do mesmo ID. A exportação do histórico inclui os indicadores filtrados. Para exportar o conteúdo completo, abra a avaliação. O painel calcula tempo até o início da gravação e acertos do cache do ticket principal apenas quando há dados. O indicador de cobertura conta consultas com uma conclusão registrada, sem estimar uma porcentagem de cobertura funcional. O catálogo de testes e requisitos mostra evidências das avaliações salvas. A página de defeitos consulta o cache do projeto.
+
 ## Why it exists
 
 The project is intended to help product owners, developers, and project managers reduce ambiguity in work items before implementation begins. Instead of manually reviewing every ticket, the system provides a fast, repeatable evaluation that highlights gaps in description, acceptance criteria, context, or business value.
@@ -27,7 +45,7 @@ The project is intended to help product owners, developers, and project managers
 - Azure DevOps integration for retrieving work items
 - AI-powered evaluation using LangChain with OpenAI-compatible chat models
 - PostgreSQL persistence for evaluation history
-- Simple static frontend for submitting tickets and reviewing results
+- React and TypeScript frontend with streaming evaluation, history and dashboard
 - Docker Compose support for local development and deployment
 
 ## Tech stack
@@ -49,7 +67,7 @@ The project is intended to help product owners, developers, and project managers
 - app/services/: business logic, Azure DevOps integration, and AI evaluation
 - app/database/: database models and connection setup
 - app/schemas/: request and response schemas
-- frontend/: lightweight static web UI
+- frontend/: React workspace and legacy static UI
 - tests/: unit and integration tests
 
 ## Configuration

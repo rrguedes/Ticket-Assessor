@@ -26,8 +26,8 @@ async def test_local_lookup_fallback_and_refresh(sessions):
     ticket = TicketData(ticket_id="42", title="Original", revision=1, ticket_type="DEFECT")
     source.fetch_ticket.return_value = ticket
     fetcher = CachedTicketFetcher(source, repo, "project")
-    assert await fetcher.fetch_ticket("42") == ticket
-    assert await fetcher.fetch_ticket("42") == ticket
+    assert (await fetcher.fetch_ticket("42")).cache_hit is False
+    assert (await fetcher.fetch_ticket("42")).cache_hit is True
     source.fetch_ticket.assert_awaited_once_with("42")
     assert repo.get("other", "42") is None
     assert DefectRepository(sessions, "other").get("project", "42") is None
@@ -35,7 +35,7 @@ async def test_local_lookup_fallback_and_refresh(sessions):
     updated = ticket.model_copy(update={"revision": 2, "comments": ["Update"]})
     repo.save("project", updated)
     repo.save("project", ticket)
-    assert await fetcher.fetch_ticket("42") == updated
+    assert (await fetcher.fetch_ticket("42")).model_dump() == updated.model_dump()
     assert source.fetch_ticket.await_count == 1
     repo.save_batch({"project": []}, reconcile=True)
     assert repo.get("project", "42") is None

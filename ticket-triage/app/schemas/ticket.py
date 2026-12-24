@@ -51,6 +51,7 @@ class TicketData(BaseModel):
     fix_description: str | None = None
     root_cause_description: str | None = None
     revision: int | None = None
+    cache_hit: bool | None = Field(default=None, exclude=True)
     comments: list[str] = Field(
         default_factory=list,
         description="Comments associated with the ticket",
@@ -137,6 +138,11 @@ class EvaluationResponse(BaseModel):
     id: int
     ticket_id: str
     ticket_title: str | None
+    ticket_description: str | None = None
+    original_ticket: TicketData | None = None
+    duration_seconds: float | None = None
+    cache_hit: bool | None = None
+    requested_checks: list[str] | None = None
     ticket_type: str | None
     ticket_state: str | None
     score: float
@@ -158,3 +164,32 @@ class EvaluationResponse(BaseModel):
 class EvaluationListResponse(BaseModel):
     evaluations: list[EvaluationResponse]
     total: int
+
+
+class EvaluationSummary(BaseModel):
+    id: int
+    ticket_id: str
+    ticket_title: str | None
+    ticket_type: str | None
+    score: float
+    evaluated_at: datetime
+    duration_seconds: float | None
+    cache_hit: bool | None
+    high_similarity: bool
+    coverage_checked: bool
+
+
+class WorkspaceOverview(BaseModel):
+    project: str
+    ticket_base: str
+    items: list[EvaluationSummary]
+
+
+class TicketSuggestion(BaseModel):
+    ticket_id: str
+    ticket_title: str | None
+
+
+class EvidenceEntry(BaseModel):
+    title: str
+    content: str

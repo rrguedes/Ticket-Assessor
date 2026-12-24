@@ -168,6 +168,9 @@ async def test_history_restores_saved_evaluation_context(
             assert total == 1
             assert repo.get_evaluations_by_ticket_id(sample_ticket.ticket_id) == history
             saved = history[0]
+            assert saved.original_ticket == sample_ticket
+            assert saved.duration_seconds >= 0
+            assert saved.requested_checks == ["documents", "test_cases"]
             assert events[-1] == ("result", saved)
             assert saved.consulted_requirements[0].content == "Requisito consultado."
             if test_cases_found:

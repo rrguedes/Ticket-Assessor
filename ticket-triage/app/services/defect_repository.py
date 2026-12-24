@@ -60,8 +60,8 @@ class CachedTicketFetcher(TicketFetcherInterface):
     async def fetch_ticket(self, ticket_id: str) -> TicketData:
         ticket = await run_in_threadpool(self._repository.get, self._project, ticket_id)
         if ticket is not None:
-            return ticket
+            return ticket.model_copy(update={"cache_hit": True})
         ticket = await self._source.fetch_ticket(ticket_id)
         if (ticket.ticket_type or "").casefold() in {"bug", "defect"}:
             await run_in_threadpool(self._repository.save, self._project, ticket)
-        return ticket
+        return ticket.model_copy(update={"cache_hit": False})

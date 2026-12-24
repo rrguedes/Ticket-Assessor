@@ -1,0 +1,32 @@
+/* Fontsource Variable 5.3.1, Latin subset. Licenses are in ./fonts/. */
+@font-face {
+  font-family: 'Roboto';
+  src: url('./fonts/roboto.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  src: url('./fonts/roboto-mono.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: swap;
+}
+:root {
+  --font-sans: 'Roboto', 'Segoe UI', Arial, sans-serif;
+  --font-mono: 'Roboto Mono', Consolas, monospace;
+}
+.ticket-id,
+code,
+pre,
+#ticket,
+#ticket-id {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 13px;
+}
+#ticket::placeholder,
+#ticket-id::placeholder {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+}

@@ -39,6 +39,19 @@ Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
   composição de dependências.
 - Mantenha os agentes de IA em app/services/agent.
 
+## Frontend
+
+- Desenvolva a interface em `ticket-triage/frontend/src` com React e
+  TypeScript estrito. Use pnpm a partir de `ticket-triage/frontend`.
+- Organize por funcionalidade em `features`, mantenha páginas em
+  `pages` e reutilize componentes de `components` e `components/ui`.
+- Centralize o acesso à API em `services`. Use TanStack Query para
+  consultas e preserve o cancelamento do streaming NDJSON.
+- Use os tokens de tema e verifique contraste, navegação por teclado,
+  telas pequenas e estados de carregamento, erro e ausência de dados.
+- Execute `pnpm test` e `pnpm build`. Para alterações de fluxo, rode
+  `pnpm test:browser` após o build, com Chrome instalado.
+
 ## Implementação
 
 - Preserve o estilo de código existente.

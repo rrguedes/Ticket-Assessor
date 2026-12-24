@@ -32,6 +32,8 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         ticket_data: TicketData,
         evaluation: AIEvaluationResult,
         *,
+        duration_seconds: float | None = None,
+        requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
         existing_defect_analysis: str | None = None,
@@ -39,6 +41,10 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
     ) -> EvaluationResponse:
         record = TicketEvaluation(
             ticket_id=ticket_data.ticket_id,
+            duration_seconds=duration_seconds,
+            cache_hit=ticket_data.cache_hit,
+            requested_checks=requested_checks,
+            original_ticket=ticket_data.model_dump(mode="json"),
             ticket_title=ticket_data.title,
             ticket_description=ticket_data.description,
             ticket_type=ticket_data.ticket_type,

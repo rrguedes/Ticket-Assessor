@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Literal
 from contextlib import aclosing
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
@@ -22,6 +23,9 @@ from app.schemas.ticket import (
     EvaluateTicketRequest,
     EvaluationListResponse,
     EvaluationResponse,
+    EvidenceEntry,
+    TicketSuggestion,
+    WorkspaceOverview,
 )
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
@@ -33,6 +37,7 @@ from app.services.defect_retriever import DefectIndexNotReadyError, DefectRetrie
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.test_case_retriever import TestCaseRetriever
 from app.services.ticket_service import TicketTriageService
+from app.services.workspace_reader import WorkspaceReader
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 logger = logging.getLogger(__name__)
@@ -181,3 +186,28 @@ def get_ticket_evaluations(
 ) -> list[EvaluationResponse]:
     """Return all evaluations ever produced for a specific ticket ID."""
     return service.get_evaluations_by_ticket(ticket_id)
+
+
+def _get_reader(db: Session = Depends(get_db)) -> WorkspaceReader:
+    cfg = get_settings()
+    return WorkspaceReader(db, cfg.azure_devops_org_url, cfg.azure_devops_project)
+
+
+@router.get("/overview", response_model=WorkspaceOverview)
+def overview(reader: WorkspaceReader = Depends(_get_reader)):
+    return reader.overview()
+
+
+@router.get("/suggestions", response_model=list[TicketSuggestion])
+def ticket_suggestions(reader: WorkspaceReader = Depends(_get_reader)):
+    return reader.ticket_suggestions()
+
+
+@router.get("/evidence/{kind}", response_model=list[EvidenceEntry])
+def evidence(
+    kind: Literal["defects", "tests", "requirements"],
+    q: str = "",
+    offset: int = Query(0, ge=0),
+    reader: WorkspaceReader = Depends(_get_reader),
+):
+    return reader.evidence(kind, q.strip(), offset)

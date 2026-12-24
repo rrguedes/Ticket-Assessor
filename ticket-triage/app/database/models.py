@@ -3,7 +3,7 @@ SQLAlchemy ORM models.
 Single Responsibility: Only defines the database schema.
 """
 
-from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text, text
 from sqlalchemy.sql import func
 
 from app.database.connection import Base
@@ -25,6 +25,10 @@ class TicketEvaluation(Base):
     evaluated_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    original_ticket = Column(JSON, nullable=True)
+    duration_seconds = Column(Float, nullable=True)
+    cache_hit = Column(Boolean, nullable=True)
+    requested_checks = Column(JSON, nullable=True)
     verdict = Column(Text, nullable=False)
     model = Column(String(100), nullable=True)
     test_case_coverage = Column(Text, nullable=True)

@@ -1,0 +1,13 @@
+/* Wabtec website palette shared by the React and legacy interfaces. */
+:root {
+  --brand-red: #d70010;
+  --brand-red-hover: #ae0010;
+  --brand-graphite: #2b2a2f;
+  --brand-gray: #f8f8f8;
+  --brand-rose: #f7cccf;
+  --brand-blush: #fff4f4;
+  --brand-coral: #e76670;
+  --brand-teal: #00847e;
+  --brand-deep-teal: #004b4b;
+  --brand-amber: #ffab18;
+}

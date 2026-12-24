@@ -1,0 +1,62 @@
+export type Check = 'documents' | 'test_cases' | 'existing_defects';
+export type Summary = {
+  id: number;
+  ticket_id: string;
+  ticket_title: string | null;
+  ticket_type: string | null;
+  score: number;
+  evaluated_at: string;
+  duration_seconds: number | null;
+  cache_hit: boolean | null;
+};
+export type TicketSuggestion = Pick<Summary, 'ticket_id' | 'ticket_title'>;
+export type Row = Summary & {
+  high_similarity: boolean;
+  coverage_checked: boolean;
+};
+export type Overview = { project: string; ticket_base: string; items: Row[] };
+export type Defect = {
+  defect_id: number;
+  project: string;
+  title: string;
+  priority?: string;
+  created_at?: string;
+  state?: string;
+  url: string;
+  content: string;
+};
+export type Comparison = {
+  defect_id: number;
+  similarity: 'Alta' | 'Média' | 'Baixa';
+  justification: string;
+  differences: string;
+};
+export type Evaluation = Summary & {
+  ticket_state?: string;
+  ticket_description?: string;
+  original_ticket?: Record<string, unknown>;
+  requested_checks?: Check[];
+  verdict: string;
+  feedback: string;
+  strengths: string[];
+  additional_questions: string[];
+  test_case_coverage?: string;
+  consulted_requirements: {
+    collection: string;
+    page?: number;
+    content: string;
+  }[];
+  consulted_test_cases: {
+    case_id: number;
+    title: string;
+    url: string;
+    products: string[];
+    content: string;
+  }[];
+  existing_defect_analysis?: string;
+  consulted_defects: Defect[];
+};
+export type Evidence = { title: string; content: string };
+export type StreamEvent =
+  | { type: 'status' | 'preview' | 'error'; data: string }
+  | { type: 'result'; data: Evaluation };

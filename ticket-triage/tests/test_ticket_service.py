@@ -4,7 +4,7 @@ All dependencies are replaced with mocks — no real network or DB calls.
 """
 
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 from langchain_core.documents import Document
@@ -62,7 +62,8 @@ async def test_evaluate_ticket_calls_all_dependencies(
     mock_fetcher.fetch_ticket.assert_awaited_once_with("12345")
     mock_evaluator.run_agent.assert_awaited_once_with("Resumo")
     mock_repo.save_evaluation.assert_called_once_with(
-        sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[]
+        sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[],
+        duration_seconds=ANY, requested_checks=[]
     )
     assert result == saved_evaluation
 
