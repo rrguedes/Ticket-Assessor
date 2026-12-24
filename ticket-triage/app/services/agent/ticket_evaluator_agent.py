@@ -1,7 +1,4 @@
-"""
-Ticket evaluator — concrete implementation of AIEvaluatorInterface.
-Single Responsibility: only evaluates tickets through a LangChain chat model.
-"""
+"""Evaluate tickets with optional streaming feedback."""
 
 from collections.abc import AsyncGenerator
 from contextlib import aclosing

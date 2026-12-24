@@ -9,7 +9,8 @@ implements an interface must be transparently replaceable.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable
+from typing import Generic, TypeVar
 
 from langchain_core.documents import Document
 
@@ -32,35 +33,23 @@ class TicketFetcherInterface(ABC):
         ...
 
 
-class AIEvaluatorInterface(ABC):
-    """Evaluates a ticket using an AI model."""
+_Input = TypeVar("_Input")
+_Result = TypeVar("_Result")
+
+
+class AgentInterface(ABC, Generic[_Input, _Result]):
+    """Common entry point for synchronous and asynchronous agents."""
 
     @abstractmethod
-    async def evaluate_ticket(
-        self,
-        ticket: TicketData,
-        requirements_context: str | None = None,
-        test_cases_context: str | None = None,
-        existing_defects_context: str | None = None,
-    ) -> AIEvaluationResult:
-        """Return a structured AI evaluation for the given ticket."""
-        ...
+    def run_agent(self, value: _Input, /) -> _Result: ...
 
 
-class AgentInterface(ABC):
-    """Interface padrão para a implementação de agentes"""
-    def run_agent(self) -> str: ...
-
-
-class TicketSummarizerInterface(ABC):
-    @abstractmethod
-    def run_agent(self, ticket: TicketData) -> str: ...
-
+class TicketSummarizerInterface(AgentInterface[TicketData, str]):
     @abstractmethod
     async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str: ...
 
 
-class StreamingEvaluatorInterface(AgentInterface):
+class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResult]]):
     @abstractmethod
     async def run_agent(
         self,
@@ -142,10 +131,3 @@ class EvaluationRepositoryInterface(ABC):
     def get_evaluations_by_ticket_id(self, ticket_id: str) -> list[EvaluationResponse]:
         """Return all evaluations for a given ticket ID."""
         ...
-
-
-class Agent(ABC):
-    """Interface padrão para a implementação de agentes"""
-
-    @abstractmethod
-    def run_agent() -> str: ...
