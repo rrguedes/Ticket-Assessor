@@ -1,7 +1,9 @@
 """Agente que reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-from langchain.agents import create_agent
+import logging
 
+from langchain.agents import create_agent
+from ollama import ResponseError
 from sqlalchemy.orm import sessionmaker
 
 from app.config import get_settings
@@ -9,6 +11,20 @@ from app.services.agent.chat import chat_model
 from app.services.defect_summary_cache import DefectSummaryCache
 from app.services.interfaces import TicketSummarizerInterface, DefectExcerpt
 from app.services.utils.ticket_utils import TicketData, normalize_ticket
+
+logger = logging.getLogger(__name__)
+
+
+def _summary_model(*, retry: bool = False):
+    return chat_model(
+        temperature=0.35 if retry else 0.2,
+        ollama_options={
+            "format": "",
+            "repeat_penalty": 1.2 if retry else 1.15,
+            "repeat_last_n": 128,
+            "num_predict": 768,
+        },
+    )
 
 
 class TicketSummarizerAgent(TicketSummarizerInterface):
@@ -120,7 +136,7 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
 
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
-        model = chat_model()
+        model = _summary_model()
         agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
 
         ticket_text = normalize_ticket(ticket)
@@ -151,26 +167,30 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
         return summary
 
     async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
-        if self._cache is None:
-            return await self._generate_defect_summary(ticket)
-        return await self._cache.get_or_create(ticket, self._generate_defect_summary)
+        try:
+            if self._cache is None:
+                return await self._generate_defect_summary(ticket)
+            return await self._cache.get_or_create(ticket, self._generate_defect_summary)
+        except ResponseError as exc:
+            if "token repeat limit reached" not in str(exc).lower():
+                raise
+            # Keep degraded output out of the persistent cache.
+            logger.warning("Resumo indisponível por repetição no defeito %s", ticket.defect_id)
+            return "Resumo indisponível. Evidências insuficientes para concluir duplicidade."
 
     async def _generate_defect_summary(self, ticket: DefectExcerpt) -> str:
         """Reduz o ticket em um resumo conciso."""
-        model = chat_model()
-        agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
-
-        response = await agent.ainvoke(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": f"Por favor, resuma:\n\n{ticket.content}",
-                    }
-                ]
-            }
-        )
-        message = response["messages"][-1]
+        messages = [
+            ("system", self._SYSTEM_PROMPT),
+            ("human", f"Por favor, resuma:\n\n{ticket.content}"),
+        ]
+        try:
+            message = await _summary_model().ainvoke(messages)
+        except ResponseError as exc:
+            if "token repeat limit reached" not in str(exc).lower():
+                raise
+            logger.warning("Repetição no defeito %s. Tentando novamente.", ticket.defect_id)
+            message = await _summary_model(retry=True).ainvoke(messages)
         summary = message.text.strip()
         if not summary:
             raise RuntimeError(

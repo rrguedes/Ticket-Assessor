@@ -20,10 +20,9 @@ def chat_model(*, temperature: float = 0.1, ollama_options: dict | None = None):
             model=_model_name,
             base_url=base_url,
             temperature=temperature,
-            format="json",
             reasoning=reasoning,
             num_ctx=num_ctx,
-            **(ollama_options or {}),
+            **{"format": "json", **(ollama_options or {})},
         )
     else:
         chat_model = ChatOpenAI(
