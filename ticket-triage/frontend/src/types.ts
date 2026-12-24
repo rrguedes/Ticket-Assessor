@@ -30,6 +30,8 @@ export type Summary = {
 };
 export type TicketSuggestion = Pick<Summary, 'ticket_id' | 'ticket_title'>;
 export type Row = Summary & {
+  requested_checks?: Check[] | null;
+  has_proposals?: boolean;
   high_similarity: boolean;
   coverage_checked: boolean;
 };
@@ -70,6 +72,15 @@ export type TestCaseAnalysis = {
   conclusion: string;
 };
 export type Evaluation = Summary & {
+  model?: string | null;
+  quality_audit?: {
+    prompt_version: string;
+    summary: string;
+    findings: Record<string, string | boolean | null>;
+    points: Record<string, number>;
+    limits: string[];
+  } | null;
+  case_proposals?: ReviewedProposals | null;
   test_case_analysis?: TestCaseAnalysis | null;
   ticket_state?: string;
   ticket_description?: string;

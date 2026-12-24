@@ -9,10 +9,38 @@ import {
   Search,
 } from 'lucide-react';
 import { date, filterRows } from '../../utils';
-import type { Row, Evaluation } from '../../types';
+import type { Row, Evaluation, Check } from '../../types';
 import { versions } from '../../services/api';
 import { Score, Pager, Empty, Download } from '../../components/Common';
 import { Result } from '../evaluation/Result';
+const checkLabels: Record<Check, string> = {
+  documents: 'Modos de operação',
+  test_cases: 'Casos de teste',
+  existing_defects: 'Defeitos similares',
+  additional_coverage: 'Cobertura adicional',
+};
+
+function RecordedChecks({ row }: { row: Row }) {
+  const checks = new Set(row.requested_checks);
+  if (row.has_proposals) checks.add('additional_coverage');
+  return (
+    <span className="record-checks" aria-label="Consultas adicionais">
+      {[...checks].map((key) => (
+        <span className="badge neutral" key={key}>
+          {checkLabels[key]}
+        </span>
+      ))}
+      {!checks.size && (
+        <small>
+          {row.requested_checks
+            ? 'Sem consultas adicionais'
+            : 'Consultas não registradas'}
+        </small>
+      )}
+    </span>
+  );
+}
+
 export function Records({
   rows,
   recent = false,
@@ -36,7 +64,7 @@ export function Records({
       {rows.length ? (
         <>
           <div className="record heads">
-            <span>Ticket</span>
+            <span>Ticket e consultas</span>
             <span>Tipo</span>
             <span>Nota</span>
             <span>Avaliado em</span>
@@ -47,11 +75,14 @@ export function Records({
               key={r.id}
               to={'/history/' + r.ticket_id + '/' + r.id}
             >
-              <span className="ticket">
-                <b className="ticket-id">#{r.ticket_id}</b>
-                <span title={r.ticket_title || ''}>
-                  {r.ticket_title || 'Sem título'}
+              <span className="record-info">
+                <span className="ticket">
+                  <b className="ticket-id">#{r.ticket_id}</b>
+                  <span title={r.ticket_title || ''}>
+                    {r.ticket_title || 'Sem título'}
+                  </span>
                 </span>
+                <RecordedChecks row={r} />
               </span>
               <span className="type">{r.ticket_type || '—'}</span>
               <Score score={r.score} />
@@ -182,8 +213,8 @@ export function Detail({
       </div>
       {current ? (
         <div className={compare ? 'comparison' : ''}>
-          <Result item={current} base={base} repeat={repeat} />
-          {compare && <Result item={compare} base={base} />}
+          <Result historical item={current} base={base} repeat={repeat} />
+          {compare && <Result historical item={compare} base={base} />}
         </div>
       ) : (
         <Empty>

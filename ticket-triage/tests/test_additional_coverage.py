@@ -6,12 +6,25 @@ from fastapi.testclient import TestClient
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.api.routes import tickets
+from app.database.connection import Base
+from app.database.models import TicketEvaluation
+from app.services.evaluation_repository import PostgreSQLEvaluationRepository
+from app.services.workspace_reader import WorkspaceReader
 from app.schemas.test_design import CaseProposals, ReviewReport
 from app.services.additional_coverage import AdditionalCoverageService
 from app.services.agent import test_case_recommender as generator
 from app.services.agent import test_case_reviewer as reviewer
+
+
+def mock_repository():
+    repository = Mock()
+    repository.save_case_proposals.side_effect = lambda _, report: report
+    return repository
 
 
 def proposals():
@@ -27,7 +40,7 @@ def proposals():
 
 
 async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
     inputs = []
 
@@ -56,7 +69,7 @@ async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch)
 
 
 async def test_skip_unnecessary_calls(saved_evaluation):
-    repository = Mock()
+    repository = mock_repository()
     author, critic = AsyncMock(), AsyncMock()
     service = AdditionalCoverageService(repository, author, critic)
     repository.get_evaluation.return_value = None
@@ -71,7 +84,7 @@ async def test_skip_unnecessary_calls(saved_evaluation):
 
 
 async def test_single_review_with_ticket_id_needs_no_retry(saved_evaluation):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation.model_copy(
         update={"ticket_id": "784195"}
     )
@@ -88,7 +101,7 @@ async def test_single_review_with_ticket_id_needs_no_retry(saved_evaluation):
 
 @pytest.mark.parametrize("numbers", [[], [2, 3], [1, 1]])
 async def test_reject_mismatched_reviews(saved_evaluation, numbers):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
     author, critic = AsyncMock(), AsyncMock()
     author.run_agent.return_value = proposals()
@@ -102,7 +115,7 @@ async def test_reject_mismatched_reviews(saved_evaluation, numbers):
 
 
 async def test_partial_invalid_review_and_failed_retry(saved_evaluation, monkeypatch):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
     author = AsyncMock()
     draft = proposals()
@@ -137,7 +150,7 @@ async def test_partial_invalid_review_and_failed_retry(saved_evaluation, monkeyp
 
 
 async def test_excess_reviews_and_missing_steps(saved_evaluation, monkeypatch):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
     author = AsyncMock()
     draft = proposals()
@@ -169,7 +182,7 @@ async def test_excess_reviews_and_missing_steps(saved_evaluation, monkeypatch):
 
 @pytest.mark.parametrize("numbers", [[3, 1], [2, 1, 2, 3], [3, 99, 1]])
 async def test_retry_only_missing_or_ambiguous_case(saved_evaluation, numbers):
-    repository = Mock()
+    repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
     author, critic = AsyncMock(), AsyncMock()
     draft = proposals()
@@ -211,7 +224,7 @@ def test_reject_invalid_steps(field, value):
 def test_proposal_endpoint(saved_evaluation):
     app = FastAPI()
     app.include_router(tickets.router)
-    repository = Mock()
+    repository = mock_repository()
     author, critic = AsyncMock(), AsyncMock()
     service = AdditionalCoverageService(repository, author, critic)
     app.dependency_overrides[tickets._get_coverage_service] = lambda: service
@@ -231,3 +244,32 @@ def test_proposal_endpoint(saved_evaluation):
         assert response.json()["ticket_id"] == saved_evaluation.ticket_id
         assert response.json()["proposals"] == proposals().model_dump()
         assert "reviews" not in response.json()
+
+
+async def test_saved_proposals_belong_to_one_evaluation():
+    engine = create_engine("sqlite://", poolclass=StaticPool,
+                           connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    author, critic = AsyncMock(), AsyncMock()
+    author.run_agent.return_value = proposals()
+    critic.run_agent.return_value = ReviewReport(reviews=[
+        dict(case_number=1, revised_case=None)
+    ])
+    with Session(engine) as db:
+        for number in (1, 2):
+            db.add(TicketEvaluation(id=number, ticket_id="42", score=8, feedback="ok",
+                                    verdict="ok", requested_checks=["test_cases"]))
+        db.commit()
+        repo = PostgreSQLEvaluationRepository(db)
+        original = await AdditionalCoverageService(repo, author, critic).recommend(1)
+    with Session(engine) as db:
+        repo = PostgreSQLEvaluationRepository(db)
+        assert await AdditionalCoverageService(repo, author, critic).recommend(1) == original
+        author.run_agent.assert_awaited_once()
+        critic.run_agent.assert_awaited_once()
+        versions = {item.id: item for item in repo.get_evaluations_by_ticket_id("42")}
+        assert versions[1].case_proposals == original.model_dump()
+        assert versions[2].case_proposals is None
+        rows = WorkspaceReader(db, "org", "project").overview()["items"]
+        assert {row["id"]: row["has_proposals"] for row in rows} == {1: True, 2: False}
+        assert all(row["requested_checks"] == ["test_cases"] for row in rows)

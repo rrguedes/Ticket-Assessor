@@ -3,7 +3,7 @@
 import json
 from urllib.parse import quote
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, select
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 
@@ -46,6 +46,11 @@ class WorkspaceReader:
                 Record.ticket_type,
                 Record.duration_seconds,
                 Record.cache_hit,
+                Record.requested_checks,
+                cast(Record.consulted_requirements, String).not_in(["[]", "null"]).label("has_docs"),
+                cast(Record.consulted_test_cases, String).not_in(["[]", "null"]).label("has_tests"),
+                cast(Record.consulted_defects, String).not_in(["[]", "null"]).label("has_defects"),
+                Record.case_proposals.is_not(None).label("has_proposals"),
                 Record.existing_defect_analysis,
                 Record.test_case_coverage.is_not(None).label("coverage_checked"),
             ).order_by(Record.evaluated_at.desc(), Record.id.desc())
@@ -53,6 +58,13 @@ class WorkspaceReader:
         items = []
         for row in rows.mappings():
             item = dict(row)
+            evidence = {
+                "documents": item.pop("has_docs"),
+                "test_cases": item.pop("has_tests") or item["coverage_checked"],
+                "existing_defects": item.pop("has_defects") or item["existing_defect_analysis"],
+            }
+            if item["requested_checks"] is None:
+                item["requested_checks"] = [key for key, found in evidence.items() if found] or None
             item["high_similarity"] = _has_high_similarity(
                 item.pop("existing_defect_analysis")
             )

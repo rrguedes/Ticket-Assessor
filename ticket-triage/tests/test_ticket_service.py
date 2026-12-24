@@ -60,7 +60,7 @@ async def test_evaluate_ticket_calls_all_dependencies(
     result = await service.evaluate_ticket("12345")
 
     mock_fetcher.fetch_ticket.assert_awaited_once_with("12345")
-    mock_evaluator.run_agent.assert_awaited_once_with("Resumo")
+    mock_evaluator.run_agent.assert_awaited_once_with("Resumo", ticket_type="User Story", has_acceptance=True)
     mock_repo.save_evaluation.assert_called_once_with(
         sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[],
         duration_seconds=ANY, requested_checks=[], test_case_analysis=None,
@@ -121,9 +121,10 @@ async def test_evaluate_ticket_uses_requirements_when_requested(
     requirements_retriever.search.assert_called_once()
     query = requirements_retriever.search.call_args.args[0]
     assert sample_ticket.title in query
-    context = mock_evaluator.run_agent.call_args.kwargs["requirements_context"]
-    assert "Modos_Operacao_CBL" in context
-    assert "página=12" in context
+    assert "requirements_context" not in mock_evaluator.run_agent.call_args.kwargs
+    document = mock_repo.save_evaluation.call_args.kwargs["consulted_requirements"][0]
+    assert document.collection == "Modos_Operacao_CBL"
+    assert document.page == 12
 
 
 @pytest.mark.asyncio
@@ -178,10 +179,10 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
     saved = mock_repo.save_evaluation.call_args
 
     test_case_retriever.search.assert_called_once()
-    context = mock_evaluator.run_agent.call_args.kwargs["test_cases_context"]
+    assert "test_cases_context" not in mock_evaluator.run_agent.call_args.kwargs
     case_analyzer.analyze.assert_awaited_once()
     assert case_analyzer.analyze.await_args.args[1][0].title == "Verificar parada do trem"
-    assert saved.kwargs["test_case_analysis"].model_dump_json() == context
+    assert saved.kwargs["test_case_analysis"].analysis[0].test_case_id == 42
     assert saved.args[1].test_case_coverage.startswith("Cobertura parcial")
     assert saved.kwargs["consulted_test_cases"][0].case_id == 42
     assert saved.kwargs["consulted_test_cases"][0].products == ["TWC", "CBL"]
@@ -311,15 +312,7 @@ async def test_evaluate_ticket_analyzes_and_persists_existing_defects(
     content = defect_retriever.search.return_value[0]["content"]
     assert "content" not in analyzed_defects[0]
     assert analyzed_defects[0]["summary"] == "Resumo 88"
-    context = evaluator.run_agent.call_args.kwargs["existing_defects_context"]
-    assert "Resumo 88" in context
-    assert content not in context
-    assert (
-        evaluator.run_agent.call_args.kwargs["existing_defects_context"].find(
-            "Possivelmente relacionado"
-        )
-        >= 0
-    )
+    assert "existing_defects_context" not in evaluator.run_agent.call_args.kwargs
     saved_kwargs = mock_repo.save_evaluation.call_args.kwargs
     assert saved_kwargs["existing_defect_analysis"].startswith("Possivelmente")
     assert saved_kwargs["consulted_defects"][0].defect_id == 88
@@ -364,7 +357,7 @@ async def test_only_other_defects_are_summarized_analyzed_and_saved(
     calls = summarizer.run_agent_from_defect_excerpt.await_args_list
     assert [call.args[0].defect_id for call in calls] == expected
     assert [d["defect_id"] for d in analyzer.analyze.await_args.args[1]] == expected
-    assert "#12345" not in mock_evaluator.run_agent.await_args.kwargs["existing_defects_context"]
+    assert "existing_defects_context" not in mock_evaluator.run_agent.await_args.kwargs
     saved = mock_repo.save_evaluation.call_args.kwargs["consulted_defects"]
     assert [d.defect_id for d in saved] == expected
 

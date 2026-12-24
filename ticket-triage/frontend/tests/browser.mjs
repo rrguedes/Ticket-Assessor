@@ -20,6 +20,23 @@ try {
   };
   const versions = [8.5, 6.5, 9, 5, 8].map((score, n) => ({
     id: n + 1,
+    quality_audit:
+      n === 0
+        ? {
+            prompt_version: 'quality-v1-test',
+            summary: 'Resumo da falha',
+            findings: { problem: 'Perda de sinal' },
+            points: {
+              clarity: 3,
+              acceptance: 1,
+              operation: 2,
+              technical: 2,
+              evidence: 0.5,
+            },
+            limits: ['Critérios fora do campo de aceite valem até 1 ponto.'],
+          }
+        : null,
+    requested_checks: ['test_cases', 'existing_defects'],
     ticket_id: '1203',
     ticket_type: 'Bug',
     ticket_title: [
@@ -31,7 +48,8 @@ try {
     ][n],
     evaluated_at: '2026-12-10T10:00:00Z',
     score,
-    verdict: 'Revisar os requisitos e incluir evidências de reprodução. '.repeat(5),
+    verdict:
+      'Revisar os requisitos e incluir evidências de reprodução. '.repeat(5),
     feedback: 'Teste de avaliação',
     strengths: ['Descrição'],
     additional_questions: ['Versão?'],
@@ -99,30 +117,30 @@ try {
         assert.equal(path, '/triage/tickets/evaluations/1/test-case-proposals');
         assert.equal(route.request().method(), 'POST');
         if (++attempts === 1) return route.fulfill({ status: 502 });
-        return route.fulfill({
-          json: {
-            ticket_id: '1203',
-            unreviewed_cases: [1],
-            proposals: {
-              rationale: 'Lacuna na recuperação',
-              clarification_questions: ['Qual o tempo limite?'],
-              cases: [
-                {
-                  title: 'Recuperar posição',
-                  objective: 'Validar reconexão',
-                  preconditions: ['Mapa ativo'],
-                  steps: [
-                    {
-                      test_step: 1,
-                      step_action: 'Restaurar conexão',
-                      step_expected: 'Posição atualizada',
-                    },
-                  ],
-                },
-              ],
-            },
+        versions[0].has_proposals = true;
+        versions[0].case_proposals = {
+          ticket_id: '1203',
+          unreviewed_cases: [1],
+          proposals: {
+            rationale: 'Lacuna na recuperação',
+            clarification_questions: ['Qual o tempo limite?'],
+            cases: [
+              {
+                title: 'Recuperar posição',
+                objective: 'Validar reconexão',
+                preconditions: ['Mapa ativo'],
+                steps: [
+                  {
+                    test_step: 1,
+                    step_action: 'Restaurar conexão',
+                    step_expected: 'Posição atualizada',
+                  },
+                ],
+              },
+            ],
           },
-        });
+        };
+        return route.fulfill({ json: versions[0].case_proposals });
       }
       if (path.endsWith('/suggestions'))
         return route.fulfill({
@@ -165,6 +183,7 @@ try {
   });
   await page.goto('http://localhost:4555/');
   await page.locator('a.record').first().waitFor();
+  await page.locator('a.record').first().getByText('Casos de teste').waitFor();
   await page.locator('.status').getByText('qwen3.5:4b').waitFor();
   await page
     .getByRole('link', { name: 'Documentos de modos de operação' })
@@ -269,19 +288,26 @@ try {
   const checkScore = async () => {
     const score = page.locator('.verdict .score');
     assert.equal(await score.innerText(), '8,5');
-    assert(await score.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getClientRects().length === 1 &&
-        element.scrollWidth <= element.clientWidth;
-    }));
+    assert(
+      await score.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return (
+          range.getClientRects().length === 1 &&
+          element.scrollWidth <= element.clientWidth
+        );
+      }),
+    );
   };
   await checkScore();
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 760 });
   await checkScore();
   await page.setViewportSize(desktop);
-  assert.equal(await page.getByText(/Revisão do caso|Melhorias sugeridas/).count(), 0);
+  assert.equal(
+    await page.getByText(/Revisão do caso|Melhorias sugeridas/).count(),
+    0,
+  );
   await page.getByText(/Qual o tempo limite/).waitFor();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();
@@ -297,7 +323,14 @@ try {
   await page.getByRole('link', { name: 'Histórico', exact: true }).click();
   await page.locator('input[type=search]').fill('Mapa');
   assert.equal(await page.locator('a.record').count(), 1);
+  await page.locator('a.record').getByText('Cobertura adicional').waitFor();
   await page.locator('a.record').click();
+  await page.reload();
+  await page.getByText(/Posição atualizada/).waitFor();
+  await page.getByText('Composição da nota').click();
+  await page.getByText(/Perda de sinal/).waitFor();
+  await page.getByText(/Critérios fora do campo/).waitFor();
+  assert.equal(attempts, 2);
   await page.locator('select').selectOption('2');
   await page.locator('.comparison').waitFor();
   await page
@@ -315,6 +348,7 @@ try {
     assert(!(await checkbox.isChecked()));
   }
   slow = true;
+  await page.locator('#ticket').fill('1203');
   await page.locator('.primary').click();
   await page.getByText('Cancelar').click();
   await page.getByText('Avaliação cancelada.').waitFor();

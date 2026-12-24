@@ -1,6 +1,7 @@
 """Agente que reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
 import logging
+import re
 
 from langchain.agents import create_agent
 from ollama import ResponseError
@@ -17,8 +18,9 @@ logger = logging.getLogger(__name__)
 
 def _summary_model(*, retry: bool = False):
     return chat_model(
-        temperature=0.35 if retry else 0.2,
+        temperature=0,
         ollama_options={
+            "seed": 43 if retry else 42,
             "format": "",
             "repeat_penalty": 1.2 if retry else 1.15,
             "repeat_last_n": 128,
@@ -67,8 +69,10 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
                 - Versão do software e ambiente.
                 - Mensagens de erro e evidências relevantes.
 
-                4. Identifique critérios de aceite que permitam verificar
-                objetivamente se o defeito foi corrigido.
+                4. Extraia somente critérios explicitamente documentados.
+                Não gere novos critérios a partir da falha ou de sugestões.
+                Preserve a origem (campo de aceite, descrição ou comentário).
+                Ignore prioridade, estado, validade e decisões administrativas.
 
                 5. Os critérios de aceite devem:
                 - Ser específicos, verificáveis e testáveis.
@@ -92,6 +96,12 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
 
                 9. Não transforme hipóteses de investigação em causas
                 confirmadas.
+
+                10. Não interprete imagens, vídeos ou logs que não recebeu.
+                Somente informe que foram citados. Preserve o relato inicial e
+                separe comentários divergentes. Não decida se existe defeito.
+                Não deduza impacto, passos ou resultados de anexos. Omita campos
+                ausentes em vez de escrever N/A. Copie a versão e o componente do título.
 
                 FORMATO DA RESPOSTA
 
@@ -136,14 +146,27 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
                 f"ollama:{cfg.local_model_name}" if cfg.use_local_models
                 else f"openai:{cfg.openai_model}"
             )
+            self._project = f"{cfg.azure_devops_org_url}/{cfg.azure_devops_project}"
             self._cache = DefectSummaryCache(sessions, model, self._SYSTEM_PROMPT)
 
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
+        title = re.sub(r"\[MSA\]\s*", "", ticket.title, flags=re.IGNORECASE)
+        content = normalize_ticket(ticket.model_copy(update={
+            "title": title, "state": None, "priority": None, "assigned_to": None, "tags": None,
+        }))
+        if self._cache is not None:
+            summary = self._cache.get_ticket_summary(
+                ticket, self._project, content, self._generate_ticket_summary
+            )
+        else:
+            summary = self._generate_ticket_summary(content)
+        return f"Título original: {title}\n{summary}"
+
+    def _generate_ticket_summary(self, ticket_text: str) -> str:
         model = _summary_model()
         agent = create_agent(model=model, tools=[], system_prompt=self._SYSTEM_PROMPT)
 
-        ticket_text = normalize_ticket(ticket)
         response = agent.invoke(
             {
                 "messages": [

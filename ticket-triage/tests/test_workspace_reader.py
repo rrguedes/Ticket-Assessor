@@ -68,6 +68,8 @@ def test_overview_and_saved_evidence():
         assert reader.ticket_suggestions() == [{"ticket_id": "42", "ticket_title": "Map"}]
         overview = WorkspaceOverview.model_validate(reader.overview())
         assert len(overview.items) == 2
+        assert all(row.requested_checks == ["documents", "test_cases", "existing_defects"]
+                   for row in overview.items)
         assert all(row.cache_hit is None for row in overview.items)
         assert reader.evidence("requirements", "signal", 0) == [
             {"title": "CBL · p. 1", "content": "Signal"}

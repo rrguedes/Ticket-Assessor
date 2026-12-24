@@ -116,23 +116,17 @@ class TicketTriageService:
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
         yield "status", "Resumindo ticket..."
         ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
-        requirements_context = None
         requirement_documents: list[Document] = []
         test_cases: list[TestCaseExcerpt] = []
         defects = []
-        test_cases_context = None
         defect_excerpts: list[DefectExcerpt] = []
         defect_analysis = None
-        existing_defects_context = None
         if check_documents and self._requirements_retriever is not None:
             yield "status", "Consultando requisitos…"
             requirement_documents = await run_in_threadpool(
                 self._requirements_retriever.search,
                 self._build_requirements_query(ticket_data),
                 k=3,
-            )
-            requirements_context = self._format_requirements_context(
-                requirement_documents
             )
 
         if check_test_cases:
@@ -180,48 +174,45 @@ class TicketTriageService:
         elif check_existing_defects:
             yield "status", "Comparando defeitos..."
 
+        evaluation_context = {
+            "ticket_type": ticket_data.ticket_type,
+            "has_acceptance": bool((ticket_data.acceptance_criteria or "").strip()),
+        }
+        yield "status", "Gerando avaliação…"
+        tasks = []
         case_task = defect_task = None
-        async with asyncio.TaskGroup() as group:
+        try:
             if check_test_cases and self._test_case_analyzer is not None:
-                case_task = group.create_task(
+                case_task = asyncio.create_task(
                     self._test_case_analyzer.analyze(ticket_text, test_cases)
                 )
+                tasks.append(case_task)
             if check_existing_defects and self._defect_analyzer is not None:
-                defect_task = group.create_task(
+                defect_task = asyncio.create_task(
                     self._defect_analyzer.analyze(ticket_text, defects)
                 )
-
-        case_analysis = case_task.result() if case_task else None
-        if case_analysis:
-            test_cases_context = case_analysis.model_dump_json()
-        if defect_task:
-            defect_analysis = defect_task.result()
-            existing_defects_context = self._format_defect_context(
-                defects, defect_analysis
-            )
-
-        evaluation_context = {}
-        if requirements_context:
-            evaluation_context["requirements_context"] = requirements_context
-        if test_cases_context is not None:
-            evaluation_context["test_cases_context"] = test_cases_context
-        if existing_defects_context is not None:
-            evaluation_context["existing_defects_context"] = existing_defects_context
-        yield "status", "Gerando avaliação…"
-        if stream:
-            ai_result = None
-            async with aclosing(
-                self._ai_evaluator.stream_evaluation(ticket_text, **evaluation_context)
-            ) as events:
-                async for event in events:
-                    if isinstance(event, str):
-                        yield "preview", event
-                    else:
-                        ai_result = event
-            if ai_result is None:
-                raise RuntimeError("Evaluation stream ended without a result.")
-        else:
-            ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
+                tasks.append(defect_task)
+            if stream:
+                ai_result = None
+                async with aclosing(
+                    self._ai_evaluator.stream_evaluation(ticket_text, **evaluation_context)
+                ) as events:
+                    async for event in events:
+                        if isinstance(event, str):
+                            yield "preview", event
+                        else:
+                            ai_result = event
+                if ai_result is None:
+                    raise RuntimeError("Evaluation stream ended without a result.")
+            else:
+                ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
+            case_analysis = await case_task if case_task else None
+            defect_analysis = await defect_task if defect_task else None
+        finally:
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
         coverage = case_analysis.conclusion if case_analysis else None
         yield "status", "Salvando avaliação…"
         save_options = {
@@ -271,34 +262,6 @@ class TicketTriageService:
             *ticket_data.comments,
         ]
         return "\n".join(value for value in fields if value)
-
-    @staticmethod
-    def _format_requirements_context(documents: list[Document]) -> str | None:
-        if not documents:
-            return None
-
-        excerpts = []
-        for index, document in enumerate(documents, start=1):
-            collection = document.metadata.get("collection", "unknown")
-            page = document.metadata.get("page", "unknown")
-            excerpts.append(
-                f"[Trecho {index} | collection={collection} | página={page}]\n"
-                f"{document.page_content}"
-            )
-        return "\n\n".join(excerpts)
-
-    @staticmethod
-    def _format_defect_context(defects: list[dict], analysis: str) -> str:
-        excerpts = [
-            f"[{defect['project']} #{defect['defect_id']} | "
-            f"{defect.get('title', '')} | estado={defect.get('state', 'N/A')}]\n"
-            f"{defect['summary']}"
-            for defect in defects
-        ]
-        if not excerpts:
-            excerpts.append("Nenhum defeito semelhante foi recuperado.")
-        excerpts.append(f"Análise dos defeitos recuperados:\n{analysis}")
-        return "\n\n".join(excerpts)
 
     @staticmethod
     def _serialize_requirements(

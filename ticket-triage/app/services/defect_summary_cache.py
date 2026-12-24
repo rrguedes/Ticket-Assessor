@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from app.database.connection import Base
-from app.schemas.ticket import DefectExcerpt
+from app.schemas.ticket import DefectExcerpt, TicketData
 
 summaries = Table(
     "defect_summaries", Base.metadata,
@@ -48,6 +48,18 @@ class DefectSummaryCache:
                 raise
             return existing
         return summary
+
+    def get_ticket_summary(
+        self, ticket: TicketData, project: str, content: str, generate: Callable[[str], str]
+    ) -> str:
+        key = dict(
+            project=project,
+            defect_id=int(ticket.ticket_id),
+            content_hash=sha256(f"ticket:{ticket.revision}:{content}".encode()).hexdigest(),
+            model=self._model,
+            prompt_version=self._version,
+        )
+        return self._read(key) or self._save(key, generate(content))
 
     async def get_or_create(
         self, defect: DefectExcerpt, generate: Callable[[DefectExcerpt], Awaitable[str]]

@@ -63,18 +63,18 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
     async def run_agent(
         self,
         ticket_text: str,
-        requirements_context: str | None = None,
-        test_cases_context: str | None = None,
-        existing_defects_context: str | None = None,
+        *,
+        ticket_type: str | None = None,
+        has_acceptance: bool = False,
     ) -> AIEvaluationResult: ...
 
     @abstractmethod
     def stream_evaluation(
         self,
         ticket_text: str,
-        requirements_context: str | None = None,
-        test_cases_context: str | None = None,
-        existing_defects_context: str | None = None,
+        *,
+        ticket_type: str | None = None,
+        has_acceptance: bool = False,
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 
@@ -141,6 +141,9 @@ class EvaluationRepositoryInterface(ABC):
 
     @abstractmethod
     def get_evaluation(self, evaluation_id: int) -> EvaluationResponse | None: ...
+
+    @abstractmethod
+    def save_case_proposals(self, evaluation_id: int, report: dict) -> dict: ...
 
     @abstractmethod
     def get_evaluations(

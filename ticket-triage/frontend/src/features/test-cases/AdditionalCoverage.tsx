@@ -26,8 +26,8 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
         </h3>
         <p>{rationale}</p>
         <small>
-          Propostas temporárias, sem publicação no Azure DevOps ou gravação no
-          histórico.
+          Resultado salvo no histórico desta avaliação, sem publicação no Azure
+          DevOps.
         </small>
       </section>
       <Notes title="Pontos a esclarecer" items={clarification_questions} />
@@ -39,7 +39,9 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
                 {index + 1}. {item.title}
               </h3>
               {report.unreviewed_cases?.includes(index + 1) && (
-                <p className="notice">Proposta original · Revisão indisponível</p>
+                <p className="notice">
+                  Proposta original · Revisão indisponível
+                </p>
               )}
               <p>{item.objective}</p>
             </section>

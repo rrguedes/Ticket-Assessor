@@ -7,6 +7,7 @@ Open/Closed: swap for a different database by providing another implementation
 
 from __future__ import annotations
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.database.models import TicketEvaluation
@@ -57,6 +58,7 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
             additional_questions=evaluation.additional_questions,
             verdict=evaluation.verdict,
             model=evaluation.model,
+            quality_audit=evaluation.quality_audit.model_dump(mode="json") if evaluation.quality_audit else None,
             test_case_coverage=evaluation.test_case_coverage,
             test_case_analysis=(
                 test_case_analysis.model_dump(mode="json") if test_case_analysis else None
@@ -80,6 +82,19 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
     def get_evaluation(self, evaluation_id: int) -> EvaluationResponse | None:
         record = self._db.get(TicketEvaluation, evaluation_id)
         return EvaluationResponse.model_validate(record) if record is not None else None
+
+    def save_case_proposals(self, evaluation_id: int, report: dict) -> dict:
+        # Preserve the first completed result if two requests overlap.
+        self._db.execute(
+            update(TicketEvaluation)
+            .where(
+                TicketEvaluation.id == evaluation_id,
+                TicketEvaluation.case_proposals.is_(None),
+            )
+            .values(case_proposals=report)
+        )
+        self._db.commit()
+        return self._db.query(TicketEvaluation.case_proposals).filter_by(id=evaluation_id).one()[0]
 
     def get_evaluations(
         self, limit: int = 20, offset: int = 0

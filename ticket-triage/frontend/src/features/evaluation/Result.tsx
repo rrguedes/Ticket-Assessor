@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { proposeCases } from '../../services/api';
 import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
 import { TestCases } from '../test-cases/TestCases';
@@ -14,8 +14,13 @@ import { Download, External, Empty, Score } from '../../components/Common';
 import { Defects } from '../defects/Defects';
 import { date, parseAnalysis } from '../../utils';
 export function checksFor(item: Evaluation): Check[] {
-  if (item.requested_checks) return item.requested_checks;
+  if (item.requested_checks) {
+    const selected = new Set(item.requested_checks);
+    if (item.case_proposals) selected.add('additional_coverage');
+    return [...selected];
+  }
   const checks: Check[] = [];
+  if (item.case_proposals) checks.push('additional_coverage');
   if (item.consulted_requirements.length) checks.push('documents');
   if (
     item.test_case_analysis ||
@@ -42,12 +47,82 @@ const labels: Record<string, string> = {
   comments: 'Comentários',
   revision: 'Revisão',
 };
+const dimensions = [
+  [
+    'clarity',
+    'Clareza',
+    {
+      problem: 'Problema',
+      actual: 'Situação atual',
+      expected: 'Resultado esperado',
+    },
+  ],
+  [
+    'acceptance',
+    'Critérios de aceite',
+    { condition: 'Condição', observable: 'Resultado verificável' },
+  ],
+  [
+    'operation',
+    'Contexto operacional',
+    { operation: 'Operação', impact: 'Impacto' },
+  ],
+  [
+    'technical',
+    'Contexto técnico',
+    { component: 'Componente', environment: 'Ambiente ou versão' },
+  ],
+  ['evidence', 'Dependências e evidências', { evidence: 'Evidência' }],
+] as const;
+
+function QualityDetails({ item }: { item: Evaluation }) {
+  const audit = item.quality_audit;
+  if (!audit) return null;
+  return (
+    <details>
+      <summary>Composição da nota</summary>
+      <div className="stack">
+        {dimensions.map(([key, name, criteria]) => (
+          <section key={key}>
+            <div className="row between">
+              <strong>{name}</strong>
+              <span className="badge neutral">
+                {audit.points[key]} / {Object.keys(criteria).length}
+              </span>
+            </div>
+            {Object.entries(criteria).map(([field, label]) => (
+              <p key={field}>
+                <strong>{label}</strong> ·{' '}
+                {audit.findings[field] || 'Não identificado no resumo'}
+              </p>
+            ))}
+          </section>
+        ))}
+        {audit.limits.map((limit) => (
+          <p className="notice" key={limit}>
+            {limit}
+          </p>
+        ))}
+        <details>
+          <summary>Resumo usado na avaliação</summary>
+          <p>{audit.summary}</p>
+        </details>
+        <small>
+          {item.model} · {audit.prompt_version}
+        </small>
+      </div>
+    </details>
+  );
+}
+
 export function Result({
   item: i,
+  historical = false,
   base,
   repeat,
 }: {
   item: Evaluation;
+  historical?: boolean;
   base: string;
   repeat?: (i: Evaluation) => void;
 }) {
@@ -55,17 +130,26 @@ export function Result({
     high = parseAnalysis(i.existing_defect_analysis).analysis.filter(
       (c) => c.similarity === 'Alta',
     ).length;
+  const client = useQueryClient();
   const additional = checks.includes('additional_coverage');
+  const showCoverage =
+    additional || (historical && checks.includes('test_cases'));
   const coverage = useQuery({
     queryKey: ['case-proposals', i.id],
-    queryFn: ({ signal }) => proposeCases(i.id, signal),
-    enabled: additional,
+    queryFn: async ({ signal }) => {
+      const report = await proposeCases(i.id, signal);
+      client.invalidateQueries({ queryKey: ['overview'] });
+      client.invalidateQueries({ queryKey: ['versions', i.ticket_id] });
+      return report;
+    },
+    enabled: additional && !historical && !i.case_proposals,
     staleTime: Infinity,
     retry: false,
     retryOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const report = i.case_proposals ?? coverage.data;
   return (
     <section className="panel result stack">
       <div className="row between">
@@ -99,6 +183,7 @@ export function Result({
           <p>{i.verdict}</p>
         </div>
       </div>
+      <QualityDetails item={i} />
       <div className="row muted">
         {i.additional_questions.length} pendência(s){' '}
         {high > 0 && ' · ' + high + ' com alta similaridade'}
@@ -106,7 +191,7 @@ export function Result({
       <Tabs defaultValue={additional ? 'additional' : 'overview'} key={i.id}>
         <TabsList className="tabbar" aria-label="Detalhes da avaliação">
           <TabsTrigger value="overview">Visão geral</TabsTrigger>
-          {additional && (
+          {showCoverage && (
             <TabsTrigger value="additional">Cobertura adicional</TabsTrigger>
           )}
           {checks.includes('existing_defects') && (
@@ -127,12 +212,22 @@ export function Result({
           )}
           <TabsTrigger value="ticket">Ticket original</TabsTrigger>
         </TabsList>
-        {additional && (
+        {showCoverage && (
           <TabsContent value="additional">
             {coverage.isFetching ? (
               <p role="status">Gerando e revisando casos de teste…</p>
-            ) : coverage.data ? (
-              <AdditionalCoverage report={coverage.data} />
+            ) : report ? (
+              <AdditionalCoverage report={report} />
+            ) : historical && !coverage.isError ? (
+              <div className="stack">
+                <p>
+                  Não há propostas salvas nesta avaliação. Você pode gerar novos
+                  casos com os dados registrados na época.
+                </p>
+                <button onClick={() => coverage.refetch()}>
+                  Gerar e salvar propostas
+                </button>
+              </div>
             ) : (
               <div className="stack">
                 <p role="alert">

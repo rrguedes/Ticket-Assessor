@@ -107,7 +107,7 @@ async def test_both_analyzers_run_concurrently(
     good_evaluation,
     saved_evaluation,
 ):
-    barrier = asyncio.Barrier(2)
+    barrier = asyncio.Barrier(3)
     mock_fetcher = AsyncMock()
     mock_evaluator = AsyncMock()
     mock_repo = Mock()
@@ -124,7 +124,11 @@ async def test_both_analyzers_run_concurrently(
 
     mock_fetcher.fetch_ticket.return_value = sample_ticket
     mock_repo.save_evaluation.return_value = saved_evaluation
-    mock_evaluator.run_agent.return_value = good_evaluation
+    async def evaluate_quality(ticket, **kwargs):
+        await barrier.wait()
+        return good_evaluation
+
+    mock_evaluator.run_agent.side_effect = evaluate_quality
     service = TicketTriageService(
         ticket_fetcher=mock_fetcher,
         ai_evaluator=mock_evaluator,
@@ -140,5 +144,5 @@ async def test_both_analyzers_run_concurrently(
             "12345", check_test_cases=True, check_existing_defects=True
         )
     context = mock_evaluator.run_agent.await_args.kwargs
-    assert "No cases" in context["test_cases_context"]
-    assert "No defects" in context["existing_defects_context"]
+    assert set(context) == {"ticket_type", "has_acceptance"}
+    assert mock_repo.save_evaluation.call_args.kwargs["existing_defect_analysis"] == "No defects"

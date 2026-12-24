@@ -16,6 +16,24 @@ def defect():
     return DefectExcerpt(project="MRS", defect_id=17, title="Mapa", content="Falha", url="url")
 
 
+def test_ticket_cache_is_reused_by_revision_and_content(tmp_path, sample_ticket, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'cache.db'}")
+    summaries.create(engine)
+    generate = Mock(side_effect=["Primeiro", "Segundo", "Terceiro"])
+    monkeypatch.setattr(module.TicketSummarizerAgent, "_generate_ticket_summary", generate)
+    sessions = sessionmaker(engine)
+    ticket = sample_ticket.model_copy(update={"revision": 1})
+    first = module.TicketSummarizerAgent(sessions).run_agent(ticket)
+    agent = module.TicketSummarizerAgent(sessions)
+    assert agent.run_agent(ticket) == first
+    assert agent.run_agent(ticket.model_copy(update={"state": "Not Valid"})) == first
+    assert agent.run_agent(ticket.model_copy(update={"title": "[MSA] " + ticket.title})) == first
+    assert agent.run_agent(ticket.model_copy(update={"revision": 2})).endswith("Segundo")
+    assert agent.run_agent(ticket.model_copy(update={"description": "Novo"})).endswith("Terceiro")
+    assert generate.call_count == 3
+    engine.dispose()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("repeat_twice", [False, True])
 async def test_repeat_retry_and_cache(monkeypatch, tmp_path, defect, repeat_twice):

@@ -26,6 +26,8 @@ class AdditionalCoverageService:
         evaluation = await run_in_threadpool(self._repository.get_evaluation, evaluation_id)
         if evaluation is None:
             return None
+        if evaluation.case_proposals is not None:
+            return ReviewedProposals.model_validate(evaluation.case_proposals)
 
         ticket = evaluation.original_ticket
         evidence = ticket.model_dump(
@@ -79,7 +81,7 @@ class AdditionalCoverageService:
                     continue
                 final_cases.append(retry.reviews[0].revised_case or case)
 
-        return ReviewedProposals(
+        result = ReviewedProposals(
             ticket_id=context.ticket_id,
             unreviewed_cases=unreviewed,
             proposals=CaseProposals(
@@ -88,3 +90,7 @@ class AdditionalCoverageService:
                 clarification_questions=proposals.clarification_questions,
             ),
         )
+        saved = await run_in_threadpool(
+            self._repository.save_case_proposals, evaluation_id, result.model_dump(mode="json")
+        )
+        return ReviewedProposals.model_validate(saved)

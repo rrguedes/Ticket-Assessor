@@ -58,6 +58,36 @@ class TicketData(BaseModel):
     )
 
 
+class QualityEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
+    problem: str | None
+    actual: str | None
+    expected: str | None
+    condition: str | None
+    observable: str | None
+    operation: str | None
+    impact: str | None
+    component: str | None
+    environment: str | None
+    evidence: str | None
+    critical: bool
+
+
+class QualityAssessment(BaseModel, extra="forbid"):
+    feedback: str
+    findings: QualityEvidence
+    strengths: list[str]
+    additional_questions: list[str]
+    verdict: str
+
+
+class QualityAudit(BaseModel):
+    prompt_version: str
+    summary: str
+    findings: QualityEvidence
+    points: dict[str, float]
+    limits: list[str]
+
+
 class AIEvaluationResult(BaseModel):
     """Structured result returned by the AI evaluator."""
 
@@ -88,6 +118,7 @@ class AIEvaluationResult(BaseModel):
         description="Conclusão sobre a cobertura do cenário pelos casos de teste consultados",
     )
     model: str | None = None
+    quality_audit: QualityAudit | None = None
 
 
 # ── Outbound ──────────────────────────────────────────────────────────────────
@@ -195,6 +226,7 @@ class EvaluationResponse(BaseModel):
     duration_seconds: float | None = None
     cache_hit: bool | None = None
     requested_checks: list[str] | None = None
+    case_proposals: dict | None = None
     ticket_type: str | None
     ticket_state: str | None
     score: float
@@ -204,6 +236,7 @@ class EvaluationResponse(BaseModel):
     evaluated_at: datetime
     verdict: str
     model: str | None = None
+    quality_audit: QualityAudit | None = None
     consulted_requirements: list[RequirementExcerpt] = Field(default_factory=list)
     test_case_coverage: str | None = None
     test_case_analysis: TestCaseAnalysis | None = None
@@ -236,6 +269,8 @@ class EvaluationSummary(BaseModel):
     cache_hit: bool | None
     high_similarity: bool
     coverage_checked: bool
+    requested_checks: list[str] | None = None
+    has_proposals: bool = False
 
 
 class WorkspaceOverview(BaseModel):

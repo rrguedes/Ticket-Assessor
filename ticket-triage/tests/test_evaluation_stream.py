@@ -25,6 +25,15 @@ from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.ticket_service import TicketTriageService
 
 
+def assessment(result):
+    return json.dumps(dict(
+        feedback=result.feedback, verdict=result.verdict, strengths=[], additional_questions=[],
+        findings=dict(problem="x", actual="x", expected="x", condition="x", observable="x",
+                      operation="x", impact="x", component="x", environment=None,
+                      evidence=None, critical=False),
+    ), ensure_ascii=False)
+
+
 @pytest.fixture
 def stream_service(monkeypatch, sample_ticket):
     evaluator = TicketEvaluatorAgent()
@@ -57,12 +66,12 @@ def test_stream_endpoint(monkeypatch, stream_service, failure):
 
     async def chunks(inputs):
         assert inputs["ticket"] == "Resumo do ticket"
-        yield AIMessageChunk(content='{"score":8,"feedback":"Avaliação')
+        yield AIMessageChunk(content='{"feedback":"Avaliação')
         repo.save_evaluation.assert_not_called()
         if failure != "invalid_json":
-            yield AIMessageChunk(content=' completa.","verdict":"Pronto."}')
+            yield AIMessageChunk(content=' completa.",' + assessment(result).split(",", 1)[1])
 
-    monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
+    monkeypatch.setattr(evaluator, "_generate_chain", lambda: Mock(astream=chunks))
     if failure == "save":
         repo.save_evaluation.side_effect = RuntimeError("database unavailable")
     app = FastAPI()
@@ -80,7 +89,7 @@ def test_stream_endpoint(monkeypatch, stream_service, failure):
         assert repo.save_evaluation.call_count == (1 if failure == "save" else 0)
     else:
         assert events[-1] == {"type": "result", "data": saved.model_dump(mode="json")}
-        assert repo.save_evaluation.call_args.args[1] == result
+        assert repo.save_evaluation.call_args.args[1].score == result.score
         repo.save_evaluation.assert_called_once()
 
 
@@ -105,7 +114,7 @@ async def test_disconnect_closes_model_stream_before_persistence(monkeypatch, st
         if message.get("more_body") and json.loads(message["body"])["type"] == "preview":
             preview_sent.set()
 
-    monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
+    monkeypatch.setattr(evaluator, "_generate_chain", lambda: Mock(astream=chunks))
     response = await tickets.stream_ticket_evaluation(EvaluateTicketRequest(ticket_id="12345"))
     await asyncio.wait_for(response({"type": "http"}, receive, send), timeout=5)
 
@@ -118,9 +127,9 @@ async def test_existing_service_method_returns_saved_response(monkeypatch, strea
     service, evaluator, repo, result, saved = stream_service
 
     async def chunks(_):
-        yield AIMessageChunk(content=result.model_dump_json())
+        yield AIMessageChunk(content=assessment(result))
 
-    monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
+    monkeypatch.setattr(evaluator, "_generate_chain", lambda: Mock(astream=chunks))
     assert await service.evaluate_ticket("12345") == saved
     repo.save_evaluation.assert_called_once()
 
@@ -135,9 +144,9 @@ async def test_history_restores_saved_evaluation_context(
     result = AIEvaluationResult(score=8, feedback="Avaliação.", verdict="Pronto.")
 
     async def chunks(_):
-        yield AIMessageChunk(content=result.model_dump_json())
+        yield AIMessageChunk(content=assessment(result))
 
-    monkeypatch.setattr(evaluator, "_generate_chain", lambda: (Mock(astream=chunks), ""))
+    monkeypatch.setattr(evaluator, "_generate_chain", lambda: Mock(astream=chunks))
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -171,6 +180,8 @@ async def test_history_restores_saved_evaluation_context(
             assert repo.get_evaluations_by_ticket_id(sample_ticket.ticket_id) == history
             saved = history[0]
             assert saved.original_ticket == sample_ticket
+            assert saved.quality_audit.summary == "Resumo"
+            assert saved.model
             assert saved.duration_seconds >= 0
             assert saved.requested_checks == ["documents", "test_cases"]
             assert events[-1] == ("result", saved)
