@@ -31,8 +31,14 @@ async def test_analysis_contract_and_candidate_ids(monkeypatch, ids):
         conclusion="Verificar logs.",
     )
     structured = factory.return_value.with_structured_output
-    structured.return_value = RunnableLambda(lambda prompt: output)
-    defects = [dict(project="MRS", defect_id=88, summary="Falha")]
+    def respond(prompt):
+        system = prompt.to_messages()[0].content
+        assert "Ignore tags administrativas como MSA" in system
+        assert "[MSA]" in system
+        return output
+
+    structured.return_value = RunnableLambda(respond)
+    defects = [dict(project="MRS", defect_id=88, title="[MSA] Mapa", summary="Falha")]
     agent = analyzer.ExistingDefectAnalyzer()
     if ids != [88]:
         with pytest.raises(ValueError, match="IDs"):

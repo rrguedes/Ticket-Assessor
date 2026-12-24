@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # ── Inbound ──────────────────────────────────────────────────────────────────
 
@@ -109,6 +109,58 @@ class TestCaseExcerpt(BaseModel):
     distance: float | None = None
 
 
+CoverageLevel = Literal["Total", "Parcial", "Não identificada", "Inconclusiva"]
+
+
+class TestCaseComparison(BaseModel, extra="forbid", str_strip_whitespace=True):
+    test_case_id: int
+    similarity: Literal["Alta", "Média", "Baixa"]
+    coverage: CoverageLevel
+    justification: str = Field(min_length=1)
+    covered_scenarios: list[str]
+    coverage_gaps: list[str]
+
+
+class TestCaseAnalysis(BaseModel, extra="forbid", str_strip_whitespace=True):
+    analysis: list[TestCaseComparison]
+    overall_coverage: CoverageLevel
+    conclusion: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def reconcile_coverage(self):
+        """Apply the same evidence checks to new results and saved reports."""
+        corrected = False
+        for case in self.analysis:
+            if case.coverage != "Total":
+                continue
+            if not any(case.covered_scenarios):
+                case.coverage = "Inconclusiva"
+                corrected = True
+            elif any(case.coverage_gaps):
+                case.coverage = "Parcial"
+                corrected = True
+
+        levels = {case.coverage for case in self.analysis}
+        if "Total" in levels:
+            if corrected or self.overall_coverage != "Total":
+                self.overall_coverage = "Total"
+                self.conclusion = "Ao menos um caso consultado cobre todo o cenário documentado."
+        elif self.overall_coverage == "Total" or corrected:
+            if "Parcial" in levels:
+                self.overall_coverage = "Parcial"
+                self.conclusion = (
+                    "Há cobertura parcial. Nenhum caso demonstra a verificação "
+                    "completa do cenário. Confira as lacunas indicadas em cada caso."
+                )
+            elif levels == {"Não identificada"}:
+                self.overall_coverage = "Não identificada"
+                self.conclusion = "Os casos consultados não verificam o cenário do ticket."
+            else:
+                self.overall_coverage = "Inconclusiva"
+                self.conclusion = "Faltam evidências para confirmar a cobertura do cenário."
+        return self
+
+
 class DefectComparison(BaseModel, extra="forbid", str_strip_whitespace=True):
     defect_id: int
     similarity: Literal["Alta", "Média", "Baixa"]
@@ -154,11 +206,18 @@ class EvaluationResponse(BaseModel):
     model: str | None = None
     consulted_requirements: list[RequirementExcerpt] = Field(default_factory=list)
     test_case_coverage: str | None = None
+    test_case_analysis: TestCaseAnalysis | None = None
     consulted_test_cases: list[TestCaseExcerpt] = Field(default_factory=list)
     existing_defect_analysis: str | None = None
     consulted_defects: list[DefectExcerpt] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def align_coverage_text(self):
+        if self.test_case_analysis is not None:
+            self.test_case_coverage = self.test_case_analysis.conclusion
+        return self
 
 
 class EvaluationListResponse(BaseModel):

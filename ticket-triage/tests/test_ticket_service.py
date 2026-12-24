@@ -63,7 +63,7 @@ async def test_evaluate_ticket_calls_all_dependencies(
     mock_evaluator.run_agent.assert_awaited_once_with("Resumo")
     mock_repo.save_evaluation.assert_called_once_with(
         sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[],
-        duration_seconds=ANY, requested_checks=[]
+        duration_seconds=ANY, requested_checks=[], test_case_analysis=None,
     )
     assert result == saved_evaluation
 
@@ -128,6 +128,7 @@ async def test_evaluate_ticket_uses_requirements_when_requested(
 
 @pytest.mark.asyncio
 async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
+    case_analyzer,
     mock_fetcher,
     mock_evaluator,
     mock_repo,
@@ -149,7 +150,7 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
         score=8,
         feedback="Ticket adequado.",
         verdict="Pode ser testado.",
-        test_case_coverage="Cobertura parcial: o passo existe, mas faltam critérios.",
+        test_case_coverage="Resultado conflitante do avaliador geral.",
     )
     mock_repo.save_evaluation.return_value = EvaluationResponse(
         id=1,
@@ -170,6 +171,7 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
         summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
         test_case_retriever=test_case_retriever,
+        test_case_analyzer=case_analyzer,
     )
 
     await service.evaluate_ticket("12345", check_test_cases=True)
@@ -177,7 +179,9 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
 
     test_case_retriever.search.assert_called_once()
     context = mock_evaluator.run_agent.call_args.kwargs["test_cases_context"]
-    assert "Verificar parada do trem" in context
+    case_analyzer.analyze.assert_awaited_once()
+    assert case_analyzer.analyze.await_args.args[1][0].title == "Verificar parada do trem"
+    assert saved.kwargs["test_case_analysis"].model_dump_json() == context
     assert saved.args[1].test_case_coverage.startswith("Cobertura parcial")
     assert saved.kwargs["consulted_test_cases"][0].case_id == 42
     assert saved.kwargs["consulted_test_cases"][0].products == ["TWC", "CBL"]
@@ -185,6 +189,7 @@ async def test_evaluate_ticket_uses_test_case_rag_and_returns_matches(
 
 @pytest.mark.asyncio
 async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
+    case_analyzer,
     mock_fetcher,
     mock_evaluator,
     mock_repo,
@@ -217,6 +222,7 @@ async def test_evaluate_ticket_reports_when_test_case_search_has_no_matches(
         summarizer=MagicMock(run_agent=MagicMock(return_value="Resumo")),
         evaluation_repo=mock_repo,
         test_case_retriever=test_case_retriever,
+        test_case_analyzer=case_analyzer,
     )
 
     await service.evaluate_ticket("12345", check_test_cases=True)

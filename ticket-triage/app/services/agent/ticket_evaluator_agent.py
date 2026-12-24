@@ -58,13 +58,14 @@ CRITÉRIOS DE AVALIAÇÃO
 
 REGRAS ESPECIAIS
 Para Bugs ou Defeitos:
+- Desconsidere tags administrativas como MSA, inclusive prefixos como [MSA] no título. Não as use na pontuação, no veredito ou nas perguntas de esclarecimento. Preserve fatos técnicos documentados independentemente da tag.
 - Verifique se existem passos de reprodução, resultado atual, resultado esperado e evidências.
 - Um bug sem evidências ou comportamento esperado claramente definido não deve receber mais de 6/10.
 
 Cobertura por casos de teste:
-- Quando os casos de teste forem fornecidos, preencha "test_case_coverage" com uma conclusão de até três frases em português sobre cobertura total, parcial, não identificada ou inconclusiva.
-- Compare o cenário, as pré-condições, os passos e os resultados esperados; não considere similaridade semântica como prova de cobertura.
-- Se a busca não retornar casos, informe que não há evidência suficiente para confirmar cobertura.
+- Use a análise especializada fornecida e preserve a classificação de cobertura.
+- Não reclassifique os casos. Copie conclusion em test_case_coverage.
+- A similaridade funcional não comprova cobertura nem qualidade do ticket.
 - Quando a consulta não for solicitada, retorne null em "test_case_coverage".
 - Quando o campo Resultado Esperado, verifique se o campo do step já é suficiente para inferir o que se espera.
 
@@ -100,7 +101,7 @@ _INITIAL_ITERATION_INSTRUCTION = (
 _REFINEMENT_INSTRUCTION = """
 Revise criticamente a avaliação anterior em relação ao ticket. Refine a pontuação,
 o feedback, os pontos fortes ou as perguntas apenas quando houver evidências no ticket.
-Para "test_case_coverage", considere também os casos de teste recuperados e não trate
+Para "test_case_coverage", preserve a conclusão da análise especializada e não trate
 similaridade como prova de cobertura. Não trate defeitos semelhantes como duplicados
 sem evidências suficientes. Não invente detalhes nem infle a pontuação. Se a
 avaliação anterior já estiver precisa e completa, retorne-a sem alterações."""
@@ -123,7 +124,7 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                     (
                         "Avalie o ticket do Azure DevOps:\n\n{ticket}\n\n"
                         "Considerando o contexto do documento de modo de operação:\n{requirements_context}\n\n"
-                        "Casos de teste recuperados para análise de cobertura:\n{test_cases_context}\n\n"
+                        "Análise de cobertura dos casos de teste:\n{test_cases_context}\n\n"
                         "Defeitos semelhantes já existentes:\n{existing_defects_context}\n\n"
                         "Avaliação anterior:\n{previous_evaluation}\n\n"
                         "Instrução da iteração:\n{iteration_instruction}"

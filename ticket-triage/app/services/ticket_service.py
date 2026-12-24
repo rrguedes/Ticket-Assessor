@@ -29,6 +29,7 @@ from app.services.interfaces import (
     EvaluationRepositoryInterface,
     RequirementsRetrieverInterface,
     StreamingEvaluatorInterface,
+    TestCaseAnalyzerInterface,
     TestCaseRetrieverInterface,
     TicketFetcherInterface,
 )
@@ -53,12 +54,14 @@ class TicketTriageService:
         test_case_retriever: TestCaseRetrieverInterface | None = None,
         defect_retriever: DefectRetrieverInterface | None = None,
         defect_analyzer: DefectAnalyzerInterface | None = None,
+        test_case_analyzer: TestCaseAnalyzerInterface | None = None,
     ) -> None:
         self._ticket_fetcher = ticket_fetcher
         self._ai_evaluator = ai_evaluator
         self._evaluation_repo = evaluation_repo
         self._requirements_retriever = requirements_retriever
         self._test_case_retriever = test_case_retriever
+        self._test_case_analyzer = test_case_analyzer
         self._defect_retriever = defect_retriever
         self._defect_analyzer = defect_analyzer
         self._summarizer = summarizer
@@ -115,7 +118,8 @@ class TicketTriageService:
         ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
         requirements_context = None
         requirement_documents: list[Document] = []
-        test_cases: list[dict] = []
+        test_cases: list[TestCaseExcerpt] = []
+        defects = []
         test_cases_context = None
         defect_excerpts: list[DefectExcerpt] = []
         defect_analysis = None
@@ -132,16 +136,16 @@ class TicketTriageService:
             )
 
         if check_test_cases:
-            if self._test_case_retriever is None:
+            if self._test_case_retriever is None or self._test_case_analyzer is None:
                 raise RuntimeError(
                     "O serviço de busca dos casos de teste não está configurado."
                 )
             yield "status", "Consultando casos de teste…"
-            test_cases = await run_in_threadpool(
+            raw_cases = await run_in_threadpool(
                 self._test_case_retriever.search,
                 self._build_test_cases_query(ticket_data), k=3
             )
-            test_cases_context = self._format_test_cases_context(test_cases)
+            test_cases = self._serialize_test_cases(raw_cases)
 
         if check_existing_defects:
             if self._defect_retriever is None or self._defect_analyzer is None:
@@ -169,8 +173,29 @@ class TicketTriageService:
                 {**defect.model_dump(exclude={"content"}), "summary": summary}
                 for defect, summary in zip(defect_excerpts, summaries, strict=True)
             ]
+        if check_test_cases and check_existing_defects:
+            yield "status", "Comparando defeitos e analisando cobertura dos testes..."
+        elif check_test_cases:
+            yield "status", "Analisando cobertura dos testes..."
+        elif check_existing_defects:
             yield "status", "Comparando defeitos..."
-            defect_analysis = await self._defect_analyzer.analyze(ticket_text, defects)
+
+        case_task = defect_task = None
+        async with asyncio.TaskGroup() as group:
+            if check_test_cases and self._test_case_analyzer is not None:
+                case_task = group.create_task(
+                    self._test_case_analyzer.analyze(ticket_text, test_cases)
+                )
+            if check_existing_defects and self._defect_analyzer is not None:
+                defect_task = group.create_task(
+                    self._defect_analyzer.analyze(ticket_text, defects)
+                )
+
+        case_analysis = case_task.result() if case_task else None
+        if case_analysis:
+            test_cases_context = case_analysis.model_dump_json()
+        if defect_task:
+            defect_analysis = defect_task.result()
             existing_defects_context = self._format_defect_context(
                 defects, defect_analysis
             )
@@ -197,14 +222,7 @@ class TicketTriageService:
                 raise RuntimeError("Evaluation stream ended without a result.")
         else:
             ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
-        coverage = None
-        if check_test_cases:
-            coverage = ai_result.test_case_coverage or (
-                "Nenhum caso relevante foi encontrado no RAG; não há evidência "
-                "suficiente para confirmar cobertura."
-                if not test_cases
-                else "A IA não forneceu uma conclusão de cobertura para os casos recuperados."
-            )
+        coverage = case_analysis.conclusion if case_analysis else None
         yield "status", "Salvando avaliação…"
         save_options = {
             "duration_seconds": perf_counter() - started,
@@ -213,7 +231,8 @@ class TicketTriageService:
                 ("existing_defects", check_existing_defects)
             ) if enabled],
             "consulted_requirements": self._serialize_requirements(requirement_documents),
-            "consulted_test_cases": self._serialize_test_cases(test_cases),
+            "consulted_test_cases": test_cases,
+            "test_case_analysis": case_analysis,
         }
         if check_existing_defects:
             save_options["existing_defect_analysis"] = defect_analysis
@@ -265,22 +284,6 @@ class TicketTriageService:
             excerpts.append(
                 f"[Trecho {index} | collection={collection} | página={page}]\n"
                 f"{document.page_content}"
-            )
-        return "\n\n".join(excerpts)
-
-    @staticmethod
-    def _format_test_cases_context(test_cases: list[dict]) -> str:
-        if not test_cases:
-            return (
-                "A busca no índice não encontrou casos de teste relevantes. "
-                "Não há evidência suficiente para afirmar cobertura ou ausência de cobertura."
-            )
-
-        excerpts = []
-        for case in test_cases:
-            excerpts.append(
-                f"[Caso #{case['case_id']} | título={case.get('title', '')} | "
-                f"produtos={case.get('products', '')}]\n{case['content']}"
             )
         return "\n\n".join(excerpts)
 

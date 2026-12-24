@@ -1,3 +1,4 @@
+import { TestCases } from '../test-cases/TestCases';
 import { CheckCircle2, CircleHelp, RotateCcw } from 'lucide-react';
 import type { Check, Evaluation } from '../../types';
 import {
@@ -13,7 +14,11 @@ export function checksFor(item: Evaluation): Check[] {
   if (item.requested_checks) return item.requested_checks;
   const checks: Check[] = [];
   if (item.consulted_requirements.length) checks.push('documents');
-  if (item.test_case_coverage || item.consulted_test_cases.length)
+  if (
+    item.test_case_analysis ||
+    item.test_case_coverage ||
+    item.consulted_test_cases.length
+  )
     checks.push('test_cases');
   if (item.existing_defect_analysis || item.consulted_defects.length)
     checks.push('existing_defects');
@@ -131,23 +136,7 @@ export function Result({
           <Defects item={i} />
         </TabsContent>
         <TabsContent value="tests">
-          {i.test_case_coverage && (
-            <p className="notice">{i.test_case_coverage}</p>
-          )}
-          {i.consulted_test_cases.length ? (
-            i.consulted_test_cases.map((t) => (
-              <details key={t.case_id}>
-                <summary>
-                  <span className="ticket-id">#{t.case_id}</span> · {t.title}
-                </summary>
-                <External href={t.url}>Azure DevOps</External>
-                <p>{t.products.join(' · ')}</p>
-                <p>{t.content}</p>
-              </details>
-            ))
-          ) : (
-            <Empty>Nenhum caso recuperado.</Empty>
-          )}
+          <TestCases item={i} />
         </TabsContent>
         <TabsContent value="docs">
           {i.consulted_requirements.length ? (

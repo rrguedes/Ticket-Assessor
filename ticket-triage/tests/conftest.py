@@ -3,10 +3,37 @@ Shared pytest fixtures.
 """
 
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.schemas.ticket import AIEvaluationResult, EvaluationResponse, TicketData
+from app.schemas.ticket import TestCaseAnalysis as CoverageReport
+from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
+
+
+@pytest.fixture
+def case_analyzer():
+    async def analyze(ticket, cases):
+        if not cases:
+            return await ExistingTestCaseAnalyzer().analyze(ticket, cases)
+        return CoverageReport(
+            analysis=[
+                dict(
+                    test_case_id=case.case_id,
+                    similarity="Alta",
+                    coverage="Parcial",
+                    justification="Apenas o fluxo normal.",
+                    covered_scenarios=["Comando"],
+                    coverage_gaps=["Sem comunicação"],
+                )
+                for case in cases
+            ],
+            overall_coverage="Parcial",
+            conclusion="Cobertura parcial: falta verificar a perda de comunicação.",
+        )
+
+    return AsyncMock(analyze=AsyncMock(side_effect=analyze))
 
 
 @pytest.fixture

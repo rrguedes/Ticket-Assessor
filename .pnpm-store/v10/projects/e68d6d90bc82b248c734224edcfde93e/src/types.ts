@@ -31,7 +31,22 @@ export type Comparison = {
   justification: string;
   differences: string;
 };
+export type Coverage =
+  'Total' | 'Parcial' | 'Não identificada' | 'Inconclusiva';
+export type TestCaseAnalysis = {
+  analysis: {
+    test_case_id: number;
+    similarity: Comparison['similarity'];
+    coverage: Coverage;
+    justification: string;
+    covered_scenarios: string[];
+    coverage_gaps: string[];
+  }[];
+  overall_coverage: Coverage;
+  conclusion: string;
+};
 export type Evaluation = Summary & {
+  test_case_analysis?: TestCaseAnalysis | null;
   ticket_state?: string;
   ticket_description?: string;
   original_ticket?: Record<string, unknown>;

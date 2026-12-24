@@ -19,6 +19,7 @@ from app.schemas.ticket import (
     DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
+    TestCaseAnalysis,
     TestCaseExcerpt,
     TicketData,
 )
@@ -103,6 +104,13 @@ class DefectRetrieverInterface(ABC):
         ...
 
 
+class TestCaseAnalyzerInterface(ABC):
+    @abstractmethod
+    async def analyze(
+        self, ticket_text: str, cases: list[TestCaseExcerpt]
+    ) -> TestCaseAnalysis: ...
+
+
 class DefectAnalyzerInterface(ABC):
     """Analyzes the relationship between a ticket and retrieved defects."""
 
@@ -124,6 +132,7 @@ class EvaluationRepositoryInterface(ABC):
         requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        test_case_analysis: TestCaseAnalysis | None = None,
         existing_defect_analysis: str | None = None,
         consulted_defects: list[DefectExcerpt] | None = None,
     ) -> EvaluationResponse:

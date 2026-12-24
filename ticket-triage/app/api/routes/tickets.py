@@ -28,6 +28,7 @@ from app.schemas.ticket import (
     WorkspaceOverview,
 )
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
+from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
@@ -73,6 +74,7 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
             manifest_path=cfg.defect_index_manifest,
         ),
         defect_analyzer=ExistingDefectAnalyzer(),
+        test_case_analyzer=ExistingTestCaseAnalyzer(),
     )
 
 

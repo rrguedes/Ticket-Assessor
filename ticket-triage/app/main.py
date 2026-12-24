@@ -27,6 +27,7 @@ with engine.begin() as connection:
             ADD COLUMN IF NOT EXISTS cache_hit BOOLEAN,
             ADD COLUMN IF NOT EXISTS requested_checks JSON,
             ADD COLUMN IF NOT EXISTS test_case_coverage TEXT,
+            ADD COLUMN IF NOT EXISTS test_case_analysis JSON,
             ADD COLUMN IF NOT EXISTS consulted_test_cases JSON NOT NULL DEFAULT '[]',
             ADD COLUMN IF NOT EXISTS consulted_requirements JSON NOT NULL DEFAULT '[]',
             ADD COLUMN IF NOT EXISTS existing_defect_analysis TEXT,

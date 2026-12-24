@@ -47,6 +47,10 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
 
                 REGRAS DE ANÁLISE
 
+                Ao resumir defeitos, omita tags administrativas como MSA,
+                inclusive prefixos como [MSA] no título. Preserve o significado
+                técnico de siglas quando explicitamente descrito no relato.
+
                 1. Identifique o problema principal relatado, eliminando
                 informações redundantes, narrativas extensas e detalhes
                 que não contribuam para sua compreensão.

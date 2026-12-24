@@ -571,6 +571,10 @@ main {
   min-width: 42px;
   font-variant-numeric: tabular-nums;
 }
+.neutral {
+  background: var(--bg);
+  color: var(--ink);
+}
 .green {
   background: #ddf4f1;
   color: var(--brand-deep-teal);

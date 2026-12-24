@@ -128,6 +128,7 @@ async def test_existing_service_method_returns_saved_response(monkeypatch, strea
 @pytest.mark.asyncio
 @pytest.mark.parametrize("test_cases_found", [True, False])
 async def test_history_restores_saved_evaluation_context(
+    case_analyzer,
     monkeypatch, sample_ticket, test_cases_found
 ):
     evaluator = TicketEvaluatorAgent()
@@ -150,6 +151,7 @@ async def test_history_restores_saved_evaluation_context(
                 ai_evaluator=evaluator,
                 summarizer=Mock(run_agent=Mock(return_value="Resumo")),
                 evaluation_repo=PostgreSQLEvaluationRepository(session),
+                test_case_analyzer=case_analyzer,
                 requirements_retriever=Mock(search=Mock(return_value=[
                     Document(page_content="Requisito consultado.", metadata={"page": 2}),
                 ])),
@@ -175,7 +177,9 @@ async def test_history_restores_saved_evaluation_context(
             assert saved.consulted_requirements[0].content == "Requisito consultado."
             if test_cases_found:
                 assert saved.consulted_test_cases[0].case_id == 42
-                assert "não forneceu uma conclusão" in saved.test_case_coverage
+                assert saved.test_case_analysis.analysis[0].test_case_id == 42
+                assert saved.test_case_analysis.overall_coverage == "Parcial"
+                assert saved.test_case_coverage == saved.test_case_analysis.conclusion
             else:
                 assert saved.consulted_test_cases == []
                 assert "Nenhum caso relevante" in saved.test_case_coverage

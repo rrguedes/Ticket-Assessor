@@ -32,6 +32,7 @@ class TicketEvaluation(Base):
     verdict = Column(Text, nullable=False)
     model = Column(String(100), nullable=True)
     test_case_coverage = Column(Text, nullable=True)
+    test_case_analysis = Column(JSON, nullable=True)
     existing_defect_analysis = Column(Text, nullable=True)
     consulted_test_cases = Column(JSON, nullable=False, server_default=text("'[]'"))
     consulted_requirements = Column(JSON, nullable=False, server_default=text("'[]'"))

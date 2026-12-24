@@ -37,7 +37,47 @@ try {
     additional_questions: ['Versão?'],
     consulted_requirements: [],
     consulted_defects: [defect],
-    consulted_test_cases: [],
+    consulted_test_cases: [
+      {
+        case_id: 41,
+        title: 'Abrir painel',
+        products: ['CBL'],
+        content: 'Painel visível',
+        url: '',
+      },
+      {
+        case_id: 42,
+        title: 'Verificar mapa',
+        products: ['TWC'],
+        content: 'Exibir posição do trem',
+        url: '',
+      },
+    ],
+    test_case_coverage: 'Conclusão anterior',
+    test_case_analysis: n
+      ? null
+      : {
+          overall_coverage: 'Parcial',
+          conclusion: 'Sem validação da falha.',
+          analysis: [
+            {
+              test_case_id: 42,
+              similarity: 'Alta',
+              coverage: 'Parcial',
+              justification: 'Mesmo mapa',
+              covered_scenarios: ['Posição inicial'],
+              coverage_gaps: ['Falha de rede'],
+            },
+            {
+              test_case_id: 41,
+              similarity: 'Baixa',
+              coverage: 'Não identificada',
+              justification: 'Outro painel',
+              covered_scenarios: [],
+              coverage_gaps: ['Posição'],
+            },
+          ],
+        },
     existing_defect_analysis: JSON.stringify({
       analysis: [
         {
@@ -162,8 +202,16 @@ try {
   await ticket.press('Escape');
   assert.equal(await ticket.inputValue(), '999999');
   await ticket.fill('1203');
+  await page.locator('.choice').nth(1).click();
   await page.locator('.choice').last().click();
   await page.locator('.primary').click();
+  await page.getByRole('tab', { name: /Testes/ }).click();
+  await page.getByText('Cobertura geral').waitFor();
+  const firstCase = page.locator('article.evidence').first();
+  await firstCase.getByText('Verificar mapa').waitFor();
+  await firstCase.getByText('Falha de rede').waitFor();
+  await firstCase.getByText('Caso de teste original').click();
+  await firstCase.getByText('Exibir posição do trem').waitFor();
   await page.getByRole('tab', { name: /Defeitos/ }).click();
   await page.getByText('Falhas similares').waitFor();
   await page.getByText('Ticket original', { exact: true }).last().click();
@@ -174,6 +222,11 @@ try {
   await page.locator('a.record').click();
   await page.locator('select').selectOption('2');
   await page.locator('.comparison').waitFor();
+  await page
+    .getByRole('tab', { name: /Testes/ })
+    .last()
+    .click();
+  await page.getByText('Conclusão anterior').waitFor();
   await page.getByRole('link', { name: 'Visão geral' }).click();
   await page.locator('.metrics').waitFor();
   await page.getByRole('link', { name: 'Avaliar ticket' }).click();

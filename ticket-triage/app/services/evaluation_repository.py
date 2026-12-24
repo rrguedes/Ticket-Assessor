@@ -15,6 +15,7 @@ from app.schemas.ticket import (
     DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
+    TestCaseAnalysis,
     TestCaseExcerpt,
     TicketData,
 )
@@ -36,6 +37,7 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        test_case_analysis: TestCaseAnalysis | None = None,
         existing_defect_analysis: str | None = None,
         consulted_defects: list[DefectExcerpt] | None = None,
     ) -> EvaluationResponse:
@@ -56,6 +58,9 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
             verdict=evaluation.verdict,
             model=evaluation.model,
             test_case_coverage=evaluation.test_case_coverage,
+            test_case_analysis=(
+                test_case_analysis.model_dump(mode="json") if test_case_analysis else None
+            ),
             existing_defect_analysis=existing_defect_analysis,
             consulted_requirements=[
                 excerpt.model_dump(mode="json") for excerpt in consulted_requirements or []
