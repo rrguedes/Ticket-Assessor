@@ -109,6 +109,14 @@ export type TestCaseAnalysis = {
   conclusion: string;
 };
 export type Evaluation = Summary & {
+  analysis_metadata?: {
+    mode: 'full' | 'incremental' | 'pending' | 'stale';
+    revision: number | null;
+    previous_id: number | null;
+    reasons: Record<string, string>;
+    reused: string[];
+    retryable: string[];
+  } | null;
   model?: string | null;
   quality_audit?: {
     prompt_version: string;

@@ -25,6 +25,7 @@ with engine.begin() as connection:
     # Existing databases need the new columns because create_all only creates tables.
     connection.execute(text("""
         ALTER TABLE ticket_evaluations
+            ADD COLUMN IF NOT EXISTS analysis_metadata JSON,
             ADD COLUMN IF NOT EXISTS original_ticket JSON,
             ADD COLUMN IF NOT EXISTS duration_seconds DOUBLE PRECISION,
             ADD COLUMN IF NOT EXISTS cache_hit BOOLEAN,

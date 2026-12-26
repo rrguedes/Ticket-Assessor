@@ -18,6 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import (
+    AIEvaluationResult,
     DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
@@ -26,6 +27,7 @@ from app.schemas.ticket import (
 )
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
+    AnalysisPlannerInterface,
     TicketSummarizerInterface,
     DefectAnalyzerInterface,
     DefectRetrieverInterface,
@@ -63,7 +65,10 @@ class TicketTriageService:
         requirement_search: RequirementSearchInterface | None = None,
         requirement_analyzer: RequirementCoverageInterface | None = None,
         vocabulary: Vocabulary | None = None,
+        planner: AnalysisPlannerInterface | None = None,
     ) -> None:
+        self._planner = planner
+        self.reused_evaluation = False
         self._vocabulary = vocabulary or Vocabulary("", [])
         self._requirement_search = requirement_search
         self._requirement_analyzer = requirement_analyzer
@@ -84,6 +89,7 @@ class TicketTriageService:
         check_test_cases: bool = False,
         check_existing_defects: bool = False,
         check_requirements: bool = False,
+        mode: str = "full",
     ) -> EvaluationResponse:
         async with aclosing(
             self._evaluate(
@@ -92,7 +98,7 @@ class TicketTriageService:
                 check_test_cases,
                 check_existing_defects,
                 check_requirements=check_requirements,
-                stream=False,
+                stream=False, mode=mode,
             )
         ) as events:
             async for _, payload in events:
@@ -107,6 +113,7 @@ class TicketTriageService:
         check_test_cases: bool = False,
         check_existing_defects: bool = False,
         check_requirements: bool = False,
+        mode: str = "full",
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         return self._evaluate(
             ticket_id,
@@ -114,7 +121,7 @@ class TicketTriageService:
             check_test_cases,
             check_existing_defects,
             check_requirements=check_requirements,
-            stream=True,
+            stream=True, mode=mode,
         )
 
     async def _evaluate(
@@ -126,12 +133,45 @@ class TicketTriageService:
         *,
         check_requirements: bool,
         stream: bool,
+        mode: str,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         started = perf_counter()
         yield "status", "Buscando ticket…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
-        yield "status", "Resumindo ticket..."
-        ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
+        checks = [name for name, enabled in (
+            ("requirements", check_requirements), ("documents", check_documents),
+            ("test_cases", check_test_cases), ("existing_defects", check_existing_defects)
+        ) if enabled]
+        metadata, previous = None, None
+        self.reused_evaluation = False
+        if self._planner:
+            metadata, previous = await run_in_threadpool(
+                self._planner.prepare, ticket_data, ["quality", *checks], mode
+            )
+        reuse = metadata["reused"] if metadata else []
+        if previous and not metadata["reasons"]:
+            self.reused_evaluation = True
+            yield "status", "Avaliação atualizada. Reutilizando resultado."
+            # A prior run can include extra checks that have not been verified now.
+            hidden = {}
+            if "requirements" not in checks:
+                hidden["requirement_coverage"] = None
+            if "test_cases" not in checks:
+                hidden.update(consulted_test_cases=[], test_case_analysis=None, test_case_coverage=None)
+            if "documents" not in checks:
+                hidden["consulted_requirements"] = []
+            if "existing_defects" not in checks:
+                hidden.update(consulted_defects=[], existing_defect_analysis=None)
+            yield "result", previous.model_copy(update={**hidden, "requested_checks": checks})
+            return
+        if reuse:
+            yield "status", f"Reutilizando {len(reuse)} análises válidas."
+        needs_summary = any(key not in reuse for key in ["quality", *checks]
+                            if key not in ("documents", "requirements"))
+        ticket_text = ""
+        if needs_summary:
+            yield "status", "Resumindo ticket..."
+            ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
         defect_query = self._vocabulary.expand(ticket_text, ticket_data.project)
         ticket_text += self._vocabulary.context(
             self._build_test_cases_query(ticket_data), ticket_data.project
@@ -141,7 +181,7 @@ class TicketTriageService:
         defects = []
         defect_excerpts: list[DefectExcerpt] = []
         defect_analysis = None
-        if check_documents and self._requirements_retriever is not None:
+        if check_documents and "documents" not in reuse and self._requirements_retriever is not None:
             yield "status", "Consultando requisitos…"
             requirement_documents = await run_in_threadpool(
                 self._requirements_retriever.search,
@@ -149,7 +189,9 @@ class TicketTriageService:
                 k=3,
             )
 
-        if check_test_cases:
+        if "test_cases" in reuse:
+            test_cases = previous.consulted_test_cases
+        elif check_test_cases:
             if self._test_case_retriever is None or self._test_case_analyzer is None:
                 raise RuntimeError(
                     "O serviço de busca dos casos de teste não está configurado."
@@ -161,7 +203,9 @@ class TicketTriageService:
             )
             test_cases = self.serialize_test_cases(raw_cases)
 
-        if check_existing_defects:
+        if "existing_defects" in reuse:
+            defect_excerpts = previous.consulted_defects
+        elif check_existing_defects:
             if self._defect_retriever is None or self._defect_analyzer is None:
                 raise RuntimeError(
                     "O serviço de busca e análise de defeitos não está configurado."
@@ -187,11 +231,11 @@ class TicketTriageService:
                 {**defect.model_dump(exclude={"content"}), "summary": summary}
                 for defect, summary in zip(defect_excerpts, summaries, strict=True)
             ]
-        if check_test_cases and check_existing_defects:
+        if check_test_cases and check_existing_defects and not {"test_cases", "existing_defects"}.intersection(reuse):
             yield "status", "Comparando defeitos e analisando cobertura dos testes..."
-        elif check_test_cases:
+        elif check_test_cases and "test_cases" not in reuse:
             yield "status", "Analisando cobertura dos testes..."
-        elif check_existing_defects:
+        elif check_existing_defects and "existing_defects" not in reuse:
             yield "status", "Comparando defeitos..."
 
         original_fields = (
@@ -211,21 +255,25 @@ class TicketTriageService:
         tasks = []
         case_task = defect_task = requirement_task = None
         try:
-            if check_requirements:
+            if check_requirements and "requirements" not in reuse:
                 yield "status", "Consultando e analisando cobertura de requisitos…"
                 requirement_task = asyncio.create_task(self._analyze_requirements(ticket_data))
                 tasks.append(requirement_task)
-            if check_test_cases and self._test_case_analyzer is not None:
+            if check_test_cases and "test_cases" not in reuse and self._test_case_analyzer is not None:
                 case_task = asyncio.create_task(
                     self._test_case_analyzer.analyze(ticket_text, test_cases)
                 )
                 tasks.append(case_task)
-            if check_existing_defects and self._defect_analyzer is not None:
+            if check_existing_defects and "existing_defects" not in reuse and self._defect_analyzer is not None:
                 defect_task = asyncio.create_task(
                     self._defect_analyzer.analyze(ticket_text, defects)
                 )
                 tasks.append(defect_task)
-            if stream:
+            if "quality" in reuse:
+                ai_result = AIEvaluationResult.model_validate(previous.model_dump(
+                    include=set(AIEvaluationResult.model_fields)
+                ))
+            elif stream:
                 ai_result = None
                 async with aclosing(
                     self._ai_evaluator.stream_evaluation(ticket_text, **evaluation_context)
@@ -242,6 +290,12 @@ class TicketTriageService:
             report = await requirement_task if requirement_task else None
             case_analysis = await case_task if case_task else None
             defect_analysis = await defect_task if defect_task else None
+            if "existing_defects" in reuse:
+                defect_analysis = previous.existing_defect_analysis
+            if "test_cases" in reuse:
+                case_analysis = previous.test_case_analysis
+            if "requirements" in reuse:
+                report = previous.requirement_coverage
         finally:
             for task in tasks:
                 task.cancel()
@@ -251,15 +305,27 @@ class TicketTriageService:
         yield "status", "Salvando avaliação…"
         save_options = {
             "duration_seconds": perf_counter() - started,
-            "requested_checks": [name for name, enabled in (
-                ("requirements", check_requirements),
-                ("documents", check_documents), ("test_cases", check_test_cases),
-                ("existing_defects", check_existing_defects)
-            ) if enabled],
-            "consulted_requirements": self._serialize_requirements(requirement_documents),
+            "requested_checks": checks,
+            "consulted_requirements": (previous.consulted_requirements if "documents" in reuse
+                                       else self._serialize_requirements(requirement_documents)),
             "consulted_test_cases": test_cases,
             "test_case_analysis": case_analysis,
         }
+        if metadata:
+            retryable = metadata["retryable"]
+            if check_requirements and (not report or report.retryable):
+                retryable.append("requirements")
+            if check_test_cases and (not case_analysis or (test_cases and not case_analysis.analysis)):
+                retryable.append("test_cases")
+            if check_documents and not save_options["consulted_requirements"]:
+                retryable.append("documents")
+            if getattr(self._summarizer, "degraded", False) is True:
+                retryable.extend(k for k in ["quality", *checks]
+                                 if k not in reuse and k in ("quality", "existing_defects", "test_cases"))
+            if check_existing_defects and getattr(self._summarizer, "defect_degraded", False) is True:
+                retryable.append("existing_defects")
+            metadata["retryable"] = sorted(set(retryable))
+            save_options["analysis_metadata"] = metadata
         if report:
             save_options["requirement_coverage"] = report
         if check_existing_defects:

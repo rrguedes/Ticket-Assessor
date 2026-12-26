@@ -1,9 +1,14 @@
 import httpx
+from starlette.concurrency import run_in_threadpool
+
+from app.services.analysis_planner import AnalysisPlanner
+from app.services.analysis_versions import model_version
+from app.services.glossary_repository import GlossaryRepository
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.config import get_settings
 from app.database.connection import SessionLocal
-from app.schemas.batch import Action, BatchFilters, BatchRequest, BatchTicket, BatchView, FilterOptions
+from app.schemas.batch import Action, BatchFilters, BatchRequest, BatchTicket, BatchView, ExecutionPlan, FilterOptions
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.batch_query import BatchQuery
 from app.services.batch_repository import BatchRepository
@@ -45,6 +50,21 @@ async def preview(filters: BatchFilters, source: BatchQuery = Depends(query)) ->
 @router.get("")
 def history(repo: BatchRepository = Depends(repository)) -> list[BatchView]:
     return repo.history()
+
+
+def planner():
+    cfg = get_settings()
+    vocabulary = GlossaryRepository(SessionLocal, cfg).vocabulary()
+    return AnalysisPlanner(SessionLocal, cfg, vocabulary.version, model_version(cfg))
+
+
+@router.post("/plan")
+async def plan(request: BatchRequest, source: BatchQuery = Depends(query),
+               analysis: AnalysisPlanner = Depends(planner)) -> list[ExecutionPlan]:
+    items = await preview(BatchFilters(ids=request.ids), source)
+    if {item.id for item in items} != set(request.ids):
+        raise HTTPException(409, "Seleção indisponível neste projeto. Refaça a busca.")
+    return await run_in_threadpool(analysis.preview, items, request)
 
 
 @router.post("", status_code=202)

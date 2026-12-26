@@ -88,6 +88,11 @@ class JobHandlerInterface(ABC):
     async def execute(self, job: JobView, policy: KnowledgePolicy, progress) -> dict: ...
 
 
+class AnalysisPlannerInterface(ABC):
+    @abstractmethod
+    def prepare(self, ticket, checks, mode): ...
+
+
 class BatchProcessorInterface(ABC):
     @abstractmethod
     def process_next(self) -> None: ...
@@ -226,6 +231,7 @@ class EvaluationRepositoryInterface(ABC):
         ticket_data: TicketData,
         evaluation: AIEvaluationResult,
         *,
+        analysis_metadata: dict | None = None,
         duration_seconds: float | None = None,
         requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,

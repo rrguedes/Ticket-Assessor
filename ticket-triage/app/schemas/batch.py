@@ -29,6 +29,7 @@ class BatchFilters(BaseModel):
 
 
 class BatchTicket(BaseModel):
+    revision: int | None = None
     id: int
     title: str
     state: str
@@ -42,12 +43,28 @@ class BatchChecks(BaseModel):
     check_existing_defects: bool = False
 
 
+ExecutionMode = Literal["full", "incremental", "pending", "stale"]
+
+
+class ExecutionPlan(BaseModel):
+    ticket_id: str
+    evaluation_id: int | None = None
+    status: Literal["pending", "current", "stale"]
+    reasons: dict[str, str]
+    reuse: list[str]
+    execute: bool
+
+
 class BatchRequest(BaseModel):
+    mode: ExecutionMode = "full"
     ids: list[PositiveInt] = Field(min_length=1, max_length=500)
     checks: BatchChecks = Field(default_factory=BatchChecks)
 
 
 class BatchResult(BaseModel):
+    skipped: bool = False
+    reused: bool = False
+    retryable: list[str] = []
     evaluation_id: int | None = None
     error: str | None = None
 

@@ -13,6 +13,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { Records } from "../features/history/History";
+import { IndividualPlan } from "../features/batches/Plan";
 import { TicketSearch } from "../features/evaluation/TicketSearch";
 import { Result } from "../features/evaluation/Result";
 import type { useEvaluation } from "../features/evaluation/useEvaluation";
@@ -154,6 +155,7 @@ export function Evaluate({
             Consultas adicionais <small>Opcional</small>
           </div>
           <Options value={checks} change={setChecks} />
+          <IndividualPlan id={id} selected={checks} update={()=>task.run(id, checks,true)}/>
         </fieldset>
       </form>
       {task.error && (

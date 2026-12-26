@@ -12,6 +12,24 @@
 - Caso identifique uma oportunidade de mudança arquitetural,
   apresente a proposta antes de implementá-la.
 
+## Registros de decisão arquitetural (ADR)
+
+- Toda modificação significativa exige um novo ADR em `docs/adr/`
+  na mesma entrega. Isso inclui mudanças de arquitetura, contratos,
+  persistência, integrações, segurança, infraestrutura, dependências
+  relevantes, processamento de IA e regras de negócio com impacto
+  no comportamento ou na compatibilidade do sistema.
+- Antes de implementar, consulte o [catálogo](docs/adr/README.md),
+  prepare a proposta pelo [modelo](docs/adr/template.md) e inclua
+  o registro no índice. Use `NNNN-short-name.md` com numeração
+  sequencial. Registre uma decisão por ADR, mesmo que a implementação
+  envolva vários arquivos ou commits.
+- Ao substituir uma decisão aceita, preserve o histórico, vincule
+  os dois ADRs e atualize seus estados no catálogo.
+- Ajustes locais de formatação, redação ou correções que apenas
+  restabeleçam o comportamento documentado dispensam novo ADR
+  quando não alterarem uma decisão significativa.
+
 ## Idioma e nomenclatura
 
 - Use sempre o inglês para os identificadores em todo o projeto,
@@ -69,6 +87,9 @@ Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
 
 ## Revisão obrigatória antes da conclusão
 
+- Confirme que cada mudança significativa possui ADR, que o índice
+  está atualizado e que a implementação corresponde à decisão.
+  Informe os ADRs relacionados na entrega.
 - Compare a implementação realizada com funcionalidades
   semelhantes já existentes no projeto.
 - Verifique se cada arquivo, classe e método está na

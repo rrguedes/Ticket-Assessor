@@ -73,6 +73,7 @@ export async function evaluate(
   checks: Check[],
   signal: AbortSignal,
   onEvent: (e: StreamEvent) => void,
+  incremental = false,
 ) {
   const health = await fetch('/triage/healthz', { signal, cache: 'no-store' });
   if (!health.ok) throw Error('Não foi possível verificar a versão da API.');
@@ -88,6 +89,7 @@ export async function evaluate(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ticket_id: id,
+      ...(incremental ? { incremental: true } : {}),
       ...Object.fromEntries(
         checks
           .filter((c) => c !== 'requirement_review')

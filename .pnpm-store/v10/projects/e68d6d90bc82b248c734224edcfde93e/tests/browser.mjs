@@ -134,6 +134,7 @@ try {
       if(path==='/triage/batches/options') return route.fulfill({json:{
         types:{Bug:['Active'],Task:['Pending']},areas:['Project'],iterations:['Project'],severities:['Critical']
       }});
+      if(path==='/triage/batches/plan')return route.fulfill({json:[{ticket_id:'72',status:'pending',execute:true,reuse:[],reasons:{quality:'Sem avaliação'}}]});
       if(path==='/triage/batches/preview') return route.fulfill({json:[{id:72,title:'Teste em lote',state:'Active',type:'Bug'}]});
       if(path==='/triage/batches'){
         if(route.request().method()==='POST'){
@@ -505,6 +506,8 @@ try {
   );
   slow = true;
   await page.locator('#ticket').fill('1203');
+  await page.getByRole('button',{name:'Verificar validade'}).click();
+  await page.getByText('Qualidade · Sem avaliação').waitFor();
   await page.locator('.primary').click();
   await page.getByText('Cancelar').click();
   await page.getByText('Avaliação cancelada.').waitFor();
@@ -557,9 +560,14 @@ try {
   assert.deepEqual((await previewRequest).postDataJSON(),{ids:[72],types:'Bug,Task',states:'Pending'});
   await page.getByText(/Teste em lote/).waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByText('1 para avaliar · 0 sem nova análise').waitFor();
+  await page.getByText('Motivos por ticket').click();
+  await page.getByText('Qualidade · Sem avaliação').waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('button',{name:'Iniciar lote'}).click();
   await page.getByRole('button',{name:'Pausar'}).click();
   await page.getByText('Pausado',{exact:true}).waitFor();
+  assert.equal(batches[0].payload.mode,'incremental');
   assert.deepEqual(batches[0].payload.ids,[72]);
   assert.deepEqual(errors, []);
   console.log('Browser checks passed');

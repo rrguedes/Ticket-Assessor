@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { modes } from '../features/batches/Plan';
 import { Link } from 'react-router-dom';
 import { SelectionForm } from '../features/batches/SelectionForm';
 import { list, control } from '../services/batches';
@@ -71,7 +72,8 @@ export default function Batches() {
           <article className="stack evidence" key={j.id}>
             <div className="row between">
               <strong>
-                Lote #{j.id} · {new Date(j.created_at).toLocaleString('pt-BR')}
+                Lote #{j.id} · {modes[j.payload.mode]} ·{' '}
+                {new Date(j.created_at).toLocaleString('pt-BR')}
               </strong>
               <span role="status">{labels[j.status]}</span>
             </div>
@@ -100,9 +102,16 @@ export default function Batches() {
                   const r = j.results[id];
                   return (
                     <p key={id}>
-                      {r?.evaluation_id ? (
+                      {r?.skipped ? (
+                        '#' + id + ' · Fora do modo selecionado'
+                      ) : r?.evaluation_id ? (
                         <Link to={'/history/' + id + '/' + r.evaluation_id}>
-                          #{id} · Abrir avaliação
+                          #{id} ·{' '}
+                          {r.reused
+                            ? 'Reutilizada'
+                            : r.error
+                              ? 'Incompleta'
+                              : 'Abrir avaliação'}
                         </Link>
                       ) : (
                         '#' +

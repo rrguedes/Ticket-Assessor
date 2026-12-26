@@ -18,4 +18,19 @@ Pausar e cancelar aguardam o ticket atual. Se ele for o último, o lote termina 
 - GET /triage/batches lista execuções e resultados do projeto.
 - POST /triage/batches/{id}/{action} aceita pause, resume, cancel e retry.
 
-A primeira etapa usa a avaliação individual padrão. Cenários e rastreabilidade continuam disponíveis sob demanda na avaliação. Não há seleção incremental, agendamento de lotes ou relatório agregado nesta etapa.
+## Execução incremental
+
+A interface inicia no modo incremental. A API mantém full quando o campo mode é omitido. POST /triage/batches/plan recebe a mesma seleção de IDs e consultas que a criação do lote e devolve a situação, os motivos e a decisão por ticket.
+
+- full executa todas as análises solicitadas.
+- incremental calcula apenas as análises pendentes ou desatualizadas.
+- pending processa apenas tickets sem avaliação anterior.
+- stale atualiza apenas avaliações existentes e desatualizadas.
+
+A prévia usa a revisão do Azure DevOps. Ao executar, cada ticket é consultado novamente e comparado por conteúdo, incluindo comentários e imagens disponíveis. O total na fila inclui essas verificações. Uma avaliação válida é referenciada sem duplicar o histórico. Se uma consulta precisar de atualização, a nova avaliação registra quais resultados vieram da anterior. A comparação usa a avaliação mais recente do ticket no projeto. Consultas ausentes nessa avaliação voltam a ser executadas se solicitadas.
+
+O campo analysis_metadata guarda escopo, revisão, assinatura do conteúdo, dependências por agente, resultados reutilizados e consultas com problemas técnicos. Avaliações legadas identificáveis pelo projeto são consideradas desatualizadas e seus resultados nunca são reutilizados. A organização de registros sem escopo não pode ser confirmada. O histórico é mantido.
+
+Cada fonte é invalidada por inteiro quando sua assinatura muda. Nomes de coleções temporárias e horários de sincronização são ignorados nos índices versionados. PDFs antigos sem digest usam o nome da coleção até a publicação pelo sincronizador. A identificação local usa o digest do modelo do Ollama. Modelos remotos e de embeddings usam o nome configurado. Reinicie a API após alterações de código ou prompts.
+
+Resultados comprometidos por falhas técnicas precisam de reprocessamento. Uma tentativa de recuperar falhas parciais de um lote pending passa a usar incremental pois a primeira avaliação já foi salva. Cenários e rastreabilidade continuam disponíveis sob demanda. Na análise individual, Verificar validade consulta a prévia, Atualizar incrementalmente envia incremental=true e Avaliar ticket preserva a execução completa.

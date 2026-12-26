@@ -53,6 +53,8 @@ from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import InconsistentEvaluationError, TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
 from app.services.azure_devops import AzureDevOpsTicketFetcher
+from app.services.analysis_planner import AnalysisPlanner
+from app.services.analysis_versions import model_version
 from app.services.defect_repository import CachedTicketFetcher, DefectRepository
 from app.services.defect_retriever import DefectIndexNotReadyError, DefectRetriever
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
@@ -82,16 +84,18 @@ def build_service(db: Session, *, batch: bool = False) -> TicketTriageService:
         include_images=cfg.summary_images_enabled,
     )
     documents = published_documents(cfg)
-    # Cached descriptions have already lost the inline attachment URLs.
+    model = model_version(cfg)
     return TicketTriageService(
         ticket_fetcher=source if batch or cfg.summary_images_enabled else CachedTicketFetcher(
             source=source,
             repository=DefectRepository(SessionLocal, cfg.azure_devops_org_url),
             project=cfg.azure_devops_project,
+            refresh=True,
         ),
+        planner=AnalysisPlanner(SessionLocal, cfg, vocabulary.version, model),
         ai_evaluator=TicketEvaluatorAgent(),
         vocabulary=vocabulary,
-        summarizer=TicketSummarizerAgent(sessions=SessionLocal, vocabulary=vocabulary),
+        summarizer=TicketSummarizerAgent(sessions=SessionLocal, vocabulary=vocabulary, model_version=model),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db, commit_evaluation=not batch),
         requirement_search=WorkItemRequirementRetriever(cfg),
         requirement_analyzer=RequirementCoverageAnalyzer(),
@@ -121,6 +125,7 @@ async def evaluate_ticket(
     try:
         return await service.evaluate_ticket(
             form.ticket_id,
+            **({"mode": "incremental"} if form.incremental else {}),
             check_requirements=form.check_requirements,
             check_documents=form.check_documents,
             check_test_cases=form.check_test_cases,
@@ -170,6 +175,7 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                 service = await run_in_threadpool(_get_service, db)
                 evaluation = service.stream_evaluation(
                     form.ticket_id,
+                    **({"mode": "incremental"} if form.incremental else {}),
                     check_requirements=form.check_requirements,
                     check_documents=form.check_documents,
                     check_test_cases=form.check_test_cases,

@@ -33,7 +33,10 @@ def _summary_model(*, retry: bool = False):
 class TicketSummarizerAgent(TicketSummarizerInterface):
     """Reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-    def __init__(self, sessions: sessionmaker | None = None, vocabulary: Vocabulary | None = None) -> None:
+    def __init__(self, sessions: sessionmaker | None = None, vocabulary: Vocabulary | None = None,
+                 model_version: str | None = None) -> None:
+        self.degraded = False
+        self.defect_degraded = False
         self._vocabulary = vocabulary or Vocabulary("", [])
         self._SYSTEM_PROMPT = (
             """
@@ -144,7 +147,7 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
                 else f"openai:{cfg.openai_model}"
             )
             self._project = f"{cfg.azure_devops_org_url}/{cfg.azure_devops_project}"
-            self._cache = DefectSummaryCache(sessions, model, self._SYSTEM_PROMPT)
+            self._cache = DefectSummaryCache(sessions, model_version or model, self._SYSTEM_PROMPT + self._vocabulary.version)
 
     def run_agent(self, ticket: TicketData) -> str:
         """Reduz o ticket em um resumo conciso."""
@@ -158,6 +161,7 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
                 summary = self._generate_ticket_summary(content, ticket.description_images)
                 return f"Título original: {ticket.title}\n{summary}"
             except Exception:
+                self.degraded = True
                 logger.warning("Falha no resumo visual do ticket %s. Usando texto.", ticket.ticket_id)
         if self._cache is not None:
             summary = self._cache.get_ticket_summary(
@@ -210,6 +214,7 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
         except ResponseError as exc:
             if "token repeat limit reached" not in str(exc).lower():
                 raise
+            self.defect_degraded = True
             # Keep degraded output out of the persistent cache.
             logger.warning("Resumo indisponível por repetição no defeito %s", ticket.defect_id)
             return "Resumo indisponível. Evidências insuficientes para concluir duplicidade."

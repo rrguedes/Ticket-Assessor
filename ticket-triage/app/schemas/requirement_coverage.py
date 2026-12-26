@@ -66,10 +66,11 @@ class CoverageDecision(BaseModel):
 
 
 class RequirementCoverage(CoverageDecision):
+    retryable: bool = Field(default=False, exclude=True)
     requirements: list[RequirementEvidence]
     candidates: list[RequirementCandidate]
 
     @classmethod
     def inconclusive(cls, reason: str, candidates=None):
-        return cls(status="inconclusive", summary=reason, requirements=[], gaps=[],
+        return cls(retryable=True, status="inconclusive", summary=reason, requirements=[], gaps=[],
                    candidates=candidates or [])

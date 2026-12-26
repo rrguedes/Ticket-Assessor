@@ -37,11 +37,11 @@ class BatchQuery:
         if len(ids) > 500:
             raise ValueError("Mais de 500 tickets encontrados. Refine os filtros.")
         items = await self.source.fetch_work_items(
-            self.project, ids, fields=["System.TeamProject", "System.Title", "System.State",
+            self.project, ids, fields=["System.Rev", "System.TeamProject", "System.Title", "System.State",
                                       "System.WorkItemType"], include_comments=False,
         )
         return [
-            BatchTicket(id=item["id"], title=f.get("System.Title", ""),
+            BatchTicket(id=item["id"], revision=item.get("rev") or f.get("System.Rev"), title=f.get("System.Title", ""),
                         type=f.get("System.WorkItemType", ""), state=f.get("System.State", ""))
             for item in items
             if (f := item["fields"]).get("System.TeamProject", "").casefold() == self.project.casefold()

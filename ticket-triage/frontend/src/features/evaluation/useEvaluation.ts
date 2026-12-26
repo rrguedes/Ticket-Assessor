@@ -11,7 +11,7 @@ export function useEvaluation() {
     [steps, setSteps] = useState<string[]>([]),
     [started, setStarted] = useState(0);
   useEffect(() => () => ref.current?.abort(), []);
-  async function run(id: string, checks: Check[]) {
+  async function run(id: string, checks: Check[], incremental = false) {
     if (ref.current) return;
     const controller = new AbortController();
     ref.current = controller;
@@ -21,10 +21,16 @@ export function useEvaluation() {
     setPreview('');
     setSteps([]);
     try {
-      const result = await evaluate(id, checks, controller.signal, (e) => {
-        if (e.type === 'status') setSteps((prev) => [...prev, e.data]);
-        if (e.type === 'preview') setPreview(e.data);
-      });
+      const result = await evaluate(
+        id,
+        checks,
+        controller.signal,
+        (e) => {
+          if (e.type === 'status') setSteps((prev) => [...prev, e.data]);
+          if (e.type === 'preview') setPreview(e.data);
+        },
+        incremental,
+      );
       const selected = new Set(checks);
       if (selected.has('additional_coverage')) selected.add('test_cases');
       setItem({ ...result, requested_checks: [...selected] });

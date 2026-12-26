@@ -5,7 +5,16 @@ export const checks = {
   check_existing_defects: 'Defeitos similares',
   check_documents: 'Documentos',
 };
+export type Decision = {
+  ticket_id: string;
+  status: 'current' | 'pending' | 'stale';
+  evaluation_id: number | null;
+  execute: boolean;
+  reuse: string[];
+  reasons: Record<string, string>;
+};
 export type Selection = {
+  mode: 'incremental' | 'full' | 'pending' | 'stale';
   ids: number[];
   checks: Record<keyof typeof checks, boolean>;
 };
@@ -18,7 +27,12 @@ export type Batch = {
   payload: Selection;
   results: Record<
     string,
-    { evaluation_id: number | null; error: string | null }
+    {
+      evaluation_id: number | null;
+      error: string | null;
+      reused: boolean;
+      skipped: boolean;
+    }
   >;
 };
 async function request<T>(
@@ -57,6 +71,8 @@ export const list = (signal: AbortSignal) =>
   request<Batch[]>('', undefined, signal);
 export const preview = (filters: Record<string, unknown>) =>
   request<Ticket[]>('/preview', filters);
+export const plan = (selection: Selection, signal: AbortSignal) =>
+  request<Decision[]>('/plan', selection, signal);
 export const enqueue = (data: Selection) => request<Batch>('', data);
 export const control = (id: number, action: string) =>
   request<Batch>('/' + id + '/' + action, {});

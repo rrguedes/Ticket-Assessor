@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class EvaluateTicketRequest(BaseModel):
+    incremental: bool = False
     ticket_id: str = Field(
         ..., description="Azure DevOps work item ID", examples=["12345"]
     )
@@ -256,6 +257,7 @@ class DefectExcerpt(BaseModel):
 
 
 class EvaluationResponse(BaseModel):
+    analysis_metadata: dict | None = None
     id: int
     ticket_id: str
     ticket_title: str | None

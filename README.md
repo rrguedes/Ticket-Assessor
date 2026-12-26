@@ -1,5 +1,7 @@
 # Ticket Triage
 
+Consulte o [catálogo de decisões arquiteturais (ADRs)](docs/adr/README.md) e o [modelo para novas decisões](docs/adr/template.md).
+
 Ticket Triage is a FastAPI-based application designed to evaluate Azure DevOps work items for quality, completeness, and readiness for implementation. It helps teams quickly identify tickets that are well-defined and actionable, while also surfacing missing information that could block prioritization or delivery.
 
 ## What the project does

@@ -125,6 +125,7 @@ class RequirementCoverageAnalyzer(RequirementCoverageInterface):
                 break
             report = self.validate_decision(decision, candidates[:count])
             if inputs["ticket"] != ticket or count < len(candidates):
+                report.retryable = True
                 report.summary += " Análise limitada a trechos pelo tamanho do contexto."
                 if report.status in {"not_covered", "partially_covered"}:
                     return RequirementCoverage.inconclusive(

@@ -52,13 +52,16 @@ class DefectRepository(DefectRepositoryInterface):
 
 class CachedTicketFetcher(TicketFetcherInterface):
     def __init__(self, source: TicketFetcherInterface, repository: DefectRepositoryInterface,
-                 project: str):
+                 project: str, *, refresh: bool = False):
+        self._refresh = refresh
         self._source = source
         self._repository = repository
         self._project = project
 
     async def fetch_ticket(self, ticket_id: str) -> TicketData:
-        ticket = await run_in_threadpool(self._repository.get, self._project, ticket_id)
+        ticket = None if self._refresh else await run_in_threadpool(
+            self._repository.get, self._project, ticket_id
+        )
         if ticket is not None:
             return ticket.model_copy(update={"cache_hit": True})
         ticket = await self._source.fetch_ticket(ticket_id)

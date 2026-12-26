@@ -1,3 +1,4 @@
+import {Provenance} from '../batches/Plan';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { proposeCases, proposeRequirements } from '../../services/api';
 import { RequirementCoverage, CoverageSummary } from '../requirements/RequirementCoverage';
@@ -188,6 +189,7 @@ export function Result({
   const proposal = i.requirement_proposals ?? requirements.data;
   return (
     <section className="panel result stack">
+      <Provenance item={i}/>
       <div className="row between">
         <External href={base && base + i.ticket_id}>
           <span className="ticket-id">#{i.ticket_id}</span>

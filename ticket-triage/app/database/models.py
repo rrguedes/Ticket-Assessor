@@ -73,6 +73,7 @@ class TicketEvaluation(Base):
     evaluated_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    analysis_metadata = Column(JSON, nullable=True)
     original_ticket = Column(JSON, nullable=True)
     duration_seconds = Column(Float, nullable=True)
     cache_hit = Column(Boolean, nullable=True)

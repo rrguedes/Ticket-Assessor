@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from app.services.analysis_planner import SkipEvaluation
 from app.services.batch_repository import BatchRepository
 from app.services.interfaces import BatchProcessorInterface
 
@@ -20,13 +21,20 @@ class BatchAnalysis(BatchProcessorInterface):
             try:
                 service = self.service_factory(db)
                 saved = asyncio.run(service.evaluate_ticket(
-                    claim.stage, **claim.payload.checks.model_dump()
+                    claim.stage, mode=claim.payload.mode, **claim.payload.checks.model_dump()
                 ))
                 project = (saved.original_ticket.project or "") if saved.original_ticket else ""
                 if (saved.ticket_id != claim.stage or
                         project.casefold() != self.repository.scope.rsplit("/", 1)[-1]):
                     raise ValueError("Ticket fora do escopo do lote.")
-                result = {"evaluation_id": saved.id}
+                retryable = (getattr(saved, "analysis_metadata", None) or {}).get("retryable", [])
+                retryable = [key for key in retryable if key in ["quality", *(saved.requested_checks or [])]]
+                result = {"evaluation_id": saved.id, "retryable": retryable,
+                          "reused": getattr(service, "reused_evaluation", False) is True}
+                if retryable:
+                    result["error"] = "Análise técnica incompleta."
+            except SkipEvaluation:
+                result = {"skipped": True}
             except Exception as exc:
                 db.rollback()
                 logger.warning("Lote %s, ticket %s: %s", claim.id, claim.stage, type(exc).__name__)

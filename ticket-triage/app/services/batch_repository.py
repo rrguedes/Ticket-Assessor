@@ -26,7 +26,7 @@ class BatchRepository:
         payload = request.model_dump()
         payload["ids"] = list(dict.fromkeys(request.ids))
         with self.sessions.begin() as db:
-            job = BackgroundJob(kind="batch", source="tickets", mode="full", trigger="manual",
+            job = BackgroundJob(kind="batch", source="tickets", mode=request.mode, trigger="manual",
                                 scope=self.scope, payload=payload, status="queued", stage="",
                                 created_at=datetime.now(UTC))
             db.add(job)
@@ -43,6 +43,10 @@ class BatchRepository:
         with self.sessions.begin() as db:
             job = self._locked(db, job_id)
             if action == "retry" and job.status in ("partial", "failed"):
+                if job.mode == "pending" and any(r.get("retryable") for r in job.results.values()):
+                    # A partial evaluation now exists, so retry its failed checks incrementally.
+                    job.mode = "incremental"
+                    job.payload = {**job.payload, "mode": job.mode}
                 job.results = {k: v for k, v in job.results.items() if "error" not in v}
                 job.progress = 100 * len(job.results) // len(job.payload["ids"])
                 job.status, job.finished_at = "queued", None

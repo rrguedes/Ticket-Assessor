@@ -1,9 +1,11 @@
+import { BatchPlan, modes } from './Plan';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { checks, enqueue, preview } from '../../services/batches';
 
 import { SearchFilters } from './SearchFilters';
 export function SelectionForm({ refresh }: { refresh: () => void }) {
+  const [mode, setMode] = useState<keyof typeof modes>('incremental');
   const [ids, setIds] = useState<number[]>([]);
   const [options, setOptions] = useState({
     check_requirements: true,
@@ -101,15 +103,25 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
               </label>
             ))}
           </div>
-          <div>
-            <button
-              className="primary"
-              disabled={busy || !ids.length}
-              onClick={() => start.mutate({ ids, checks: options })}
+          <label>
+            Modo de execução
+            <select
+              value={mode}
+              disabled={busy}
+              onChange={(e) => setMode(e.target.value as keyof typeof modes)}
             >
-              {start.isPending ? 'Enfileirando…' : 'Iniciar lote'}
-            </button>
-          </div>
+              {Object.entries(modes).map(([value, title]) => (
+                <option key={value} value={value}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <BatchPlan
+            selection={{ ids, mode, checks: options }}
+            busy={busy}
+            start={() => start.mutate({ ids, mode, checks: options })}
+          />
         </>
       )}
       {start.error && <p role="alert">{start.error.message}</p>}
