@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { proposeCases, proposeRequirements } from '../../services/api';
 import { RequirementCoverage, CoverageSummary } from '../requirements/RequirementCoverage';
+import { Scenarios } from '../scenarios/Scenarios';
 import { Requirements } from '../requirements/Requirements';
 import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
 import { TestCases } from '../test-cases/TestCases';
@@ -231,6 +232,7 @@ export function Result({
       >
         <TabsList className="tabbar" aria-label="Detalhes da avaliação">
           <TabsTrigger value="overview">Visão geral</TabsTrigger>
+          <TabsTrigger value="scenarios">Cenários e rastreabilidade</TabsTrigger>
           {(review || historical) && (
             <TabsTrigger value="requirements">
               Revisão de requisitos
@@ -317,6 +319,9 @@ export function Result({
               </button>
             </div>
           )}
+        </TabsContent>
+        <TabsContent value="scenarios">
+          <Scenarios key={i.id} id={i.id} ticket={i.ticket_id} />
         </TabsContent>
         <TabsContent value="coverage">
           <RequirementCoverage item={i} />

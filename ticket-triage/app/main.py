@@ -31,6 +31,8 @@ with engine.begin() as connection:
             ADD COLUMN IF NOT EXISTS requirement_proposals JSON,
             ADD COLUMN IF NOT EXISTS quality_audit JSON,
             ADD COLUMN IF NOT EXISTS test_case_coverage TEXT,
+            ADD COLUMN IF NOT EXISTS scenario_report JSON,
+            ADD COLUMN IF NOT EXISTS scenario_reviews JSON,
             ADD COLUMN IF NOT EXISTS requirement_coverage JSON,
             ADD COLUMN IF NOT EXISTS test_case_analysis JSON,
             ADD COLUMN IF NOT EXISTS consulted_test_cases JSON NOT NULL DEFAULT '[]',

@@ -35,6 +35,8 @@ class TicketEvaluation(Base):
     verdict = Column(Text, nullable=False)
     model = Column(String(100), nullable=True)
     test_case_coverage = Column(Text, nullable=True)
+    scenario_report = Column(JSON(none_as_null=True), nullable=True)
+    scenario_reviews = Column(JSON(none_as_null=True), nullable=True)
     requirement_coverage = Column(JSON, nullable=True)
     test_case_analysis = Column(JSON, nullable=True)
     existing_defect_analysis = Column(Text, nullable=True)

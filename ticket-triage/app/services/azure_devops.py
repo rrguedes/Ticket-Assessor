@@ -16,7 +16,7 @@ from urllib.parse import quote
 import httpx
 
 from app.schemas.ticket import TicketData
-from app.services.interfaces import RequirementSourceInterface, TicketFetcherInterface
+from app.services.interfaces import RequirementSourceInterface, TicketFetcherInterface, TraceSourceInterface
 from app.services.utils.html_utils import html_to_text, image_sources
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ def _strip_html(text: str | None) -> str | None:
     return (html_to_text(text) or None) if text else None
 
 
-class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterface):
+class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterface, TraceSourceInterface):
     """Fetches Azure DevOps work items using Personal Access Token auth."""
 
     def __init__(self, org_url: str, project: str, pat: str, *, include_images: bool = False) -> None:
@@ -194,6 +194,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
         work_item_ids: Sequence[int],
         *,
         fields: Sequence[str] | None = None,
+        relations: bool = False,
         include_comments: bool = True,
         batch_size: int = 200,
     ) -> list[dict]:
@@ -212,7 +213,11 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
                     url,
                     headers=self._headers,
                     params={"api-version": "7.1"},
-                    json={"ids": batch, **({"fields": list(fields)} if fields else {})},
+                    json={
+                        "ids": batch,
+                        **({"fields": list(fields)} if fields else {}),
+                        **({"$expand": "Relations"} if relations else {}),
+                    },
                 )
                 try:
                     response.raise_for_status()
@@ -240,6 +245,22 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
 
                 await asyncio.gather(*(add_comments(item) for item in items))
         return items
+
+    async def trace_links(self, project: str, ids: list[int]) -> list[dict]:
+        items = await self.fetch_work_items(project, ids, include_comments=False, relations=True)
+        links = []
+        for item in items:
+            if item["fields"]["System.TeamProject"].casefold() != project.casefold():
+                raise ValueError("Unexpected trace project")
+            for ref in item.get("relations") or []:
+                match = re.search(r"/workitems/(\d+)/?$", ref.get("url", ""), re.I)
+                if match and ref["rel"] in {
+                    "Microsoft.VSTS.Common.TestedBy-Forward",
+                    "Microsoft.VSTS.Common.TestedBy-Reverse",
+                    "System.LinkTypes.Related",
+                }:
+                    links.append(dict(source_id=item["id"], target_id=int(match[1]), relation=ref["rel"]))
+        return links
 
     async def _fetch_comments(
         self,

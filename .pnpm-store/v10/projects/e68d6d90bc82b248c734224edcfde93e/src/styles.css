@@ -700,6 +700,35 @@ main {
 .point {
   padding: 6px 0;
 }
+.scenario, .scenario-form label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scenario-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.scenario-form label {
+  display: grid;
+  gap: 5px;
+}
+.scenario-form :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.scenario blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+.scenario details section {
+  margin-block: 12px;
+}
 .tabbar {
   display: flex;
   overflow-x: auto;

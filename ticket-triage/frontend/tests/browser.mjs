@@ -134,6 +134,27 @@ try {
             : { status: 'ok', quality_version: 'quality-v2-test' },
         });
       }
+      if (path.endsWith('/scenarios')) {
+        if (route.request().method() === 'GET') {
+          return route.fulfill({json: {report: null, reviews: {}}});
+        }
+        return route.fulfill({json: {
+          project: 'RUMO', prompt_version: 'v1', model: 'local', links: null,
+          results: [{
+            scenario: {behavior: 'Bloquear comando', source: 'Falha de comunicação'},
+            requirements: versions[0].requirement_coverage,
+            cases: [], tests: {analysis: [], conclusion: 'Sem evidência.'},
+            test_status: 'inconclusive', diagnosis: 'Revisar dados.', pairs: [],
+          }],
+        }});
+      }
+      if (path.endsWith('/scenario-benchmark')) return route.fulfill({json: []});
+      if (path.endsWith('/scenarios/0/review')) {
+        assert.equal(route.request().method(), 'PUT');
+        const review = route.request().postDataJSON();
+        assert.deepEqual(review.requirement_ids, [45, 46]);
+        return route.fulfill({json: review});
+      }
       if (path.endsWith('/requirement-proposals')) {
         assert.equal(route.request().method(), 'POST');
         requirementCalls++;
@@ -359,6 +380,18 @@ try {
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 760 });
   await checkScore();
+  const scenarioTab = page.getByRole('tab', { name: 'Cenários e rastreabilidade' });
+  await scenarioTab.focus();
+  await scenarioTab.press('Enter');
+  await page.getByRole('button', {name: 'Analisar cenários'}).click();
+  await page.getByText(/Consulta de vínculos indisponível/).waitFor();
+  await page.getByText('Revisar classificação').click();
+  await page.getByLabel('Cobertura esperada de requisitos').selectOption('covered');
+  await page.getByLabel('Cobertura esperada de testes').selectOption('inconclusive');
+  await page.getByLabel('IDs de requisitos', {exact:true}).fill('45, 46');
+  await page.getByRole('button', {name: 'Salvar revisão'}).click();
+  await page.getByText('Revisão registrada.').waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const coverageTab = page.getByRole('tab', { name: 'Cobertura de requisitos' });
   await coverageTab.focus();
   await coverageTab.press('Enter');

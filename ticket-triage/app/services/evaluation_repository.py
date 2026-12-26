@@ -21,10 +21,10 @@ from app.schemas.ticket import (
     TestCaseExcerpt,
     TicketData,
 )
-from app.services.interfaces import EvaluationRepositoryInterface
+from app.services.interfaces import EvaluationRepositoryInterface, ScenarioRepositoryInterface
 
 
-class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
+class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepositoryInterface):
     """Stores and retrieves ticket evaluations in PostgreSQL via SQLAlchemy."""
 
     def __init__(self, db: Session) -> None:
@@ -87,6 +87,28 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
     def get_evaluation(self, evaluation_id: int) -> EvaluationResponse | None:
         record = self._db.get(TicketEvaluation, evaluation_id)
         return EvaluationResponse.model_validate(record) if record is not None else None
+
+    def scenario_data(self, evaluation_id: int) -> tuple[dict | None, dict] | None:
+        row = self._db.query(TicketEvaluation.scenario_report, TicketEvaluation.scenario_reviews).filter(
+            TicketEvaluation.id == evaluation_id
+        ).one_or_none()
+        return (row[0], row[1] or {}) if row else None
+
+    def save_scenarios(self, evaluation_id: int, report: dict) -> dict:
+        return self._save_report(evaluation_id, TicketEvaluation.scenario_report, report)
+
+    def review_scenario(self, evaluation_id: int, position: int, review: dict) -> bool:
+        row = self._db.query(TicketEvaluation).filter_by(id=evaluation_id).with_for_update().first()
+        if not row or not row.scenario_report or not 0 <= position < len(row.scenario_report["results"]):
+            return False
+        row.scenario_reviews = {**(row.scenario_reviews or {}), str(position): review}
+        self._db.commit()
+        return True
+
+    def reviewed_scenarios(self) -> list[tuple[dict, dict]]:
+        return self._db.query(TicketEvaluation.scenario_report, TicketEvaluation.scenario_reviews).filter(
+            TicketEvaluation.scenario_reviews.is_not(None)
+        ).order_by(TicketEvaluation.id).all()
 
     def save_case_proposals(self, evaluation_id: int, report: dict) -> dict:
         return self._save_report(evaluation_id, TicketEvaluation.case_proposals, report)

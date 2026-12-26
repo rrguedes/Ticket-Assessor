@@ -81,6 +81,25 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 
+class TraceSourceInterface(ABC):
+    @abstractmethod
+    async def trace_links(self, project: str, ids: list[int]) -> list[dict]: ...
+
+
+class ScenarioRepositoryInterface(ABC):
+    @abstractmethod
+    def scenario_data(self, evaluation_id: int) -> tuple[dict | None, dict] | None: ...
+
+    @abstractmethod
+    def save_scenarios(self, evaluation_id: int, report: dict) -> dict: ...
+
+    @abstractmethod
+    def review_scenario(self, evaluation_id: int, position: int, review: dict) -> bool: ...
+
+    @abstractmethod
+    def reviewed_scenarios(self) -> list[tuple[dict, dict]]: ...
+
+
 class RequirementSourceInterface(ABC):
     @abstractmethod
     async def query_work_item_ids(self, project: str, where_clause: str) -> list[int]: ...

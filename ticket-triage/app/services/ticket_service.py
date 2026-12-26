@@ -152,7 +152,7 @@ class TicketTriageService:
                 self._test_case_retriever.search,
                 self._build_test_cases_query(ticket_data), k=3
             )
-            test_cases = self._serialize_test_cases(raw_cases)
+            test_cases = self.serialize_test_cases(raw_cases)
 
         if check_existing_defects:
             if self._defect_retriever is None or self._defect_analyzer is None:
@@ -336,7 +336,7 @@ class TicketTriageService:
         ]
 
     @staticmethod
-    def _serialize_test_cases(test_cases: list[dict]) -> list[TestCaseExcerpt]:
+    def serialize_test_cases(test_cases: list[dict]) -> list[TestCaseExcerpt]:
         excerpts = []
         for case in test_cases:
             title = str(case.get("title", ""))

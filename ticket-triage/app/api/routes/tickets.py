@@ -22,6 +22,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.database.connection import SessionLocal, get_db
+from app.schemas.scenario import ScenarioData, ScenarioReport, ScenarioReview
+from app.services.agent.scenario_splitter import ScenarioSplitter
+from app.services.scenario_service import ScenarioService
+from app.services.scenario_benchmark import benchmark
 from app.schemas.test_design import ReviewedProposals
 from app.schemas.requirement_design import RequirementReport
 from app.services.agent.requirement_recommender import RequirementRecommender
@@ -193,6 +197,63 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         background=BackgroundTask(body.aclose),
     )
+
+
+def _get_scenario_service() -> ScenarioService:
+    cfg = get_settings()
+    return ScenarioService(
+        ScenarioSplitter(), WorkItemRequirementRetriever(cfg, hybrid=True),
+        TestCaseRetriever(cfg, cfg.test_case_manifest, hybrid=True),
+        RequirementCoverageAnalyzer(), ExistingTestCaseAnalyzer(),
+        AzureDevOpsTicketFetcher(cfg.azure_devops_org_url, cfg.azure_devops_project, cfg.azure_devops_pat),
+        cfg.azure_devops_project, chat_model_name(cfg), cfg.embedding_model,
+    )
+
+
+@router.get("/evaluations/{evaluation_id}/scenarios")
+def read_scenarios(evaluation_id: int, db: Session = Depends(get_db)) -> ScenarioData:
+    row = PostgreSQLEvaluationRepository(db).scenario_data(evaluation_id)
+    if row is None:
+        raise HTTPException(404, "Avaliação não encontrada.")
+    return ScenarioData(report=row[0], reviews=row[1])
+
+
+@router.post("/evaluations/{evaluation_id}/scenarios")
+async def analyze_scenarios(
+    evaluation_id: int, service: ScenarioService = Depends(_get_scenario_service),
+    db: Session = Depends(get_db),
+) -> ScenarioReport:
+    repo = PostgreSQLEvaluationRepository(db)
+    row = await run_in_threadpool(repo.scenario_data, evaluation_id)
+    if row is None:
+        raise HTTPException(404, "Avaliação não encontrada.")
+    if row[0]:
+        return ScenarioReport.model_validate(row[0])
+    evaluation = await run_in_threadpool(repo.get_evaluation, evaluation_id)
+    await run_in_threadpool(db.rollback)
+    try:
+        report = await service.analyze(evaluation)
+    except (ValueError, OutputParserException, ResponseError, APIError, httpx.HTTPError, OSError) as exc:
+        logger.warning("Scenario analysis failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Não foi possível analisar os cenários. Verifique o ticket e os índices.") from exc
+    saved = await run_in_threadpool(repo.save_scenarios, evaluation_id, report.model_dump(mode="json"))
+    return ScenarioReport.model_validate(saved)
+
+
+@router.put("/evaluations/{evaluation_id}/scenarios/{position}/review")
+def review_scenario(
+    evaluation_id: int, position: int, review: ScenarioReview, db: Session = Depends(get_db),
+) -> ScenarioReview:
+    repo = PostgreSQLEvaluationRepository(db)
+    if not repo.review_scenario(evaluation_id, position, review.model_dump(mode="json")):
+        raise HTTPException(404, "Cenário não encontrado.")
+    return review
+
+
+@router.get("/scenario-benchmark")
+def scenario_benchmark(db: Session = Depends(get_db)) -> list[dict]:
+    rows = PostgreSQLEvaluationRepository(db).reviewed_scenarios()
+    return benchmark(rows, get_settings().azure_devops_project)
 
 
 def _get_requirement_service(db: Session = Depends(get_db)) -> RequirementService:

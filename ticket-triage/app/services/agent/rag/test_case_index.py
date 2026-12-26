@@ -48,7 +48,7 @@ class TestCaseDocumentBuilder:
             "products": ",".join(sorted(case["products"])),
             "suite_ids": ",".join(map(str, sorted(case["suite_ids"]))),
             "url": f"{self._work_item_url}/{case_id}",
-            "revision": int(case.get("rev", 0)),
+            "revision": int(case.get("revision", case.get("rev", 0))),
         }
         return "\n".join(lines), metadata
 
@@ -59,6 +59,7 @@ class TestCaseIndex:
     def __init__(
         self, store_factory, manifest_path: Path, builder: TestCaseDocumentBuilder
     ):
+        self.ranker = None
         self._store_factory = store_factory
         self._manifest_path = manifest_path
         self._builder = builder
@@ -124,15 +125,23 @@ class TestCaseIndex:
         with self._manifest_path.open(encoding="utf-8") as file:
             manifest = json.load(file)
         store = self._store_factory(manifest["collection"])
-        matches = store.similarity_search_with_score(query, k=min(k, manifest["count"]))
+        if self.ranker:
+            query = self.ranker.expand(query)
+        count = manifest["count"]
+        if not count:
+            return []
+        matches = store.similarity_search_with_score(query, k=min(max(30, k) if self.ranker else k, count))
+        rows = [(doc.metadata, doc.page_content, float(distance)) for doc, distance in matches]
+        if self.ranker:
+            rows = self.ranker.rank(manifest["collection"], store, count, query, rows, "case_id", k)
         return [
             {
-                "content": document.page_content,
-                **document.metadata,
-                "distance": float(distance),
+                "content": body,
+                **metadata,
+                "distance": distance,
                 "synced_at": manifest["synced_at"],
             }
-            for document, distance in matches
+            for metadata, body, distance in rows
         ]
 
 

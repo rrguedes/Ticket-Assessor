@@ -8,6 +8,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from app.schemas.requirement_coverage import RequirementCandidate, RequirementSources
+from app.services.agent.rag.hybrid import HybridRanker
 from app.services.interfaces import RequirementSearchInterface
 
 
@@ -32,6 +33,7 @@ class RequirementDocumentBuilder:
 
 class RequirementIndex:
     def __init__(self, settings, source, client, embeddings):
+        self.ranker = None
         self.client = client
         self.embeddings = embeddings
         self.source = source
@@ -97,12 +99,18 @@ class RequirementIndex:
         count = collection.count()
         if not count or not query.strip() or limit <= 0:
             return []
+        if self.ranker:
+            query = self.ranker.expand(query)
         result = collection.query(
             query_embeddings=[self.embeddings.embed_query(query)],
-            n_results=min(count, limit * 3),
+            n_results=min(count, max(30, limit * 3) if self.ranker else limit * 3),
         )
         candidates = {}
-        for meta, body in zip(result["metadatas"][0], result["documents"][0], strict=True):
+        rows = zip(result["metadatas"][0], result["documents"][0], result["distances"][0], strict=True)
+        if self.ranker:
+            rows = self.ranker.rank(active["collection"], collection, count, query, rows,
+                                    "requirement_id", limit)
+        for meta, body, _ in rows:
             if meta["project"] != self.source.project:
                 raise ValueError("Requirement project mismatch")
             item_id = meta["requirement_id"]
@@ -127,8 +135,10 @@ def create_requirement_index(settings, source):
 
 
 class WorkItemRequirementRetriever(RequirementSearchInterface):
-    def __init__(self, settings):
+    def __init__(self, settings, *, hybrid=False):
         self.settings = settings
+        self.hybrid = hybrid
+        self.rankers = {}
 
     def search(self, project, query):
         project = project or self.settings.azure_devops_project
@@ -136,4 +146,8 @@ class WorkItemRequirementRetriever(RequirementSearchInterface):
         if source.project.casefold() != project.casefold():
             raise ValueError("Expected Azure project name")
         index = create_requirement_index(self.settings, source)
+        if self.hybrid:
+            index.ranker = self.rankers.setdefault(
+                source.key, HybridRanker(self.settings.scenario_glossaries.get(source.project))
+            )
         return index.search(query, self.settings.requirement_candidate_limit)

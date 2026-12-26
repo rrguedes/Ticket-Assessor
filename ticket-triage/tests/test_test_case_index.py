@@ -15,22 +15,20 @@ def case(case_id, title):
         "id": case_id,
         "products": ["TWC"],
         "suite_ids": [7],
-        "work_item": {"rev": 2},
-        "normalized": {
-            "title": title,
-            "preconditions": "Trem parado",
-            "steps": [{"action": "Enviar comando", "expected_result": "Aceito"}],
-        },
+        "revision": 2,
+        "title": title,
+        "preconditions": "Trem parado",
+        "steps": [{"action": "Enviar comando", "expected_result": "Aceito"}],
     }
 
 
 class FakeStore:
     def __init__(self, fail=False):
         self.rows = {}
-        self.fail = fail
+        self.fail_build = fail
 
     def add_texts(self, texts, metadatas, ids):
-        if self.fail:
+        if self.fail_build:
             raise RuntimeError("embedding failed")
         for text, metadata, case_id in zip(texts, metadatas, ids):
             self.rows[case_id] = (text, metadata)
@@ -48,11 +46,11 @@ class TestIndex(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.manifest = Path(self.tmp.name) / "manifest.json"
         self.stores = {}
-        self.fail = False
+        self.fail_build = False
 
         def factory(name):
             if name not in self.stores:
-                self.stores[name] = FakeStore(self.fail)
+                self.stores[name] = FakeStore(self.fail_build)
             return self.stores[name]
 
         self.index = TestCaseIndex(
@@ -70,6 +68,7 @@ class TestIndex(unittest.TestCase):
         self.index.rebuild(self.snapshot)
         found = self.index.search("comando")
         self.assertEqual(found[0]["case_id"], 42)
+        self.assertEqual(found[0]["revision"], 2)
         self.assertEqual(found[0]["title"], "Cenário")
         self.assertIn("Resultado esperado: Aceito", found[0]["content"])
         self.assertIn("My%20Project/_workitems/edit/42", found[0]["url"])
@@ -79,7 +78,7 @@ class TestIndex(unittest.TestCase):
 
     def test_failed_rebuild_keeps_previous_index(self):
         original = self.index.rebuild(self.snapshot)
-        self.fail = True
+        self.fail_build = True
         with self.assertRaises(RuntimeError):
             self.index.rebuild(self.snapshot)
         self.assertEqual(
@@ -88,7 +87,7 @@ class TestIndex(unittest.TestCase):
         self.assertEqual(self.index.search("comando")[0]["case_id"], 42)
 
     def test_invalid_snapshot_does_not_publish(self):
-        self.snapshot["cases"][0]["normalized"]["steps_error"] = "invalid"
+        self.snapshot["cases"][0]["steps_error"] = "invalid"
         with self.assertRaises(ValueError):
             self.index.rebuild(self.snapshot)
         self.assertFalse(self.manifest.exists())
