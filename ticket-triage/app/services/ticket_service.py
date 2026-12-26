@@ -24,6 +24,7 @@ from app.schemas.ticket import (
     TestCaseExcerpt,
     TicketData,
 )
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
     TicketSummarizerInterface,
     DefectAnalyzerInterface,
@@ -61,7 +62,9 @@ class TicketTriageService:
         test_case_analyzer: TestCaseAnalyzerInterface | None = None,
         requirement_search: RequirementSearchInterface | None = None,
         requirement_analyzer: RequirementCoverageInterface | None = None,
+        vocabulary: Vocabulary | None = None,
     ) -> None:
+        self._vocabulary = vocabulary or Vocabulary("", [])
         self._requirement_search = requirement_search
         self._requirement_analyzer = requirement_analyzer
         self._ticket_fetcher = ticket_fetcher
@@ -129,6 +132,10 @@ class TicketTriageService:
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
         yield "status", "Resumindo ticket..."
         ticket_text = await run_in_threadpool(self._summarizer.run_agent, ticket_data)
+        defect_query = self._vocabulary.expand(ticket_text, ticket_data.project)
+        ticket_text += self._vocabulary.context(
+            self._build_test_cases_query(ticket_data), ticket_data.project
+        )
         requirement_documents: list[Document] = []
         test_cases: list[TestCaseExcerpt] = []
         defects = []
@@ -138,7 +145,7 @@ class TicketTriageService:
             yield "status", "Consultando requisitos…"
             requirement_documents = await run_in_threadpool(
                 self._requirements_retriever.search,
-                self._build_requirements_query(ticket_data),
+                self._vocabulary.expand(self._build_requirements_query(ticket_data), ticket_data.project),
                 k=3,
             )
 
@@ -150,7 +157,7 @@ class TicketTriageService:
             yield "status", "Consultando casos de teste…"
             raw_cases = await run_in_threadpool(
                 self._test_case_retriever.search,
-                self._build_test_cases_query(ticket_data), k=3
+                self._vocabulary.expand(self._build_test_cases_query(ticket_data), ticket_data.project), k=3
             )
             test_cases = self.serialize_test_cases(raw_cases)
 
@@ -163,7 +170,7 @@ class TicketTriageService:
             # Reserve one extra match in case the current work item is indexed.
             limit = 3
             raw_defects = await run_in_threadpool(
-                self._defect_retriever.search, ticket_text, k=limit + 1
+                self._defect_retriever.search, defect_query, k=limit + 1
             )
             candidates = [
                 defect for defect in raw_defects
@@ -274,11 +281,14 @@ class TicketTriageService:
             query = self._build_test_cases_query(ticket)
             if ticket.root_cause_description:
                 query += "\n" + ticket.root_cause_description
-            candidates = await run_in_threadpool(self._requirement_search.search, ticket.project, query)
+            candidates = await run_in_threadpool(
+                self._requirement_search.search, ticket.project, self._vocabulary.expand(query, ticket.project)
+            )
             scenario = ticket.model_dump_json(include={
                 "title", "description", "acceptance_criteria", "repro_steps",
                 "fix_description", "root_cause_description", "comments",
             }, exclude_none=True)
+            scenario += self._vocabulary.context(query, ticket.project)
             return await self._requirement_analyzer.analyze(scenario, candidates)
         except Exception:
             logging.getLogger(__name__).exception("Requirement coverage unavailable")

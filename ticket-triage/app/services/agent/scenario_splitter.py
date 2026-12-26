@@ -8,6 +8,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.scenario import Scenario, ScenarioList, ScenarioReferences
 from app.services.agent.chat import chat_model
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import AgentInterface
 
 PROMPT = """
@@ -25,6 +26,9 @@ nem acrescente dúvidas se os comportamentos estão explícitos. Não repita cen
 
 
 class ScenarioSplitter(AgentInterface[str, Awaitable[ScenarioList]]):
+    def __init__(self, vocabulary: Vocabulary | None = None):
+        self.vocabulary = vocabulary or Vocabulary("", [])
+
     async def run_agent(self, value: str) -> ScenarioList:
         prompt = ChatPromptTemplate.from_messages([("system", PROMPT), ("human", "{ticket}")])
         chain = prompt | chat_model(temperature=0).with_structured_output(
@@ -33,7 +37,7 @@ class ScenarioSplitter(AgentInterface[str, Awaitable[ScenarioList]]):
         sources = [part for line in re.split(r"\n+|(?<=[.!?])\s+", value)
                    for part in wrap(line, width=600, break_on_hyphens=False)]
         numbered = "\n".join(f"[{i}] {part}" for i, part in enumerate(sources, 1))
-        result = await chain.ainvoke({"ticket": numbered})
+        result = await chain.ainvoke({"ticket": numbered + self.vocabulary.context(value)})
         scenarios = []
         seen = set()
         for item in result.scenarios:

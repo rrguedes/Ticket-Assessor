@@ -124,9 +124,24 @@ try {
   let attempts = 0;
   let outdated = true;
   let requirementCalls = 0;
+  const glossary = { project:'RUMO', entries: [] };
   await page.route('http://localhost:4555/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith('/triage/')) {
+      if (path === '/triage/glossary') {
+        if (route.request().method() === 'POST') {
+          const [term] = route.request().postDataJSON();
+          glossary.entries.push({...term,id:1,revision:1,status:'proposed',published:null,evidence:[],counts:{}});
+          return route.fulfill({json: glossary.entries});
+        }
+        return route.fulfill({json:glossary});
+      }
+      if (path === '/triage/glossary/1') {
+        const data = route.request().postDataJSON();
+        assert.equal(data.action,'approve');
+        Object.assign(glossary.entries[0],{published:data.draft,status:'approved',revision:2});
+        return route.fulfill({json:glossary.entries[0]});
+      }
       if (path === '/triage/healthz') {
         return route.fulfill({
           json: outdated
@@ -465,6 +480,18 @@ try {
   await checkBrand('.wordmark');
   await page.getByRole('link', { name: 'Configurações' }).click();
   await page.getByText('Consultas padrão').waitFor();
+  await page.getByLabel('Abrir menu').click();
+  await page.getByRole('link', { name: 'Glossário' }).click();
+  await page.getByRole('button', { name: 'Novo termo' }).click();
+  await page.getByLabel('Termo ou sigla').fill('XYZ');
+  await page.getByLabel('Definição', {exact:true}).fill('Definição de teste');
+  await page.getByRole('button', { name: 'Salvar proposta' }).click();
+  await page.getByRole('button', { name: 'Revisar XYZ' }).click();
+  await page.getByRole('button', { name: 'Aprovar', exact:true }).press('Enter');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole('button', { name: 'Confirmar publicação' }).click();
+  await page.getByText('Aprovado',{exact:true}).first().waitFor({state:'attached'});
+  await page.getByText('Publicados · 1').waitFor();
   assert.deepEqual(errors, []);
   console.log('Browser checks passed');
 } finally {

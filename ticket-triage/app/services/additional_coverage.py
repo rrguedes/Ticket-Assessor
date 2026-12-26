@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.schemas.test_design import (
     CaseProposals, DesignContext, ProposedCase, ReviewedProposals, ReviewInput, ReviewReport,
 )
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import AgentInterface, EvaluationRepositoryInterface
 
 
@@ -17,7 +18,9 @@ class AdditionalCoverageService:
         repository: EvaluationRepositoryInterface,
         recommender: AgentInterface[DesignContext, Awaitable[CaseProposals]],
         reviewer: AgentInterface[ReviewInput, Awaitable[ReviewReport]],
+        vocabulary: Vocabulary | None = None,
     ):
+        self._vocabulary = vocabulary or Vocabulary("", [])
         self._repository = repository
         self._recommender = recommender
         self._reviewer = reviewer
@@ -39,6 +42,7 @@ class AdditionalCoverageService:
             "description": evaluation.ticket_description or "",
         }
         context = DesignContext(
+            vocabulary=self._vocabulary.context("\n".join(evidence.values()), ticket.project if ticket else None),
             ticket_id=evaluation.ticket_id,
             evidence=evidence,
             requirements=[item.content for item in evaluation.consulted_requirements],

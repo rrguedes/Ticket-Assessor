@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.schemas.scenario import Scenario, ScenarioList, ScenarioReport, ScenarioResult, TracePair
 from app.schemas.ticket import EvaluationResponse
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
     AgentInterface, RequirementCoverageInterface, RequirementSearchInterface,
     TestCaseAnalyzerInterface, TestCaseRetrieverInterface, TraceSourceInterface,
@@ -81,7 +82,10 @@ class ScenarioService:
         requirement_analyzer: RequirementCoverageInterface, test_analyzer: TestCaseAnalyzerInterface,
         source: TraceSourceInterface, project: str, model: str, embedding_model: str,
         prompt_version: str = PROMPT_VERSION,
+        vocabulary: Vocabulary | None = None, use_context: bool = True,
     ):
+        self.vocabulary = vocabulary or Vocabulary("", [])
+        self.use_context = use_context
         self.splitter = splitter
         self.requirements = requirements
         self.cases = cases
@@ -91,15 +95,20 @@ class ScenarioService:
         self.project = project
         self.model = model
         self.embedding_model = embedding_model
-        self.prompt_version = prompt_version
+        self.prompt_version = (
+            f"{prompt_version}-glossary-{self.vocabulary.version}" if self.vocabulary.version else prompt_version
+        )
 
     async def evaluate(self, scenario: Scenario) -> ScenarioResult:
         started = perf_counter()
         query = f"{scenario.behavior}\n{scenario.source}"
+        context = self.vocabulary.context(query, self.project) if self.use_context else ""
+        query = self.vocabulary.expand(query, self.project)
         candidates = await run_in_threadpool(self.requirements.search, self.project, query)
         raw = await run_in_threadpool(self.cases.search, query, k=3)
         cases = TicketTriageService.serialize_test_cases(raw)
         focus = f"Avalie somente este comportamento: {scenario.behavior}\nTrecho do ticket: {scenario.source}"
+        focus += context
         requirements = await self.requirement_analyzer.analyze(focus, candidates)
         tests = await self.test_analyzer.analyze(focus, cases)
         if cases and not tests.analysis:

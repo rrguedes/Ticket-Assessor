@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     chroma_persist_directory: str = "chroma_db"
     requirement_sources: str = "app/requirement_sources.json"
     requirement_index_directory: str = "app/vector_store/requirements"
+    glossary_pdf_collections: dict[str, list[str]] = {
+        "RUMO": ["pdf-modos-de-operacao-cbl", "pdf-modos-de-operacao-twc"]
+    }
     scenario_glossaries: dict[str, dict[str, str]] = {}
     requirement_candidate_limit: int = 10
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"

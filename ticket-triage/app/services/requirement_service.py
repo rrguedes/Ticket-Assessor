@@ -10,6 +10,7 @@ from app.schemas.requirement_design import (
     RequirementReviewInput, RequirementSet,
 )
 from app.schemas.ticket import EvaluationResponse
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import AgentInterface, EvaluationRepositoryInterface
 
 
@@ -50,7 +51,9 @@ class RequirementService:
         repository: EvaluationRepositoryInterface,
         recommender: AgentInterface[RequirementContext, Awaitable[RequirementSet]],
         reviewer: AgentInterface[RequirementReviewInput, Awaitable[RequirementSet]],
+        vocabulary: Vocabulary | None = None,
     ):
+        self._vocabulary = vocabulary or Vocabulary("", [])
         self._repository = repository
         self._recommender = recommender
         self._reviewer = reviewer
@@ -63,6 +66,10 @@ class RequirementService:
             return RequirementReport.model_validate(evaluation.requirement_proposals)
 
         context = build_context(evaluation)
+        context.vocabulary = self._vocabulary.context(
+            "\n".join(context.sources.values()),
+            evaluation.original_ticket.project if evaluation.original_ticket else None,
+        )
         draft = await self._recommender.run_agent(context)
         final = await self._reviewer.run_agent(RequirementReviewInput(context=context, draft=draft))
         requirements = []

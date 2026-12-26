@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import get_settings
 from app.services.agent.chat import chat_model
 from app.services.defect_summary_cache import DefectSummaryCache
+from app.services.glossary_service import Vocabulary
 from app.services.interfaces import TicketSummarizerInterface, DefectExcerpt
 from app.services.utils.ticket_utils import TicketData, normalize_ticket
 
@@ -32,7 +33,8 @@ def _summary_model(*, retry: bool = False):
 class TicketSummarizerAgent(TicketSummarizerInterface):
     """Reduz tickets do Azure DevOps em resumos concisos, usando o modelo de chat da OpenAI ou Ollama."""
 
-    def __init__(self, sessions: sessionmaker | None = None) -> None:
+    def __init__(self, sessions: sessionmaker | None = None, vocabulary: Vocabulary | None = None) -> None:
+        self._vocabulary = vocabulary or Vocabulary("", [])
         self._SYSTEM_PROMPT = (
             """
                 Você é um Systems Engineer e Product Manager especializado
@@ -150,6 +152,7 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
         content = normalize_ticket(ticket.model_copy(update={
             "title": title, "state": None, "priority": None, "assigned_to": None, "tags": None,
         }))
+        content += self._vocabulary.context(content, ticket.project)
         if ticket.description_images:
             try:
                 summary = self._generate_ticket_summary(content, ticket.description_images)
@@ -197,6 +200,9 @@ class TicketSummarizerAgent(TicketSummarizerInterface):
         return summary
 
     async def run_agent_from_defect_excerpt(self, ticket: DefectExcerpt) -> str:
+        context = self._vocabulary.context(ticket.content, ticket.project)
+        if context:
+            ticket = ticket.model_copy(update={"content": ticket.content + context})
         try:
             if self._cache is None:
                 return await self._generate_defect_summary(ticket)

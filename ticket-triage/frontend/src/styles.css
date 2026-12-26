@@ -700,6 +700,17 @@ main {
 .point {
   padding: 6px 0;
 }
+.glossary :is(.search, select, input, textarea, fieldset) {
+  max-width: 100%;
+  min-width: 0;
+}
+.glossary .search {
+  background: var(--surface);
+  color: var(--ink);
+}
+.glossary .row {
+  flex-wrap: wrap;
+}
 .scenario, .scenario-form label {
   min-width: 0;
   overflow-wrap: anywhere;

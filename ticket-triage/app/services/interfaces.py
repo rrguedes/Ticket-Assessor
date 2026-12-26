@@ -14,6 +14,7 @@ from typing import Generic, TypeVar
 
 from langchain_core.documents import Document
 
+from app.schemas.glossary import Candidate, Entry
 from app.schemas.requirement_coverage import RequirementCandidate, RequirementCoverage
 from app.schemas.ticket import (
     AIEvaluationResult,
@@ -79,6 +80,22 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
         has_acceptance: bool = False,
         original_fields: str = "",
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
+
+
+class GlossaryRepositoryInterface(ABC):
+    @abstractmethod
+    def entries(self) -> list[Entry]: ...
+
+    @abstractmethod
+    def create(self, items: list[dict]) -> list[Entry]: ...
+
+    @abstractmethod
+    def update(self, entry: Entry, changes: dict) -> Entry: ...
+
+
+class GlossarySourceInterface(ABC):
+    @abstractmethod
+    def scan(self, term: str | None) -> list[Candidate]: ...
 
 
 class TraceSourceInterface(ABC):

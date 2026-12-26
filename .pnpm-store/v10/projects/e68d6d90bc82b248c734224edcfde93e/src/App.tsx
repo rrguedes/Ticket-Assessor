@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import {
   BookOpen,
+  BookText,
   Bug,
   ClipboardCheck,
   History as HistoryIcon,
@@ -30,6 +31,7 @@ import { Evaluate, Options } from './pages/Evaluate';
 import { Library } from './pages/Library';
 import { overview } from './services/api';
 import type { Check, Evaluation } from './types';
+const Glossary = lazy(() => import('./pages/Glossary'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const main = [
   ['/', 'Avaliar ticket', ScanLine],
@@ -37,6 +39,7 @@ const main = [
   ['/history', 'Histórico', HistoryIcon],
 ] as const;
 const sources = [
+  ['/glossary', 'Glossário', BookText],
   ['/defects', 'Defeitos', Bug],
   ['/tests', 'Casos de teste', ClipboardCheck],
   ['/requirements', 'Documentos de modos de operação', BookOpen],
@@ -248,7 +251,13 @@ export default function App() {
                 key={path}
                 path={path}
                 element={
-                  <Library key={path} kind={path.slice(1)} title={title} />
+                  path === '/glossary' ? (
+                    <Suspense fallback={<p>Carregando glossário…</p>}>
+                      <Glossary />
+                    </Suspense>
+                  ) : (
+                    <Library key={path} kind={path.slice(1)} title={title} />
+                  )
                 }
               />
             ))}

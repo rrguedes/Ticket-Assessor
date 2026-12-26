@@ -3,10 +3,30 @@ SQLAlchemy ORM models.
 Single Responsibility: Only defines the database schema.
 """
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text, text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.sql import func
 
 from app.database.connection import Base
+
+
+class GlossaryTerm(Base):
+    __tablename__ = "glossary_terms"
+    __table_args__ = (UniqueConstraint("organization", "project", "key"),)
+
+    id = Column(Integer, primary_key=True)
+    organization = Column(String(500), nullable=False)
+    project = Column(String(255), nullable=False)
+    key = Column(String(120), nullable=False)
+    term = Column(String(120), nullable=False)
+    revision = Column(Integer, default=1, nullable=False)
+    status = Column(String(20), nullable=False)
+    draft = Column(JSON, nullable=False)
+    published = Column(JSON(none_as_null=True))
+    evidence = Column(JSON, default=list, nullable=False)
+    counts = Column(JSON, default=dict, nullable=False)
+    confidence = Column(String(20), default="", nullable=False)
+    uncertainty = Column(Text, default="", nullable=False)
+    fingerprint = Column(String(64), default="", nullable=False)
 
 
 class TicketEvaluation(Base):

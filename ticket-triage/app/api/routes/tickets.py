@@ -24,6 +24,7 @@ from app.config import get_settings
 from app.database.connection import SessionLocal, get_db
 from app.schemas.scenario import ScenarioData, ScenarioReport, ScenarioReview
 from app.services.agent.scenario_splitter import ScenarioSplitter
+from app.services.glossary_repository import GlossaryRepository
 from app.services.scenario_service import ScenarioService
 from app.services.scenario_benchmark import benchmark
 from app.schemas.test_design import ReviewedProposals
@@ -69,6 +70,7 @@ logger = logging.getLogger(__name__)
 def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
     """Compose the service with its concrete dependencies (DI via FastAPI)."""
     cfg = get_settings()
+    vocabulary = GlossaryRepository(SessionLocal, cfg).vocabulary()
     source = AzureDevOpsTicketFetcher(
         org_url=cfg.azure_devops_org_url,
         project=cfg.azure_devops_project,
@@ -83,7 +85,8 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
             project=cfg.azure_devops_project,
         ),
         ai_evaluator=TicketEvaluatorAgent(),
-        summarizer=TicketSummarizerAgent(sessions=SessionLocal),
+        vocabulary=vocabulary,
+        summarizer=TicketSummarizerAgent(sessions=SessionLocal, vocabulary=vocabulary),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db),
         requirement_search=WorkItemRequirementRetriever(cfg),
         requirement_analyzer=RequirementCoverageAnalyzer(),
@@ -201,12 +204,13 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
 
 def _get_scenario_service() -> ScenarioService:
     cfg = get_settings()
+    vocabulary = GlossaryRepository(SessionLocal, cfg).vocabulary()
     return ScenarioService(
-        ScenarioSplitter(), WorkItemRequirementRetriever(cfg, hybrid=True),
+        ScenarioSplitter(vocabulary), WorkItemRequirementRetriever(cfg, hybrid=True),
         TestCaseRetriever(cfg, cfg.test_case_manifest, hybrid=True),
         RequirementCoverageAnalyzer(), ExistingTestCaseAnalyzer(),
         AzureDevOpsTicketFetcher(cfg.azure_devops_org_url, cfg.azure_devops_project, cfg.azure_devops_pat),
-        cfg.azure_devops_project, chat_model_name(cfg), cfg.embedding_model,
+        cfg.azure_devops_project, chat_model_name(cfg), cfg.embedding_model, vocabulary=vocabulary,
     )
 
 
@@ -258,7 +262,8 @@ def scenario_benchmark(db: Session = Depends(get_db)) -> list[dict]:
 
 def _get_requirement_service(db: Session = Depends(get_db)) -> RequirementService:
     return RequirementService(
-        PostgreSQLEvaluationRepository(db), RequirementRecommender(), RequirementReviewer()
+        PostgreSQLEvaluationRepository(db), RequirementRecommender(), RequirementReviewer(),
+        vocabulary=GlossaryRepository(SessionLocal, get_settings()).vocabulary(),
     )
 
 
@@ -279,7 +284,8 @@ async def propose_requirements(
 
 def _get_coverage_service(db: Session = Depends(get_db)) -> AdditionalCoverageService:
     return AdditionalCoverageService(
-        PostgreSQLEvaluationRepository(db), TestCaseRecommender(), TestCaseReviewer()
+        PostgreSQLEvaluationRepository(db), TestCaseRecommender(), TestCaseReviewer(),
+        vocabulary=GlossaryRepository(SessionLocal, get_settings()).vocabulary(),
     )
 
 

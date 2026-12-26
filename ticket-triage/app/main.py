@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.routes import tickets
+from app.api.routes import glossary, tickets
 from app.services.agent.ticket_evaluator_agent import QUALITY_VERSION
 from app.database.connection import Base, engine
 
@@ -60,6 +60,7 @@ app.add_middleware(
 
 # ── API routes ────────────────────────────────────────────────────────────────
 app.include_router(tickets.router, prefix="/triage")
+app.include_router(glossary.router, prefix="/triage")
 
 
 @app.get("/triage/healthz", tags=["healthz"])

@@ -48,6 +48,7 @@ class RequirementSet(BaseModel, extra="forbid"):
 
 
 class RequirementContext(BaseModel):
+    vocabulary: str = ""
     coverage_notes: list[str] = []
     sources: dict[str, str]
 

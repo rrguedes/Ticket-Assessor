@@ -10,6 +10,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class DesignContext(BaseModel):
+    vocabulary: str = ""
     ticket_id: str
     evidence: dict[str, str]
     requirements: list[str]
