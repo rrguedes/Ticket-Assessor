@@ -53,14 +53,17 @@ class PDFDocumentLoaderRAGService:
     def split_text_into_chunks(self, text: str, chunk_size: int = 1000) -> list[str]:
         """Divide o texto em chunks de tamanho especificado."""
         text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size, chunk_overlap=100
+            chunk_size=chunk_size, chunk_overlap=100 if chunk_size > 100 else 0,
+            separators=["\n\n", "\n", " ", ""] if chunk_size > 100 else [""]
         )
         return text_splitter.split_text(text)
 
-    def index_chunks_into_vector_store(self, chunks: list[str], metadata: dict):
+    def index_chunks_into_vector_store(self, chunks: list[str], metadata: dict | None = None):
         """Indexa os chunks em uma loja de vetores (exemplo fictício)."""
-        for chunk in chunks:
-            self._vector_store.add_texts([chunk], [metadata])
+        metadata = metadata or {"source": self.file_path, "collection": self.collection_name}
+        for offset in range(0, len(chunks), 32):
+            batch = chunks[offset:offset + 32]
+            self._vector_store.add_texts(batch, [metadata] * len(batch))
 
     def load_and_process_document(self):
         """Carrega, divide e indexa o documento PDF."""

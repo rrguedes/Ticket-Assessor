@@ -1,8 +1,10 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import chromadb
 import pytest
+from ollama import ResponseError
 from langchain_core.runnables import RunnableLambda
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -220,3 +222,44 @@ async def test_stream_and_history_keep_empty_search_inconclusive(sample_ticket, 
         assert saved.requirement_coverage.status == "inconclusive"
         assert saved.requested_checks == ["requirements"]
         assert not saved.consulted_requirements
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["covered", "not_covered", "overflow", "unrelated"])
+async def test_context_limits_and_retry(monkeypatch, outcome):
+    candidate = RequirementCandidate(
+        requirement_id=5, state="Done", revision=1, title="Start", project="Example",
+        requirement_type="Requirement", url="https://example.org", hierarchy="Product",
+        content="Block startup",
+    )
+    prompts = []
+
+    def invoke(prompt):
+        prompts.append(prompt.to_string())
+        if outcome == "unrelated":
+            raise ResponseError("invalid model", 400)
+        if len(prompts) == 1 or outcome == "overflow":
+            raise ResponseError("the prompt is longer than the context length", 400)
+        if outcome == "not_covered":
+            return CoverageDecision(status=outcome, summary="Missing", requirements=[],
+                                    gaps=[dict(description="Gap", recommendation="Review")])
+        return CoverageDecision(status="covered", summary="Match", gaps=[],
+                                requirements=[dict(requirement_id=5, justification="Match")])
+
+    model = MagicMock()
+    model.return_value.with_structured_output.return_value = RunnableLambda(invoke)
+    monkeypatch.setattr("app.services.agent.requirement_coverage_analyzer.chat_model", model)
+    ticket = json.dumps({"title": "Startup", "description": "á" * 100000,
+                         "repro_steps": "Open door", "comments": ["log" * 50000, "Latest"]},
+                        ensure_ascii=False) + "\nGlossary"
+    analyzer = RequirementCoverageAnalyzer()
+    if outcome == "unrelated":
+        with pytest.raises(ResponseError):
+            await analyzer.analyze(ticket, [candidate])
+        return
+    report = await analyzer.analyze(ticket, [candidate])
+    assert report.status == ("covered" if outcome == "covered" else "inconclusive")
+    assert report.candidates == [candidate]
+    assert len(prompts) == (3 if outcome == "overflow" else 2)
+    assert len(prompts[1].encode()) < len(prompts[0].encode()) < 32768
+    for prompt in prompts:
+        assert all(term in prompt for term in ("Startup", "Open door", "Latest", "Glossary", "Block startup"))

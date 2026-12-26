@@ -64,23 +64,65 @@ class TestCaseIndex:
         self._manifest_path = manifest_path
         self._builder = builder
 
-    def rebuild(self, snapshot: dict, batch_size: int = 32) -> dict:
+    def rebuild(self, snapshot: dict, batch_size: int = 32, progress=None) -> dict:
         self._validate(snapshot, batch_size)
         name = f"test_cases_{uuid.uuid4().hex}"
         store = self._store_factory(name)
         cases = snapshot["cases"]
         for offset in range(0, len(cases), batch_size):
+            if progress:
+                progress(offset, len(cases))
             self._index_batch(
                 store, cases[offset : offset + batch_size], snapshot["plan_id"]
             )
+        return self.publish_snapshot(name, snapshot)
+
+    def publish_snapshot(self, name: str, snapshot: dict) -> dict:
         manifest = {
             "collection": name,
             "plan_id": snapshot["plan_id"],
             "synced_at": snapshot["synced_at"],
-            "count": len(cases),
+            "count": len(snapshot["cases"]),
+            "products": snapshot.get("products", {}),
+            "project": snapshot.get("project"),
+            "embedding_model": snapshot.get("embedding_model"),
         }
         self._publish(manifest)
         return manifest
+
+    def incremental(self, snapshot, client, embeddings, previous, progress):
+        """Copy matching vectors to a staged collection and omit removed case IDs."""
+        self._validate(snapshot, 32)
+        old = client.get_collection(previous["collection"])
+        name = f"test_cases_{uuid.uuid4().hex}"
+        target = client.create_collection(name)
+        cases = snapshot["cases"]
+        generated = 0
+        try:
+            for offset in range(0, len(cases), 32):
+                progress(offset, len(cases))
+                batch = cases[offset:offset + 32]
+                ids = [str(case["id"]) for case in batch]
+                docs = [self._builder.build(case, snapshot["plan_id"]) for case in batch]
+                cached = old.get(ids=ids, include=["documents", "embeddings"])
+                prior = {key: (text, vector) for key, text, vector in zip(
+                    cached["ids"], cached["documents"], cached["embeddings"], strict=True
+                )}
+                vectors = {key: list(prior[key][1]) for key, doc in zip(ids, docs)
+                           if key in prior and prior[key][0] == doc[0]}
+                missing = {key: doc[0] for key, doc in zip(ids, docs) if key not in vectors}
+                if missing:
+                    vectors.update(zip(missing, embeddings.embed_documents(list(missing.values())), strict=True))
+                    generated += len(missing)
+                target.add(ids=ids, documents=[d[0] for d in docs], metadatas=[d[1] for d in docs],
+                           embeddings=[vectors[key] for key in ids])
+            if target.count() != len(cases):
+                raise ValueError("Incomplete test index")
+            self.publish_snapshot(name, snapshot)
+        except Exception:
+            client.delete_collection(name)
+            raise
+        return generated
 
     @staticmethod
     def _validate(snapshot: dict, batch_size: int) -> None:

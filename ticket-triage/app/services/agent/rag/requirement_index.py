@@ -49,7 +49,7 @@ class RequirementIndex:
             raise ValueError("Requirement index configuration changed. Run full sync.")
         return manifest
 
-    def publish(self, records, previous=None):
+    def publish(self, records, previous=None, progress=None):
         name = f"requirements-{self.source.key}-{uuid4().hex}"
         old = self.client.get_collection(previous["collection"]) if previous else None
         target = self.client.create_collection(name)
@@ -63,6 +63,8 @@ class RequirementIndex:
                     chunks[key] = (text, body, metadata)
             keys = list(chunks)
             for offset in range(0, len(keys), 32):
+                if progress:
+                    progress(offset, len(keys))
                 batch = keys[offset:offset + 32]
                 vectors = {}
                 if old is not None:
@@ -82,6 +84,7 @@ class RequirementIndex:
                 raise ValueError("Incomplete requirement index")
             manifest = {
                 "identity": self.identity, "collection": name, "records": records,
+                "chunk_count": len(keys),
                 "synced_at": datetime.now(timezone.utc).isoformat(),
             }
             self.path.parent.mkdir(parents=True, exist_ok=True)

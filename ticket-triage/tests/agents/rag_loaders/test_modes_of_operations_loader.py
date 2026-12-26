@@ -45,6 +45,7 @@ async def test_index_chunks_into_vector_store(loader: PDFDocumentLoaderRAGServic
     with patch.object(loader._vector_store, "add_texts", return_value=None) as mock_add:
         chunks = ["chunk1", "chunk2"]
         loader.index_chunks_into_vector_store(chunks)
+        mock_add.assert_called_once_with(chunks, [{"source": loader.file_path, "collection": loader.collection_name}] * 2)
 
 
 def test_search_filters_by_collection(loader: PDFDocumentLoaderRAGService):

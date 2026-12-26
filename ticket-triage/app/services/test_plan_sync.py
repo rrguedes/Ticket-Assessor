@@ -15,12 +15,18 @@ import httpx
 from app.services.test_case_text import normalize_test_case
 
 
+DEFAULT_PLAN_ID = 536901
+DEFAULT_SUITES = {"CBL": "Non IVOC CBL", "TWC": "Non IVOC TWC"}
+
+
 class TestPlanSync:
-    def __init__(self, org_url: str, project: str, pat: str, plan_id: int = 536901):
+    def __init__(self, org_url: str, project: str, pat: str, plan_id: int = DEFAULT_PLAN_ID,
+                 suites: dict[str, str] | None = None):
         self.base = f"{org_url.rstrip('/')}/{quote(project, safe='')}"
         self.org_url = org_url.rstrip("/")
         self.project = project
         self.plan_id = plan_id
+        self.suites = dict(DEFAULT_SUITES if suites is None else suites)
         token = base64.b64encode(f":{pat}".encode()).decode()
         self.headers = {"Authorization": f"Basic {token}", "Accept": "application/json"}
 
@@ -50,8 +56,7 @@ class TestPlanSync:
         suites = await self._pages(client, f"{prefix}/suites")
         cases: dict[int, dict] = {}
 
-        # TODO: This is a bit of a hack, but it works for now. We should probably make this more robust in the future.
-        for product, name in (("CBL", "Non IVOC CBL"), ("TWC", "Non IVOC TWC")):
+        for product, name in self.suites.items():
             matches = [
                 suite
                 for suite in suites
@@ -112,6 +117,11 @@ class TestPlanSync:
     async def sync(self, destination: Path) -> dict:
         async with httpx.AsyncClient(timeout=60) as client:
             snapshot = await self.fetch(client)
+        self.save_snapshot(snapshot, destination)
+        return snapshot
+
+    @staticmethod
+    def save_snapshot(snapshot: dict, destination: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
 
         temp_name = None
@@ -127,4 +137,3 @@ class TestPlanSync:
         finally:
             if temp_name and os.path.exists(temp_name):
                 os.unlink(temp_name)
-        return snapshot

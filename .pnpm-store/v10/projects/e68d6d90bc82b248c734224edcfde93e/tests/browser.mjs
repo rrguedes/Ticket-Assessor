@@ -124,10 +124,48 @@ try {
   let attempts = 0;
   let outdated = true;
   let requirementCalls = 0;
+  const work = [];
+  const batches = [];
+  const policy = {sources:['requirements'],interval_hours:0,stale_hours:168,plan_id:null,suites:{},discover_after_sync:false,schedule_mode:'incremental'};
   const glossary = { project:'RUMO', entries: [] };
   await page.route('http://localhost:4555/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith('/triage/')) {
+      if(path==='/triage/batches/options') return route.fulfill({json:{
+        types:{Bug:['Active'],Task:['Pending']},areas:['Project'],iterations:['Project'],severities:['Critical']
+      }});
+      if(path==='/triage/batches/preview') return route.fulfill({json:[{id:72,title:'Teste em lote',state:'Active',type:'Bug'}]});
+      if(path==='/triage/batches'){
+        if(route.request().method()==='POST'){
+          batches.push({id:1,created_at:new Date().toISOString(),payload:route.request().postDataJSON(),status:'queued',results:{},progress:0,stage:''});
+          return route.fulfill({json:batches[0]});
+        }
+        return route.fulfill({json:batches});
+      }
+      if(path==='/triage/batches/1/pause'){
+        batches[0].status='paused';
+        return route.fulfill({json:batches[0]});
+      }
+      if (path === '/triage/knowledge') return route.fulfill({json:{
+        project:'RUMO',policy,next_run:null,sources:[{source:'requirements',count:13,status:'stale',detail:'15 trechos',products:{CBL:13}}]
+      }});
+      if (path === '/triage/knowledge/settings') {
+        Object.assign(policy,route.request().postDataJSON());
+        return route.fulfill({json:policy});
+      }
+      if (path === '/triage/knowledge/jobs') {
+        if (route.request().method()==='POST') {
+          const data=route.request().postDataJSON();
+          assert.equal(data.source,'requirements');
+          work.push({...data,id:1,status:'queued',progress:0,stage:'Aguardando',results:{}});
+          return route.fulfill({json:work[0]});
+        }
+        return route.fulfill({json:work});
+      }
+      if(path==='/triage/knowledge/jobs/1'){
+        work[0].status='cancelled';
+        return route.fulfill({status:204});
+      }
       if (path === '/triage/glossary') {
         if (route.request().method() === 'POST') {
           const [term] = route.request().postDataJSON();
@@ -492,6 +530,37 @@ try {
   await page.getByRole('button', { name: 'Confirmar publicação' }).click();
   await page.getByText('Aprovado',{exact:true}).first().waitFor({state:'attached'});
   await page.getByText('Publicados · 1').waitFor();
+  await page.getByLabel('Abrir menu').click();
+  await page.getByRole('link',{name:'Base de conhecimento'}).click();
+  await page.getByText('Desatualizada',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Sincronizar Requisitos'}).press('Enter');
+  await page.getByRole('button',{name:'Cancelar tarefa'}).click();
+  await page.getByText(/Cancelada/).waitFor();
+  await page.getByText('Fontes e agendamento').click();
+  await page.getByLabel(/Intervalo em horas/).fill('12');
+  await page.getByRole('button',{name:'Salvar configuração'}).click();
+  await page.getByText('Configuração salva.').waitFor();
+  assert.equal(policy.interval_hours,12);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByLabel('Abrir menu').click();
+  await page.getByRole('link',{name:'Análise em lote'}).click();
+  await page.getByText('Tipos · Bug',{exact:true}).press('Enter');
+  await page.getByRole('checkbox',{name:'Task',exact:true}).check();
+  await page.getByText('Estados · Sem filtro',{exact:true}).click();
+  await page.getByRole('checkbox',{name:'Pending'}).check();
+  await page.getByLabel('IDs específicos').fill('0');
+  await page.getByRole('button',{name:'Buscar tickets'}).press('Enter');
+  await page.getByText(/IDs numéricos positivos/).waitFor();
+  await page.getByLabel('IDs específicos').fill('72, 72\n72');
+  const previewRequest=page.waitForRequest(r=>r.url().endsWith('/batches/preview'));
+  await page.getByRole('button',{name:'Buscar tickets'}).press('Enter');
+  assert.deepEqual((await previewRequest).postDataJSON(),{ids:[72],types:'Bug,Task',states:'Pending'});
+  await page.getByText(/Teste em lote/).waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByRole('button',{name:'Iniciar lote'}).click();
+  await page.getByRole('button',{name:'Pausar'}).click();
+  await page.getByText('Pausado',{exact:true}).waitFor();
+  assert.deepEqual(batches[0].payload.ids,[72]);
   assert.deepEqual(errors, []);
   console.log('Browser checks passed');
 } finally {

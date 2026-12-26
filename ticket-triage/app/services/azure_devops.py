@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.schemas.batch import FilterOptions
 from app.schemas.ticket import TicketData
 from app.services.interfaces import RequirementSourceInterface, TicketFetcherInterface, TraceSourceInterface
 from app.services.utils.html_utils import html_to_text, image_sources
@@ -29,6 +30,16 @@ _PRIORITY_MAP: dict[int, str] = {
     3: "Medium",
     4: "Low",
 }
+
+
+def _classification_paths(node: dict, parent: str = "") -> list[str]:
+    if not node.get("name"):
+        return []
+    path = parent + "\\" + node["name"] if parent else node["name"]
+    return [path] + [
+        nested for child in node.get("children") or []
+        for nested in _classification_paths(child, path)
+    ]
 
 
 def _strip_html(text: str | None) -> str | None:
@@ -50,6 +61,36 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
 
     def _project_url(self, project: str) -> str:
         return f"{self._base_url}/{quote(project, safe='')}"
+
+    async def batch_options(self) -> FilterOptions:
+        base = f"{self._project_url(self._project)}/_apis/wit"
+
+        async def read(path, **params):
+            try:
+                response = await client.get(
+                    f"{base}/{path}", headers=self._headers,
+                    params={"api-version": "7.1", **params},
+                )
+                response.raise_for_status()
+                return response.json()
+            except (httpx.HTTPError, ValueError):
+                return {}
+
+        async with httpx.AsyncClient(timeout=12) as client:
+            types, areas, iterations, severity = await asyncio.gather(
+                read("workitemtypes"),
+                read("classificationnodes/areas", **{"$depth": 14}),
+                read("classificationnodes/iterations", **{"$depth": 14}),
+                read("workitemtypes/Bug/fields/Microsoft.VSTS.Common.Severity",
+                     **{"$expand": "all"}),
+            )
+        return FilterOptions(
+            types={item["name"]: [s["name"] for s in item.get("states", [])]
+                   for item in types.get("value", []) if not item.get("isDisabled")},
+            areas=_classification_paths(areas),
+            iterations=_classification_paths(iterations),
+            severities=severity.get("allowedValues") or [],
+        )
 
     async def fetch_ticket(self, ticket_id: str) -> TicketData:
         url = f"{self._project_url(self._project)}/_apis/wit/workitems/{ticket_id}"

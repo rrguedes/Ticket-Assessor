@@ -11,9 +11,11 @@ import { useQuery } from '@tanstack/react-query';
 import {
   BookOpen,
   BookText,
+  Database,
   Bug,
   ClipboardCheck,
   History as HistoryIcon,
+  ListChecks,
   LayoutDashboard,
   Menu,
   Moon,
@@ -31,14 +33,18 @@ import { Evaluate, Options } from './pages/Evaluate';
 import { Library } from './pages/Library';
 import { overview } from './services/api';
 import type { Check, Evaluation } from './types';
+const Batches = lazy(() => import('./pages/Batches'));
+const Knowledge = lazy(() => import('./pages/Knowledge'));
 const Glossary = lazy(() => import('./pages/Glossary'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const main = [
   ['/', 'Avaliar ticket', ScanLine],
+  ['/batches', 'Análise em lote', ListChecks],
   ['/dashboard', 'Visão geral', LayoutDashboard],
   ['/history', 'Histórico', HistoryIcon],
 ] as const;
 const sources = [
+  ['/knowledge', 'Base de conhecimento', Database],
   ['/glossary', 'Glossário', BookText],
   ['/defects', 'Defeitos', Bug],
   ['/tests', 'Casos de teste', ClipboardCheck],
@@ -246,12 +252,24 @@ export default function App() {
                 <Detail key={location.pathname} base={base} repeat={repeat} />
               }
             />
+            <Route
+              path="/batches"
+              element={
+                <Suspense fallback="Carregando…">
+                  <Batches />
+                </Suspense>
+              }
+            />
             {sources.map(([path, title]) => (
               <Route
                 key={path}
                 path={path}
                 element={
-                  path === '/glossary' ? (
+                  path === '/knowledge' ? (
+                    <Suspense fallback={<p>Carregando índices…</p>}>
+                      <Knowledge />
+                    </Suspense>
+                  ) : path === '/glossary' ? (
                     <Suspense fallback={<p>Carregando glossário…</p>}>
                       <Glossary />
                     </Suspense>

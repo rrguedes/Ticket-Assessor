@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     }
     scenario_glossaries: dict[str, dict[str, str]] = {}
     requirement_candidate_limit: int = 10
+    knowledge_pdf_directory: str = "app/vector_store"
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"
     test_case_index: str = "sample_index.json"
     azure_devops_defect_projects: str = "RUMO"

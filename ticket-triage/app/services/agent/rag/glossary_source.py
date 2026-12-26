@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from app.schemas.glossary import Candidate, Evidence
+from app.services.agent.rag.document_sync import published_documents
 from app.services.agent.rag.requirement_index import load_source
 from app.services.interfaces import GlossarySourceInterface
 
@@ -75,8 +76,8 @@ class IndexedGlossarySource(GlossarySourceInterface):
     def _collections(self):
         cfg = self.settings
         project = cfg.azure_devops_project
-        for name in cfg.glossary_pdf_collections.get(project, []):
-            yield "pdf", name
+        for record in published_documents(cfg).values():
+            yield "pdf", record["collection"]
         try:
             source = load_source(cfg, project)
         except (FileNotFoundError, ValueError):

@@ -39,7 +39,9 @@ async def test_fetch_paginates_and_preserves_shared_cases():
         ).fetch(client)
     assert result["plan_id"] == 536901
     assert result["cases"][0]["products"] == ["CBL", "TWC"]
-    assert result["cases"][0]["work_item"]["rev"] == 3
+    assert result["cases"][0]["revision"] == 3
+    assert result["cases"][0]["title"] == "Test"
+    assert result["cases"][0]["suite_ids"] == [10, 20]
 
 
 @pytest.mark.asyncio

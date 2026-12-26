@@ -14,6 +14,7 @@ from typing import Generic, TypeVar
 
 from langchain_core.documents import Document
 
+from app.schemas.knowledge import JobView, KnowledgePolicy, SyncRequest
 from app.schemas.glossary import Candidate, Entry
 from app.schemas.requirement_coverage import RequirementCandidate, RequirementCoverage
 from app.schemas.ticket import (
@@ -80,6 +81,42 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
         has_acceptance: bool = False,
         original_fields: str = "",
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
+
+
+class JobHandlerInterface(ABC):
+    @abstractmethod
+    async def execute(self, job: JobView, policy: KnowledgePolicy, progress) -> dict: ...
+
+
+class BatchProcessorInterface(ABC):
+    @abstractmethod
+    def process_next(self) -> None: ...
+
+
+class JobRepositoryInterface(ABC):
+    @abstractmethod
+    def worker_lock(self): ...
+
+    @abstractmethod
+    def settings(self): ...
+
+    @abstractmethod
+    def configure(self, policy: KnowledgePolicy) -> None: ...
+
+    @abstractmethod
+    def cancel(self, job_id: int) -> bool: ...
+
+    @abstractmethod
+    def enqueue(self, request: SyncRequest) -> JobView: ...
+
+    @abstractmethod
+    def history(self) -> list[JobView]: ...
+
+    @abstractmethod
+    def claim(self) -> tuple[JobView, KnowledgePolicy] | None: ...
+
+    @abstractmethod
+    def record(self, job_id: int, **values) -> None: ...
 
 
 class GlossaryRepositoryInterface(ABC):

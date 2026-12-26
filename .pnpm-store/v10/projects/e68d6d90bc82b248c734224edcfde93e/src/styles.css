@@ -700,6 +700,84 @@ main {
 .point {
   padding: 6px 0;
 }
+.batch-fields {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.batch-fields legend {
+  font-weight: 600;
+  padding-inline: 6px;
+}
+.batch-grid {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.batch-choices {
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--surface);
+}
+.batch-choices summary {
+  cursor: pointer;
+}
+.batch-choices[open] summary {
+  margin-bottom: 12px;
+}
+.batch-choices .batch-list {
+  max-height: 190px;
+  gap: 10px;
+}
+.batch-fields label {
+  min-width: 0;
+}
+.batch-fields :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.batch-list {
+  max-height: 320px;
+  overflow: auto;
+  padding: 6px;
+}
+.batch-list input {
+  flex-shrink: 0;
+}
+.kb-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.kb .evidence, .kb fieldset, .kb select {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.kb .kb-number {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.kb progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.kb .scenario-form label.kb-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kb .kb-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.kb .scenario-fields {
+  align-items: end;
+}
 .glossary :is(.search, select, input, textarea, fieldset) {
   max-width: 100%;
   min-width: 0;

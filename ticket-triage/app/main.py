@@ -6,6 +6,7 @@ Registers middleware, mounts the API router and serves the static frontend.
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,12 +14,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.routes import glossary, tickets
+from app.api.routes import batches, glossary, knowledge, tickets
 from app.services.agent.ticket_evaluator_agent import QUALITY_VERSION
 from app.database.connection import Base, engine
 
 # ── Create tables (idempotent) ────────────────────────────────────────────────
 with engine.begin() as connection:
+    connection.execute(text("SELECT pg_advisory_xact_lock(7743, 1)"))
     Base.metadata.create_all(bind=connection)
     # Existing databases need the new columns because create_all only creates tables.
     connection.execute(text("""
@@ -42,7 +44,19 @@ with engine.begin() as connection:
     """))
 
 # ── Application ───────────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    worker = knowledge.build_worker()
+    worker.thread.start()
+    try:
+        yield
+    finally:
+        worker.stop.set()
+        worker.thread.join(timeout=4)
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Ticket Triage System",
     description="AI-powered Azure DevOps ticket quality evaluation.",
     version="1.0.0",
@@ -59,8 +73,10 @@ app.add_middleware(
 )
 
 # ── API routes ────────────────────────────────────────────────────────────────
+app.include_router(batches.router, prefix="/triage")
 app.include_router(tickets.router, prefix="/triage")
 app.include_router(glossary.router, prefix="/triage")
+app.include_router(knowledge.router, prefix="/triage")
 
 
 @app.get("/triage/healthz", tags=["healthz"])

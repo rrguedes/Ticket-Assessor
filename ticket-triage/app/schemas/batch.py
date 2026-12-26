@@ -1,0 +1,64 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
+
+Action = Literal["pause", "resume", "cancel", "retry"]
+TextFilter = Annotated[str, Field(max_length=255)]
+
+
+class FilterOptions(BaseModel):
+    types: dict[str, list[str]]
+    areas: list[str]
+    iterations: list[str]
+    severities: list[str]
+
+
+class BatchFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    area: TextFilter = ""
+    iteration: TextFilter = ""
+    types: TextFilter = ""
+    states: TextFilter = ""
+    severity: TextFilter = ""
+    assigned_to: TextFilter = ""
+    tag: TextFilter = ""
+    created_days: PositiveInt | None = Field(None, le=36500)
+    changed_days: PositiveInt | None = Field(None, le=36500)
+    ids: list[PositiveInt] = Field(default_factory=list, max_length=500)
+
+
+class BatchTicket(BaseModel):
+    id: int
+    title: str
+    state: str
+    type: str
+
+
+class BatchChecks(BaseModel):
+    check_requirements: bool = True
+    check_test_cases: bool = True
+    check_documents: bool = False
+    check_existing_defects: bool = False
+
+
+class BatchRequest(BaseModel):
+    ids: list[PositiveInt] = Field(min_length=1, max_length=500)
+    checks: BatchChecks = Field(default_factory=BatchChecks)
+
+
+class BatchResult(BaseModel):
+    evaluation_id: int | None = None
+    error: str | None = None
+
+
+class BatchView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    status: str
+    payload: BatchRequest
+    results: dict[str, BatchResult]
+    progress: int
+    stage: str
+    created_at: datetime
+    finished_at: datetime | None

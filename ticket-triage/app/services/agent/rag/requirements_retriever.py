@@ -28,6 +28,7 @@ class RequirementsRetriever(RequirementsRetrieverInterface):
     def __init__(
         self,
         collection_names: Sequence[str] = DEFAULT_COLLECTIONS,
+        *, published: dict | None = None,
     ) -> None:
         self._collection_names = tuple(collection_names)
         self._embeddings = OllamaEmbeddings(
@@ -36,7 +37,7 @@ class RequirementsRetriever(RequirementsRetrieverInterface):
         )
         self._vector_stores = {
             name: Chroma(
-                collection_name=name,
+                collection_name=published[name]["collection"] if published else name,
                 embedding_function=self._embeddings,
                 persist_directory=str(os.getenv("CHROMA_PERSIST_DIRECTORY")),
             )

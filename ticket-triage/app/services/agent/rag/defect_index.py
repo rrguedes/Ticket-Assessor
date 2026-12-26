@@ -57,12 +57,14 @@ class DefectIndex:
         self._manifest_path = manifest_path
         self._builder = builder
 
-    def rebuild(self, snapshot: dict, batch_size: int = 32) -> dict:
+    def rebuild(self, snapshot: dict, batch_size: int = 32, progress=None) -> dict:
         self._validate(snapshot, batch_size)
         collection = f"existing_defects_{uuid.uuid4().hex}"
         store = self._store_factory(collection)
         items = snapshot["work_items"]
         for offset in range(0, len(items), batch_size):
+            if progress:
+                progress(offset, len(items))
             batch = items[offset : offset + batch_size]
             documents = [self._builder.build(item) for item in batch]
             store.add_texts(

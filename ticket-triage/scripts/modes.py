@@ -1,11 +1,10 @@
 """Indexa os documentos de modo de operação: python -m scripts.modes --help."""
 
 import argparse
-import re
 import sys
-import unicodedata
 from pathlib import Path
 
+from app.services.agent.rag.document_sync import collection_name as _collection_name
 from app.services.agent.rag.document_loader import PDFDocumentLoaderRAGService
 
 
@@ -17,16 +16,6 @@ def _indexer(path: str) -> bool:
     indexer = PDFDocumentLoaderRAGService(str(pdf_file), collection_name)
     indexer.load_and_process_document()
     return True
-
-
-def _collection_name(name: str) -> str:
-    """Normaliza o nome da coleção"""
-    nome = Path(name).stem.lower()
-    nome = unicodedata.normalize("NFKD", nome)
-    nome = "".join(c for c in nome if not unicodedata.combining(c))
-    nome = re.sub(r"[^a-z0-9]+", "-", nome).strip("-")
-    nome = nome[:59].rstrip("-") or "arquivo"
-    return f"pdf-{nome}"
 
 
 def _search(query: str, k: int, collection: str):

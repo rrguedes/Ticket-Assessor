@@ -5,6 +5,9 @@ from pydantic import SecretStr
 from app.config import Settings, get_settings
 
 
+OLLAMA_CONTEXT = 32768
+
+
 def chat_model_name(settings: Settings) -> str:
     return settings.local_model_name if settings.use_local_models else settings.openai_model
 
@@ -14,14 +17,13 @@ def chat_model(*, temperature: float = 0.1, ollama_options: dict | None = None):
     base_url = settings.local_models_base_url if settings.use_local_models else None
     _model_name = chat_model_name(settings)
     reasoning = False
-    num_ctx = 32768
     if settings.use_local_models:
         chat_model = ChatOllama(
             model=_model_name,
             base_url=base_url,
             temperature=temperature,
             reasoning=reasoning,
-            num_ctx=num_ctx,
+            num_ctx=OLLAMA_CONTEXT,
             **{"format": "json", **(ollama_options or {})},
         )
     else:

@@ -30,8 +30,8 @@ def test_search_combines_collections_and_returns_best_results():
         "TWC mais relevante",
         "CBL relevante",
     ]
-    assert results[0].metadata["collection"] == "Modos_Operacao_TWC"
-    assert results[1].metadata["collection"] == "Modos_Operacao_CBL"
+    assert results[0].metadata["collection"] == "pdf-modos-de-operacao-twc"
+    assert results[1].metadata["collection"] == "pdf-modos-de-operacao-cbl"
     cbl_store.similarity_search_with_score.assert_called_once_with(
         "ticket sobre mudança de modo", k=2
     )

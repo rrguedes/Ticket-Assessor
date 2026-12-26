@@ -1,0 +1,64 @@
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.config import get_settings
+from app.database.connection import SessionLocal
+from app.schemas.batch import Action, BatchFilters, BatchRequest, BatchTicket, BatchView, FilterOptions
+from app.services.azure_devops import AzureDevOpsTicketFetcher
+from app.services.batch_query import BatchQuery
+from app.services.batch_repository import BatchRepository
+from app.services.job_repository import JobRepository, QueueConflict
+
+router = APIRouter(prefix="/batches", tags=["batches"])
+
+
+def repository():
+    return BatchRepository(SessionLocal, JobRepository(SessionLocal, get_settings()).scope)
+
+
+def fetcher():
+    cfg = get_settings()
+    return AzureDevOpsTicketFetcher(
+        cfg.azure_devops_org_url, cfg.azure_devops_project, cfg.azure_devops_pat
+    )
+
+
+def query():
+    return BatchQuery(fetcher(), get_settings().azure_devops_project)
+
+
+@router.get("/options")
+async def options(source: AzureDevOpsTicketFetcher = Depends(fetcher)) -> FilterOptions:
+    return await source.batch_options()
+
+
+@router.post("/preview")
+async def preview(filters: BatchFilters, source: BatchQuery = Depends(query)) -> list[BatchTicket]:
+    try:
+        return await source.search(filters)
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "Confira os filtros e o acesso ao Azure DevOps.") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("")
+def history(repo: BatchRepository = Depends(repository)) -> list[BatchView]:
+    return repo.history()
+
+
+@router.post("", status_code=202)
+async def enqueue(request: BatchRequest, repo: BatchRepository = Depends(repository),
+                  source: BatchQuery = Depends(query)) -> BatchView:
+    items = await preview(BatchFilters(ids=request.ids), source)
+    if {item.id for item in items} != set(request.ids):
+        raise HTTPException(409, "Seleção indisponível neste projeto. Refaça a busca.")
+    return repo.enqueue(request)
+
+
+@router.post("/{job_id}/{action}")
+def control(job_id: int, action: Action, repo: BatchRepository = Depends(repository)) -> BatchView:
+    try:
+        return repo.control(job_id, action)
+    except QueueConflict as exc:
+        raise HTTPException(409, str(exc)) from exc

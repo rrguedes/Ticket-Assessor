@@ -27,7 +27,8 @@ from app.services.interfaces import EvaluationRepositoryInterface, ScenarioRepos
 class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepositoryInterface):
     """Stores and retrieves ticket evaluations in PostgreSQL via SQLAlchemy."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, *, commit_evaluation: bool = True) -> None:
+        self._commit_evaluation = commit_evaluation
         self._db = db
 
     def save_evaluation(
@@ -80,7 +81,10 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepo
             ],
         )
         self._db.add(record)
-        self._db.commit()
+        if self._commit_evaluation:
+            self._db.commit()
+        else:
+            self._db.flush()
         self._db.refresh(record)
         return EvaluationResponse.model_validate(record)
 

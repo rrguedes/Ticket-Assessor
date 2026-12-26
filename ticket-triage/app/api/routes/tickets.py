@@ -48,6 +48,7 @@ from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
 from app.services.agent.rag.requirement_index import WorkItemRequirementRetriever
 from app.services.agent.requirement_coverage_analyzer import RequirementCoverageAnalyzer
+from app.services.agent.rag.document_sync import published_documents
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import InconsistentEvaluationError, TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
@@ -68,7 +69,10 @@ logger = logging.getLogger(__name__)
 
 
 def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
-    """Compose the service with its concrete dependencies (DI via FastAPI)."""
+    return build_service(db)
+
+
+def build_service(db: Session, *, batch: bool = False) -> TicketTriageService:
     cfg = get_settings()
     vocabulary = GlossaryRepository(SessionLocal, cfg).vocabulary()
     source = AzureDevOpsTicketFetcher(
@@ -77,9 +81,10 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
         pat=cfg.azure_devops_pat,
         include_images=cfg.summary_images_enabled,
     )
+    documents = published_documents(cfg)
     # Cached descriptions have already lost the inline attachment URLs.
     return TicketTriageService(
-        ticket_fetcher=source if cfg.summary_images_enabled else CachedTicketFetcher(
+        ticket_fetcher=source if batch or cfg.summary_images_enabled else CachedTicketFetcher(
             source=source,
             repository=DefectRepository(SessionLocal, cfg.azure_devops_org_url),
             project=cfg.azure_devops_project,
@@ -87,10 +92,10 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
         ai_evaluator=TicketEvaluatorAgent(),
         vocabulary=vocabulary,
         summarizer=TicketSummarizerAgent(sessions=SessionLocal, vocabulary=vocabulary),
-        evaluation_repo=PostgreSQLEvaluationRepository(db=db),
+        evaluation_repo=PostgreSQLEvaluationRepository(db=db, commit_evaluation=not batch),
         requirement_search=WorkItemRequirementRetriever(cfg),
         requirement_analyzer=RequirementCoverageAnalyzer(),
-        requirements_retriever=RequirementsRetriever(),
+        requirements_retriever=RequirementsRetriever(tuple(documents), published=documents),
         test_case_retriever=TestCaseRetriever(
             settings=cfg,
             manifest_path=cfg.test_case_manifest,

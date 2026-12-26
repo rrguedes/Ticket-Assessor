@@ -9,6 +9,34 @@ from sqlalchemy.sql import func
 from app.database.connection import Base
 
 
+class KnowledgeSettings(Base):
+    __tablename__ = "knowledge_settings"
+
+    scope = Column(String(800), primary_key=True)
+    policy = Column(JSON, nullable=False)
+    next_run = Column(DateTime(timezone=True))
+
+
+class BackgroundJob(Base):
+    __tablename__ = "background_jobs"
+
+    id = Column(Integer, primary_key=True)
+    scope = Column(String(800), index=True, nullable=False)
+    kind = Column(String(40), nullable=False)
+    source = Column(String(40), nullable=False)
+    mode = Column(String(20), nullable=False)
+    trigger = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+    payload = Column(JSON, nullable=False)
+    progress = Column(Integer, default=0, nullable=False)
+    stage = Column(Text, nullable=False)
+    results = Column(JSON, default=dict, nullable=False)
+    error = Column(Text)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    started_at = Column(DateTime(timezone=True))
+    finished_at = Column(DateTime(timezone=True))
+
+
 class GlossaryTerm(Base):
     __tablename__ = "glossary_terms"
     __table_args__ = (UniqueConstraint("organization", "project", "key"),)
