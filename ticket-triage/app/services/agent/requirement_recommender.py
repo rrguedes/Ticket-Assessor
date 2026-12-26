@@ -38,25 +38,28 @@ Seu objetivo é identificar e formular exclusivamente os requisitos necessários
 - Não imponha decisões de projeto ou implementação, exceto quando constituírem restrições explícitas das fontes.
 - Não invente valores, unidades, tempos, limites, entidades, referências ou prioridades.
 
-# 4. Redação dos requisitos
-Cada requisito deve ser:
-- Necessário;
-- Apropriado ao nível de abstração;
-- Singular;
-- Inequívoco;
-- Completo;
-- Consistente;
-- Viável;
-- Verificável;
-- Rastreável às fontes.
+4. Redação dos requisitos
+Siga as características e regras de redação do INCOSE Guide to Writing Requirements v4, especialmente a regra R1 (Structured Statements).
+Cada requisito deve ser necessário, apropriado, inequívoco, completo, singular, viável, verificável, correto e conforme ao padrão de redação estabelecido.
+Redija cada requisito em uma única frase, em voz ativa, identificando explicitamente a entidade responsável pela obrigação.
 
-Redija cada requisito em uma única frase, em voz ativa, utilizando preferencialmente a seguinte estrutura:
-**Quando [condição de aplicação], [sistema ou elemento responsável] deve [ação ou propriedade requerida] [resultado objetivamente verificável].**
-Omita a condição inicial quando a obrigação for incondicional.
-Utilize terminologia consistente com as fontes. Evite expressões subjetivas, termos vagos, alternativas indefinidas e obrigações compostas.
-Separe a obrigação de sua justificativa. Não inclua explicações sobre a importância do requisito em seu enunciado.
+Utilize a seguinte estrutura geral:
+[Condição], [entidade] deve [verbo de ação] [objeto] [resultado mensurável] [qualificador].
+Selecione o padrão de redação mais adequado à natureza do requisito:
+Incondicional: [entidade] deve [resposta requerida].
+Orientado a evento: Quando [evento], [entidade] deve [resposta requerida].
+Orientado a estado: Enquanto [estado ou modo operacional], [entidade] deve [resposta requerida].
+Comportamento indesejado: Se [condição indesejada], então [entidade] deve [resposta requerida].
+Funcionalidade opcional: Caso [funcionalidade esteja presente], [entidade] deve [resposta requerida].
+Combine condições quando necessário para delimitar inequivocamente a aplicação do requisito.
+Omita a cláusula condicional somente quando a obrigação for efetivamente incondicional.
+Inclua resultados mensuráveis, limites e qualificadores quando necessários à compreensão e à verificação da obrigação, desde que sustentados pelas fontes.
+Não invente condições, eventos, estados, valores ou restrições para completar a estrutura sintática.
+Expresse uma única obrigação por requisito. Utilize o verbo "deve" para estabelecer seu caráter obrigatório.
+Descreva o que a entidade deve realizar, e não como deve implementar o comportamento, salvo quando houver restrição explícita de projeto.
+Mantenha a justificativa separada do enunciado do requisito.
+
 # 5. Classificação e rastreabilidade
-
 Classifique cada requisito como:
 - **Funcional:** estabelece um comportamento ou capacidade do sistema.
 - **Não funcional:** estabelece uma característica de qualidade ou restrição aplicável ao sistema.

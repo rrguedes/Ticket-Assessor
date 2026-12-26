@@ -65,15 +65,22 @@ def test_score_limits(kind, explicit, changes, score):
 
 
 async def test_model_provides_evidence_only(monkeypatch):
+    original = "Critérios de aceite:\n" + "\n".join(
+        f"CA{i}: liberar acima de {i} unidades, exceto aos domingos." for i in range(40)
+    )
     def respond(prompt):
         assert "ticket-123" in prompt.to_string()
+        assert original in prompt.to_string()
         return AIMessage(content=assessment().model_dump_json())
 
     model = Mock(return_value=RunnableLambda(respond))
     monkeypatch.setattr(ticket_evaluator_agent, "chat_model", model)
     monkeypatch.setattr(ticket_evaluator_agent, "get_settings",
                         lambda: SimpleNamespace(use_local_models=True, local_model_name="local"))
-    result = await TicketEvaluatorAgent().run_agent("ticket-123", has_acceptance=True)
+    result = await TicketEvaluatorAgent().run_agent(
+        "ticket-123", has_acceptance=True, original_fields=original
+    )
+    assert result.quality_audit.summary == "ticket-123"
     assert result.score == 10
     assert result.model
     assert model.call_args.kwargs["temperature"] == 0

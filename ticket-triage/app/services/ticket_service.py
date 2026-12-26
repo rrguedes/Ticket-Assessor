@@ -174,7 +174,16 @@ class TicketTriageService:
         elif check_existing_defects:
             yield "status", "Comparando defeitos..."
 
+        original_fields = (
+            ("Título", ticket_data.title),
+            ("Critérios de aceite", ticket_data.acceptance_criteria),
+            ("Passos de reprodução", ticket_data.repro_steps),
+            ("Causa raiz", ticket_data.root_cause_description),
+        )
         evaluation_context = {
+            "original_fields": "\n\n".join(
+                f"{label}:\n{value}" for label, value in original_fields if value and value.strip()
+            ),
             "ticket_type": ticket_data.ticket_type,
             "has_acceptance": bool((ticket_data.acceptance_criteria or "").strip()),
         }

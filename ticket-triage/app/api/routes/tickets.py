@@ -63,13 +63,16 @@ logger = logging.getLogger(__name__)
 def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
     """Compose the service with its concrete dependencies (DI via FastAPI)."""
     cfg = get_settings()
+    source = AzureDevOpsTicketFetcher(
+        org_url=cfg.azure_devops_org_url,
+        project=cfg.azure_devops_project,
+        pat=cfg.azure_devops_pat,
+        include_images=cfg.summary_images_enabled,
+    )
+    # Cached descriptions have already lost the inline attachment URLs.
     return TicketTriageService(
-        ticket_fetcher=CachedTicketFetcher(
-            source=AzureDevOpsTicketFetcher(
-                org_url=cfg.azure_devops_org_url,
-                project=cfg.azure_devops_project,
-                pat=cfg.azure_devops_pat,
-            ),
+        ticket_fetcher=source if cfg.summary_images_enabled else CachedTicketFetcher(
+            source=source,
             repository=DefectRepository(SessionLocal, cfg.azure_devops_org_url),
             project=cfg.azure_devops_project,
         ),

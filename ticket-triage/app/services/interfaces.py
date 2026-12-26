@@ -66,6 +66,7 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
         *,
         ticket_type: str | None = None,
         has_acceptance: bool = False,
+        original_fields: str = "",
     ) -> AIEvaluationResult: ...
 
     @abstractmethod
@@ -75,6 +76,7 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
         *,
         ticket_type: str | None = None,
         has_acceptance: bool = False,
+        original_fields: str = "",
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 

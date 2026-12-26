@@ -53,6 +53,12 @@ async def test_evaluate_ticket_calls_all_dependencies(
     good_evaluation,
     saved_evaluation,
 ):
+    sample_ticket = sample_ticket.model_copy(update={
+        "title": "[MSA] Falha",
+        "repro_steps": "1. Abrir\n2. Confirmar",
+        "root_cause_description": "Timeout de 30 segundos",
+        "acceptance_criteria": "CA01: Deve funcionar melhor.\nCA02: Bloquear se saldo < 5.",
+    })
     mock_fetcher.fetch_ticket.return_value = sample_ticket
     mock_evaluator.run_agent.return_value = good_evaluation
     mock_repo.save_evaluation.return_value = saved_evaluation
@@ -60,7 +66,14 @@ async def test_evaluate_ticket_calls_all_dependencies(
     result = await service.evaluate_ticket("12345")
 
     mock_fetcher.fetch_ticket.assert_awaited_once_with("12345")
-    mock_evaluator.run_agent.assert_awaited_once_with("Resumo", ticket_type="User Story", has_acceptance=True)
+    mock_evaluator.run_agent.assert_awaited_once_with(
+        "Resumo", ticket_type="User Story", has_acceptance=True, original_fields=ANY
+    )
+    originals = mock_evaluator.run_agent.await_args.kwargs["original_fields"]
+    assert sample_ticket.acceptance_criteria in originals
+    assert sample_ticket.title in originals
+    assert sample_ticket.repro_steps in originals
+    assert sample_ticket.root_cause_description in originals
     mock_repo.save_evaluation.assert_called_once_with(
         sample_ticket, good_evaluation, consulted_requirements=[], consulted_test_cases=[],
         duration_seconds=ANY, requested_checks=[], test_case_analysis=None,

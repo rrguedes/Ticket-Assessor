@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     local_models_base_url: str
     local_model_name: str
     debug_mode: bool = False
+    summary_images_enabled: bool = False
     embedding_model: str = "text-embedding-3-large"
     chroma_persist_directory: str = "chroma_db"
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"

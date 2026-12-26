@@ -12,6 +12,7 @@ class _TextParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
+        self.image_sources = []
         self.lists = []
         self.skip = 0
         self.pre = False
@@ -36,6 +37,8 @@ class _TextParser(HTMLParser):
         elif tag in {"td", "th"}:
             self.parts.append(" ")
         elif tag == "img":
+            if source := dict(attrs).get("src"):
+                self.image_sources.append(source)
             self.parts.append(" [Imagem anexada ao ticket] ")
 
     def handle_endtag(self, tag):
@@ -52,6 +55,13 @@ class _TextParser(HTMLParser):
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(data if self.pre else re.sub(r"[^\S\n]+", " ", data))
+
+
+def image_sources(value: str) -> list[str]:
+    parser = _TextParser()
+    parser.feed(value)
+    parser.close()
+    return parser.image_sources
 
 
 def html_to_text(value: str) -> str:

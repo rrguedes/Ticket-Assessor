@@ -144,5 +144,5 @@ async def test_both_analyzers_run_concurrently(
             "12345", check_test_cases=True, check_existing_defects=True
         )
     context = mock_evaluator.run_agent.await_args.kwargs
-    assert set(context) == {"ticket_type", "has_acceptance"}
+    assert set(context) == {"ticket_type", "has_acceptance", "original_fields"}
     assert mock_repo.save_evaluation.call_args.kwargs["existing_defect_analysis"] == "No defects"

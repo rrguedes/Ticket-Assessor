@@ -27,7 +27,9 @@ def test_ticket_cache_is_reused_by_revision_and_content(tmp_path, sample_ticket,
     agent = module.TicketSummarizerAgent(sessions)
     assert agent.run_agent(ticket) == first
     assert agent.run_agent(ticket.model_copy(update={"state": "Not Valid"})) == first
-    assert agent.run_agent(ticket.model_copy(update={"title": "[MSA] " + ticket.title})) == first
+    tagged = ticket.model_copy(update={"title": "[MSA] " + ticket.title})
+    assert agent.run_agent(tagged) == f"Título original: {tagged.title}\nPrimeiro"
+    assert generate.call_count == 1
     assert agent.run_agent(ticket.model_copy(update={"revision": 2})).endswith("Segundo")
     assert agent.run_agent(ticket.model_copy(update={"description": "Novo"})).endswith("Terceiro")
     assert generate.call_count == 3

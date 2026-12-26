@@ -52,6 +52,7 @@ class TicketData(BaseModel):
     root_cause_description: str | None = None
     revision: int | None = None
     cache_hit: bool | None = Field(default=None, exclude=True)
+    description_images: list[str] = Field(default_factory=list, exclude=True, repr=False)
     comments: list[str] = Field(
         default_factory=list,
         description="Comments associated with the ticket",

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
+import re
 from collections.abc import Sequence
 from urllib.parse import quote
 
@@ -15,7 +17,10 @@ import httpx
 
 from app.schemas.ticket import TicketData
 from app.services.interfaces import TicketFetcherInterface
-from app.services.utils.html_utils import html_to_text
+from app.services.utils.html_utils import html_to_text, image_sources
+
+logger = logging.getLogger(__name__)
+_ATTACHMENT_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 
 # Azure DevOps numeric priority → human-readable label
 _PRIORITY_MAP: dict[int, str] = {
@@ -33,7 +38,8 @@ def _strip_html(text: str | None) -> str | None:
 class AzureDevOpsTicketFetcher(TicketFetcherInterface):
     """Fetches Azure DevOps work items using Personal Access Token auth."""
 
-    def __init__(self, org_url: str, project: str, pat: str) -> None:
+    def __init__(self, org_url: str, project: str, pat: str, *, include_images: bool = False) -> None:
+        self._include_images = include_images
         self._base_url = org_url.rstrip("/")
         self._project = project
         encoded = base64.b64encode(f":{pat}".encode()).decode()
@@ -54,7 +60,58 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             response.raise_for_status()
             data = response.json()
             data["comments"] = await self._fetch_comments(client, ticket_id)
-        return self.to_ticket_data(data)
+            ticket = self.to_ticket_data(data)
+            if self._include_images:
+                html = data.get("fields", {}).get("System.Description") or ""
+                project_id = data.get("fields", {}).get("System.TeamProjectId")
+                ticket.description_images = await self._description_images(client, html, project_id)
+        return ticket
+
+    async def _description_images(
+        self, client: httpx.AsyncClient, html: str, project_id: str | None
+    ) -> list[str]:
+        # Only use IDs from known Azure paths. Never send credentials to an HTML URL.
+        roots = (self._base_url, self._project_url(self._project))
+        if project_id and _ATTACHMENT_ID.fullmatch(project_id):
+            roots += (self._project_url(project_id),)
+        prefixes = tuple(f"{root}/_apis/wit/attachments/" for root in roots)
+        images = []
+        seen = set()
+        for source in image_sources(html):
+            prefix = next((item for item in prefixes if source.startswith(item)), None)
+            if not prefix:
+                continue
+            attachment = source.removeprefix(prefix).partition("?")[0].lower()
+            if not _ATTACHMENT_ID.fullmatch(attachment) or attachment in seen:
+                continue
+            seen.add(attachment)
+            url = f"{prefixes[1]}{attachment}"
+            try:
+                async with client.stream(
+                    "GET", url, params={"api-version": "7.0"},
+                    headers={**self._headers, "Accept": "application/octet-stream"},
+                    timeout=8, follow_redirects=False,
+                ) as response:
+                    response.raise_for_status()
+                    content = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(content) + len(chunk) > 5 * 1024 * 1024:
+                            break
+                        content.extend(chunk)
+                    else:
+                        if content.startswith(b"\x89PNG\r\n\x1a\n"):
+                            mime = "image/png"
+                        elif content.startswith(b"\xff\xd8\xff"):
+                            mime = "image/jpeg"
+                        else:
+                            mime = None
+                        if mime:
+                            images.append(f"data:{mime};base64,{base64.b64encode(content).decode()}")
+            except httpx.HTTPError:
+                logger.warning("Não foi possível baixar uma imagem da descrição.")
+            if len(seen) >= 3:
+                break
+        return images
 
     @staticmethod
     def to_ticket_data(data: dict) -> TicketData:
