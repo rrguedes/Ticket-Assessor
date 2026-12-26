@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     summary_images_enabled: bool = False
     embedding_model: str = "text-embedding-3-large"
     chroma_persist_directory: str = "chroma_db"
+    requirement_sources: str = "app/requirement_sources.json"
+    requirement_index_directory: str = "app/vector_store/requirements"
+    requirement_candidate_limit: int = 10
     test_case_manifest: str = "app/vector_store/test_cases/manifest.json"
     test_case_index: str = "sample_index.json"
     azure_devops_defect_projects: str = "RUMO"

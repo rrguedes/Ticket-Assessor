@@ -39,7 +39,16 @@ try {
             limits: ['Critérios fora do campo de aceite valem até 1 ponto.'],
           }
         : null,
-    requested_checks: ['test_cases', 'existing_defects'],
+    requested_checks: ['test_cases', 'existing_defects', 'requirements'],
+    requirement_coverage: {
+      status: 'partially_covered',
+      summary: 'Cobertura limitada ao início.',
+      requirements: [{ requirement_id: 45, evidence: 'Bloquear o início', justification: 'Só na partida.' }],
+      candidates: [{ requirement_id: 45, title: 'Partida', project: 'RUMO',
+        requirement_type: 'Requirement', state: 'New', revision: 3, hierarchy: 'Produto > Operação',
+        content: 'Bloquear o início', url: 'https://example.com/45' }],
+      gaps: [{ description: 'Perda durante a operação', recommendation: 'Especificar a interrupção.' }],
+    },
     ticket_id: '1203',
     ticket_type: 'Bug',
     ticket_title: [
@@ -315,6 +324,7 @@ try {
     }
   };
   await checkButtonLayout();
+  await choices.getByText('Cobertura de requisitos', { exact: true }).click();
   await choices.getByText('Cobertura adicional', { exact: true }).click();
   await choices.getByText('Revisão de requisitos', { exact: true }).click();
   await choices.getByText('Defeitos similares', { exact: true }).click();
@@ -325,6 +335,7 @@ try {
   await page.locator('.primary').click();
   const body = (await stream).postDataJSON();
   assert(body.check_test_cases && !body.check_additional_coverage);
+  assert(body.check_requirements);
   assert(!body.check_requirement_review);
   await page.getByText(/A avaliação foi salva/).waitFor();
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
@@ -348,6 +359,13 @@ try {
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 760 });
   await checkScore();
+  const coverageTab = page.getByRole('tab', { name: 'Cobertura de requisitos' });
+  await coverageTab.focus();
+  await coverageTab.press('Enter');
+  await page.getByText('Perda durante a operação').waitFor();
+  await page.getByRole('link', { name: /#45/ }).waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole('tab', { name: 'Cobertura adicional' }).click();
   await page.setViewportSize(desktop);
   assert.equal(
     await page.getByText(/Revisão do caso|Melhorias sugeridas/).count(),

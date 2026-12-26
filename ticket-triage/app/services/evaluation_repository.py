@@ -11,6 +11,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.database.models import TicketEvaluation
+from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import (
     AIEvaluationResult,
     DefectExcerpt,
@@ -38,6 +39,7 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
         requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        requirement_coverage: RequirementCoverage | None = None,
         test_case_analysis: TestCaseAnalysis | None = None,
         existing_defect_analysis: str | None = None,
         consulted_defects: list[DefectExcerpt] | None = None,
@@ -60,6 +62,9 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface):
             model=evaluation.model,
             quality_audit=evaluation.quality_audit.model_dump(mode="json") if evaluation.quality_audit else None,
             test_case_coverage=evaluation.test_case_coverage,
+            requirement_coverage=(
+                requirement_coverage.model_dump(mode="json") if requirement_coverage else None
+            ),
             test_case_analysis=(
                 test_case_analysis.model_dump(mode="json") if test_case_analysis else None
             ),

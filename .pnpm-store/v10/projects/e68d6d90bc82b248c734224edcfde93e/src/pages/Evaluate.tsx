@@ -19,6 +19,7 @@ import type { useEvaluation } from "../features/evaluation/useEvaluation";
 import type { Check as Option, Evaluation, Row } from "../types";
 export const options = [
   ["documents", "Documentos de modos de operação", "Modos TWC e CBL", BookOpen],
+  ["requirements", "Cobertura de requisitos", "Requisitos do Azure DevOps", ScanLine],
   ["test_cases", "Casos de teste", "Cobertura de QA", ClipboardCheck],
   ["existing_defects", "Defeitos similares", "Possíveis duplicidades", Bug],
   [

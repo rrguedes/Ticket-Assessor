@@ -41,6 +41,8 @@ from app.services.agent.test_case_recommender import TestCaseRecommender
 from app.services.agent.test_case_reviewer import TestCaseReviewer
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
+from app.services.agent.rag.requirement_index import WorkItemRequirementRetriever
+from app.services.agent.requirement_coverage_analyzer import RequirementCoverageAnalyzer
 from app.services.agent.rag.requirements_retriever import RequirementsRetriever
 from app.services.agent.ticket_evaluator_agent import InconsistentEvaluationError, TicketEvaluatorAgent
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
@@ -79,6 +81,8 @@ def _get_service(db: Session = Depends(get_db)) -> TicketTriageService:
         ai_evaluator=TicketEvaluatorAgent(),
         summarizer=TicketSummarizerAgent(sessions=SessionLocal),
         evaluation_repo=PostgreSQLEvaluationRepository(db=db),
+        requirement_search=WorkItemRequirementRetriever(cfg),
+        requirement_analyzer=RequirementCoverageAnalyzer(),
         requirements_retriever=RequirementsRetriever(),
         test_case_retriever=TestCaseRetriever(
             settings=cfg,
@@ -105,6 +109,7 @@ async def evaluate_ticket(
     try:
         return await service.evaluate_ticket(
             form.ticket_id,
+            check_requirements=form.check_requirements,
             check_documents=form.check_documents,
             check_test_cases=form.check_test_cases,
             check_existing_defects=form.check_existing_defects,
@@ -153,6 +158,7 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                 service = await run_in_threadpool(_get_service, db)
                 evaluation = service.stream_evaluation(
                     form.ticket_id,
+                    check_requirements=form.check_requirements,
                     check_documents=form.check_documents,
                     check_test_cases=form.check_test_cases,
                     check_existing_defects=form.check_existing_defects,

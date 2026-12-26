@@ -35,7 +35,13 @@ def build_context(evaluation: EvaluationResponse) -> RequirementContext:
     for index, document in enumerate(evaluation.consulted_requirements, 1):
         if references.intersection(re.findall(r"\b\d+\b", document.content)):
             sources[f"DOC-{index}"] = document.content
-    return RequirementContext(sources=sources)
+    notes = []
+    report = evaluation.requirement_coverage
+    if report and report.status != "inconclusive":
+        for item in report.requirements:
+            sources[f"DOC-REQ-{item.requirement_id}"] = item.evidence
+        notes = [gap.description for gap in report.gaps]
+    return RequirementContext(sources=sources, coverage_notes=notes)
 
 
 class RequirementService:

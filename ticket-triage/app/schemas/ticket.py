@@ -6,6 +6,8 @@ Single Responsibility: Only describes data shapes for the API layer.
 from __future__ import annotations
 
 from datetime import datetime
+
+from app.schemas.requirement_coverage import RequirementCoverage
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -17,6 +19,7 @@ class EvaluateTicketRequest(BaseModel):
     ticket_id: str = Field(
         ..., description="Azure DevOps work item ID", examples=["12345"]
     )
+    check_requirements: bool = False
     check_documents: bool = Field(
         default=False,
         description="Consultar os documentos de requisitos de modos de operação",
@@ -36,6 +39,8 @@ class EvaluateTicketRequest(BaseModel):
 
 class TicketData(BaseModel):
     """Raw ticket data fetched from Azure DevOps."""
+
+    project: str | None = None
 
     ticket_id: str
     title: str
@@ -273,6 +278,7 @@ class EvaluationResponse(BaseModel):
     quality_audit: QualityAudit | None = None
     consulted_requirements: list[RequirementExcerpt] = Field(default_factory=list)
     test_case_coverage: str | None = None
+    requirement_coverage: RequirementCoverage | None = None
     test_case_analysis: TestCaseAnalysis | None = None
     consulted_test_cases: list[TestCaseExcerpt] = Field(default_factory=list)
     existing_defect_analysis: str | None = None

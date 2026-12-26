@@ -18,6 +18,9 @@ Seu objetivo é identificar e formular exclusivamente os requisitos necessários
 - Responda exclusivamente em JSON válido, utilizando chaves em inglês e valores textuais em português.
 - Formule de zero a três requisitos. Não estabeleça uma quantidade mínima obrigatória.
 
+- DOC-REQ-* contém evidências de requisitos existentes. Evite duplicá-los.
+- Use coverage_notes como hipóteses de lacunas a conferir no ticket, nunca como fonte.
+
 # 2. Escopo e interpretação das fontes
 - Delimite o escopo ao evento descrito no título e na descrição do ticket.
 - Identifique o comportamento esperado antes de formular qualquer requisito.

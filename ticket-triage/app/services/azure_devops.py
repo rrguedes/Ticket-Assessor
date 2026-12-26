@@ -16,7 +16,7 @@ from urllib.parse import quote
 import httpx
 
 from app.schemas.ticket import TicketData
-from app.services.interfaces import TicketFetcherInterface
+from app.services.interfaces import RequirementSourceInterface, TicketFetcherInterface
 from app.services.utils.html_utils import html_to_text, image_sources
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ def _strip_html(text: str | None) -> str | None:
     return (html_to_text(text) or None) if text else None
 
 
-class AzureDevOpsTicketFetcher(TicketFetcherInterface):
+class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterface):
     """Fetches Azure DevOps work items using Personal Access Token auth."""
 
     def __init__(self, org_url: str, project: str, pat: str, *, include_images: bool = False) -> None:
@@ -128,6 +128,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
             assigned_to = str(assigned_to_raw) if assigned_to_raw else None
 
         return TicketData(
+            project=fields.get("System.TeamProject"),
             ticket_id=str(data.get("id", "")),
             title=fields.get("System.Title", ""),
             description=_strip_html(fields.get("System.Description")),
@@ -192,6 +193,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
         project: str,
         work_item_ids: Sequence[int],
         *,
+        fields: Sequence[str] | None = None,
         include_comments: bool = True,
         batch_size: int = 200,
     ) -> list[dict]:
@@ -210,7 +212,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface):
                     url,
                     headers=self._headers,
                     params={"api-version": "7.1"},
-                    json={"ids": batch},
+                    json={"ids": batch, **({"fields": list(fields)} if fields else {})},
                 )
                 try:
                     response.raise_for_status()

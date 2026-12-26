@@ -1,0 +1,13 @@
+{
+  "projects": [
+    {
+      "key": "rumo",
+      "project": "RUMO",
+      "root_type": "Product",
+      "root_work_item_ids": [],
+      "requirement_types": ["Requirement", "CATO Security Requirement"],
+      "excluded_states": ["Removed"],
+      "content_fields": ["System.Title", "System.Description", "Microsoft.VSTS.Common.AcceptanceCriteria"]
+    }
+  ]
+}

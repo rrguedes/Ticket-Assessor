@@ -14,6 +14,7 @@ from typing import Generic, TypeVar
 
 from langchain_core.documents import Document
 
+from app.schemas.requirement_coverage import RequirementCandidate, RequirementCoverage
 from app.schemas.ticket import (
     AIEvaluationResult,
     DefectExcerpt,
@@ -80,6 +81,28 @@ class StreamingEvaluatorInterface(AgentInterface[str, Awaitable[AIEvaluationResu
     ) -> AsyncGenerator[str | AIEvaluationResult, None]: ...
 
 
+class RequirementSourceInterface(ABC):
+    @abstractmethod
+    async def query_work_item_ids(self, project: str, where_clause: str) -> list[int]: ...
+
+    @abstractmethod
+    async def fetch_work_items(
+        self, project: str, work_item_ids: list[int], *, fields=None, include_comments=False
+    ) -> list[dict]: ...
+
+
+class RequirementSearchInterface(ABC):
+    @abstractmethod
+    def search(self, project: str | None, query: str) -> list[RequirementCandidate]: ...
+
+
+class RequirementCoverageInterface(ABC):
+    @abstractmethod
+    async def analyze(
+        self, ticket: str, candidates: list[RequirementCandidate]
+    ) -> RequirementCoverage: ...
+
+
 class RequirementsRetrieverInterface(ABC):
     """Searches the requirements knowledge base for relevant excerpts."""
 
@@ -134,6 +157,7 @@ class EvaluationRepositoryInterface(ABC):
         requested_checks: list[str] | None = None,
         consulted_requirements: list[RequirementExcerpt] | None = None,
         consulted_test_cases: list[TestCaseExcerpt] | None = None,
+        requirement_coverage: RequirementCoverage | None = None,
         test_case_analysis: TestCaseAnalysis | None = None,
         existing_defect_analysis: str | None = None,
         consulted_defects: list[DefectExcerpt] | None = None,

@@ -1,0 +1,73 @@
+import { External } from "../../components/Common";
+import type { Evaluation } from "../../types";
+
+const statuses = {
+  covered: ["Coberto", "green"],
+  partially_covered: ["Parcial", "amber"],
+  not_covered: ["Cobertura não identificada", "red"],
+  inconclusive: ["Inconclusivo", "neutral"],
+};
+
+export function CoverageSummary({ item }: { item: Evaluation }) {
+  const report = item.requirement_coverage;
+  if (!report)
+    return <p className="notice">Análise de requisitos indisponível.</p>;
+  const [label, color] = statuses[report.status];
+  const tests = item.test_case_analysis?.overall_coverage;
+  return (
+    <section className="evidence stack">
+      <div className="row">
+        <strong>Cobertura de requisitos</strong>
+        <span className={"badge " + color}>{label}</span>
+      </div>
+      <p>{report.summary}</p>
+      <small>
+        Escopo limitado aos trechos recuperados ({report.candidates.length}).
+      </small>
+      {tests && <strong>Cobertura de testes · {tests}</strong>}
+    </section>
+  );
+}
+
+export function RequirementCoverage({ item }: { item: Evaluation }) {
+  const report = item.requirement_coverage;
+  return (
+    <div className="stack">
+      <CoverageSummary item={item} />
+      {report?.gaps.map((gap, index) => (
+        <section className="evidence stack" key={index}>
+          <h3>Lacuna {index + 1}</h3>
+          <strong>{gap.description}</strong>
+          <p>{gap.recommendation}</p>
+        </section>
+      ))}
+      {report?.candidates.map((candidate) => {
+        const evidence = report.requirements.find(
+          (r) => r.requirement_id === candidate.requirement_id,
+        );
+        return (
+          <article className="evidence stack" key={candidate.requirement_id}>
+            <External href={candidate.url}>
+              #{candidate.requirement_id} · {candidate.title}
+            </External>
+            <small>
+              {candidate.project} · {candidate.hierarchy} ·{" "}
+              {candidate.requirement_type} · {candidate.state} · rev.{" "}
+              {candidate.revision}
+            </small>
+            {evidence && (
+              <>
+                <blockquote>{evidence.evidence}</blockquote>
+                <p>{evidence.justification}</p>
+              </>
+            )}
+            <details>
+              <summary>Trecho consultado</summary>
+              <p>{candidate.content}</p>
+            </details>
+          </article>
+        );
+      })}
+    </div>
+  );
+}

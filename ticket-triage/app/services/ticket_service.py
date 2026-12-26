@@ -8,6 +8,7 @@ pushed to the concrete implementations injected at construction time.
 from __future__ import annotations
 
 import asyncio
+import logging
 from time import perf_counter
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
@@ -15,6 +16,7 @@ from contextlib import aclosing
 from langchain_core.documents import Document
 from starlette.concurrency import run_in_threadpool
 
+from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import (
     DefectExcerpt,
     EvaluationResponse,
@@ -27,6 +29,8 @@ from app.services.interfaces import (
     DefectAnalyzerInterface,
     DefectRetrieverInterface,
     EvaluationRepositoryInterface,
+    RequirementCoverageInterface,
+    RequirementSearchInterface,
     RequirementsRetrieverInterface,
     StreamingEvaluatorInterface,
     TestCaseAnalyzerInterface,
@@ -55,7 +59,11 @@ class TicketTriageService:
         defect_retriever: DefectRetrieverInterface | None = None,
         defect_analyzer: DefectAnalyzerInterface | None = None,
         test_case_analyzer: TestCaseAnalyzerInterface | None = None,
+        requirement_search: RequirementSearchInterface | None = None,
+        requirement_analyzer: RequirementCoverageInterface | None = None,
     ) -> None:
+        self._requirement_search = requirement_search
+        self._requirement_analyzer = requirement_analyzer
         self._ticket_fetcher = ticket_fetcher
         self._ai_evaluator = ai_evaluator
         self._evaluation_repo = evaluation_repo
@@ -72,6 +80,7 @@ class TicketTriageService:
         check_documents: bool = False,
         check_test_cases: bool = False,
         check_existing_defects: bool = False,
+        check_requirements: bool = False,
     ) -> EvaluationResponse:
         async with aclosing(
             self._evaluate(
@@ -79,6 +88,7 @@ class TicketTriageService:
                 check_documents,
                 check_test_cases,
                 check_existing_defects,
+                check_requirements=check_requirements,
                 stream=False,
             )
         ) as events:
@@ -93,12 +103,14 @@ class TicketTriageService:
         check_documents: bool = False,
         check_test_cases: bool = False,
         check_existing_defects: bool = False,
+        check_requirements: bool = False,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         return self._evaluate(
             ticket_id,
             check_documents,
             check_test_cases,
             check_existing_defects,
+            check_requirements=check_requirements,
             stream=True,
         )
 
@@ -109,6 +121,7 @@ class TicketTriageService:
         check_test_cases: bool,
         check_existing_defects: bool,
         *,
+        check_requirements: bool,
         stream: bool,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         started = perf_counter()
@@ -189,8 +202,12 @@ class TicketTriageService:
         }
         yield "status", "Gerando avaliação…"
         tasks = []
-        case_task = defect_task = None
+        case_task = defect_task = requirement_task = None
         try:
+            if check_requirements:
+                yield "status", "Consultando e analisando cobertura de requisitos…"
+                requirement_task = asyncio.create_task(self._analyze_requirements(ticket_data))
+                tasks.append(requirement_task)
             if check_test_cases and self._test_case_analyzer is not None:
                 case_task = asyncio.create_task(
                     self._test_case_analyzer.analyze(ticket_text, test_cases)
@@ -215,6 +232,7 @@ class TicketTriageService:
                     raise RuntimeError("Evaluation stream ended without a result.")
             else:
                 ai_result = await self._ai_evaluator.run_agent(ticket_text, **evaluation_context)
+            report = await requirement_task if requirement_task else None
             case_analysis = await case_task if case_task else None
             defect_analysis = await defect_task if defect_task else None
         finally:
@@ -227,6 +245,7 @@ class TicketTriageService:
         save_options = {
             "duration_seconds": perf_counter() - started,
             "requested_checks": [name for name, enabled in (
+                ("requirements", check_requirements),
                 ("documents", check_documents), ("test_cases", check_test_cases),
                 ("existing_defects", check_existing_defects)
             ) if enabled],
@@ -234,6 +253,8 @@ class TicketTriageService:
             "consulted_test_cases": test_cases,
             "test_case_analysis": case_analysis,
         }
+        if report:
+            save_options["requirement_coverage"] = report
         if check_existing_defects:
             save_options["existing_defect_analysis"] = defect_analysis
             save_options["consulted_defects"] = defect_excerpts
@@ -244,6 +265,26 @@ class TicketTriageService:
             **save_options,
         )
         yield "result", saved_evaluation
+
+    async def _analyze_requirements(self, ticket: TicketData) -> RequirementCoverage:
+        candidates = []
+        try:
+            if not self._requirement_search or not self._requirement_analyzer:
+                return RequirementCoverage.inconclusive("Consulta de requisitos não configurada.")
+            query = self._build_test_cases_query(ticket)
+            if ticket.root_cause_description:
+                query += "\n" + ticket.root_cause_description
+            candidates = await run_in_threadpool(self._requirement_search.search, ticket.project, query)
+            scenario = ticket.model_dump_json(include={
+                "title", "description", "acceptance_criteria", "repro_steps",
+                "fix_description", "root_cause_description", "comments",
+            }, exclude_none=True)
+            return await self._requirement_analyzer.analyze(scenario, candidates)
+        except Exception:
+            logging.getLogger(__name__).exception("Requirement coverage unavailable")
+            return RequirementCoverage.inconclusive(
+                "Não foi possível consultar o índice ou concluir a análise de requisitos.", candidates
+            )
 
     @staticmethod
     def _build_requirements_query(ticket_data: TicketData) -> str:

@@ -15,6 +15,7 @@ import { Score, Pager, Empty, Download } from '../../components/Common';
 import { Result } from '../evaluation/Result';
 const checkLabels: Record<Check, string> = {
   documents: 'Modos de operação',
+  requirements: 'Cobertura de requisitos',
   test_cases: 'Casos de teste',
   existing_defects: 'Defeitos similares',
   additional_coverage: 'Cobertura adicional',

@@ -1,4 +1,5 @@
 export type Check =
+  | 'requirements'
   | 'documents'
   | 'test_cases'
   | 'existing_defects'
@@ -127,6 +128,27 @@ export type Evaluation = Summary & {
   } | null;
   case_proposals?: ReviewedProposals | null;
   requirement_proposals?: RequirementReport | null;
+  requirement_coverage?: {
+    status: 'covered' | 'partially_covered' | 'not_covered' | 'inconclusive';
+    summary: string;
+    gaps: { description: string; recommendation: string }[];
+    requirements: {
+      requirement_id: number;
+      evidence: string;
+      justification: string;
+    }[];
+    candidates: {
+      requirement_id: number;
+      title: string;
+      requirement_type: string;
+      state: string;
+      revision: number;
+      project: string;
+      hierarchy: string;
+      url: string;
+      content: string;
+    }[];
+  } | null;
   test_case_analysis?: TestCaseAnalysis | null;
   ticket_state?: string;
   ticket_description?: string;

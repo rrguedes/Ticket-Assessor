@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { proposeCases, proposeRequirements } from '../../services/api';
+import { RequirementCoverage, CoverageSummary } from '../requirements/RequirementCoverage';
 import { Requirements } from '../requirements/Requirements';
 import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
 import { TestCases } from '../test-cases/TestCases';
@@ -24,6 +25,7 @@ export function checksFor(item: Evaluation): Check[] {
   const checks: Check[] = [];
   if (item.case_proposals) checks.push('additional_coverage');
   if (item.requirement_proposals) checks.push('requirement_review');
+  if (item.requirement_coverage) checks.push('requirements');
   if (item.consulted_requirements.length) checks.push('documents');
   if (
     item.test_case_analysis ||
@@ -242,6 +244,9 @@ export function Result({
               Defeitos ({i.consulted_defects.length})
             </TabsTrigger>
           )}
+          {checks.includes('requirements') && (
+            <TabsTrigger value="coverage">Cobertura de requisitos</TabsTrigger>
+          )}
           {checks.includes('test_cases') && (
             <TabsTrigger value="tests">
               Testes ({i.consulted_test_cases.length})
@@ -313,7 +318,11 @@ export function Result({
             </div>
           )}
         </TabsContent>
+        <TabsContent value="coverage">
+          <RequirementCoverage item={i} />
+        </TabsContent>
         <TabsContent value="overview">
+          {i.requirement_coverage && <CoverageSummary item={i} />}
           <h3>Avaliação</h3>
           <p>{i.feedback}</p>
           {[i.strengths, i.additional_questions].map((items, k) => (
