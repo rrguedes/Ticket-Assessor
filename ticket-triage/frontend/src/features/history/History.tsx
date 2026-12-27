@@ -115,7 +115,10 @@ export function History({
   const filtered = filterRows(rows, q, days, band, sort);
   return (
     <div className="stack">
-      <h1>Histórico</h1>
+      <div className="row between">
+        <h1>Histórico</h1>
+        <Link to="/reports?history=1">Consolidar avaliações</Link>
+      </div>
       <div className="row filters" onChange={() => setPage(0)}>
         <label className="search">
           <Search />

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     glossary_pdf_collections: dict[str, list[str]] = {
         "RUMO": ["pdf-modos-de-operacao-cbl", "pdf-modos-de-operacao-twc"]
     }
+    production_fields: dict[str, str] = {"RUMO": "Custom.ExistsinProductionBuild"}
+    production_modes: dict[str, list[str]] = {"RUMO": ["CBL", "TWC", "IVOC"]}
+    production_types: dict[str, list[str]] = {"RUMO": ["Bug", "Defect"]}
+    production_mode_fields: dict[str, str] = {}
+    gap_priorities: dict[str, str] = {"both": "Alta", "single": "Média", "partial": "Baixa"}
     scenario_glossaries: dict[str, dict[str, str]] = {}
     requirement_candidate_limit: int = 10
     knowledge_pdf_directory: str = "app/vector_store"

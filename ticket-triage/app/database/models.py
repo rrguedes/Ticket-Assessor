@@ -9,6 +9,20 @@ from sqlalchemy.sql import func
 from app.database.connection import Base
 
 
+class ProductionAudit(Base):
+    __tablename__ = "production_audits"
+
+    id = Column(Integer, primary_key=True)
+    scope = Column(String(800), nullable=False, index=True)
+    ticket_id = Column(String(100), nullable=False, index=True)
+    revision = Column(Integer)
+    signature = Column(String(64), nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    decision = Column(JSON, nullable=False)
+    review = Column(JSON)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class KnowledgeSettings(Base):
     __tablename__ = "knowledge_settings"
 

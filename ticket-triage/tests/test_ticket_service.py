@@ -375,6 +375,31 @@ async def test_only_other_defects_are_summarized_analyzed_and_saved(
     assert [d.defect_id for d in saved] == expected
 
 
+@pytest.mark.asyncio
+async def test_invalid_defects_preserve_evaluation_and_mark_retry(
+    mock_fetcher, mock_evaluator, mock_repo, sample_ticket, good_evaluation, saved_evaluation,
+):
+    mock_fetcher.fetch_ticket.return_value = sample_ticket
+    mock_evaluator.run_agent.return_value = good_evaluation
+    mock_repo.save_evaluation.return_value = saved_evaluation
+    service = TicketTriageService(
+        mock_fetcher, mock_evaluator,
+        MagicMock(run_agent=MagicMock(return_value="Ticket"),
+                  run_agent_from_defect_excerpt=AsyncMock(return_value="Resumo")),
+        mock_repo,
+        defect_retriever=MagicMock(search=MagicMock(return_value=[
+            dict(defect_id=88, project="MRS", url="https://example.org", content="Falha")
+        ])),
+        defect_analyzer=AsyncMock(analyze=AsyncMock(return_value=None)),
+        planner=MagicMock(prepare=MagicMock(return_value=({"reused": [], "retryable": []}, None))),
+    )
+    await service.evaluate_ticket("12345", check_existing_defects=True)
+    saved = mock_repo.save_evaluation.call_args.kwargs
+    assert saved["analysis_metadata"]["retryable"] == ["existing_defects"]
+    assert saved["consulted_defects"][0].defect_id == 88
+    assert "Reprocesse" in saved["existing_defect_analysis"]
+
+
 def test_defect_search_result_requires_content():
     with pytest.raises(KeyError, match="content"):
         TicketTriageService._serialize_defects(

@@ -41,6 +41,8 @@ class EvaluateTicketRequest(BaseModel):
 class TicketData(BaseModel):
     """Raw ticket data fetched from Azure DevOps."""
 
+    reporting: dict | None = None
+
     project: str | None = None
 
     ticket_id: str

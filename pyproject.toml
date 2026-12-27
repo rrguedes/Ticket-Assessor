@@ -28,4 +28,5 @@ dependencies = [
     "black>=26.10.1",
     "isort>=9.0.2",
     "ruff>=0.17.8",
+    "xlsxwriter>=3.2,<4",
 ]

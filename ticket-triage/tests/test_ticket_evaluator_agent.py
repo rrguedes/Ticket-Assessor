@@ -98,6 +98,33 @@ def test_vague_evidence_cannot_receive_full_credit(value):
         assessment(condition={"status": "present", "evidence": value})
 
 
+@pytest.mark.parametrize("feedback", [
+    "Sem evidências claras.",
+    "Faltam passos de reprodução detalhados.",
+    "O ticket não apresenta evidências explícitas.",
+    "As evidências não estão claras.",
+    "Recomenda-se incluir evidências claras.",
+    "Faltam evidências, mas o impacto está claro.",
+    "Não há evidências",
+])
+def test_missing_evidence_is_not_a_positive_claim(feedback):
+    value = assessment(evidence=None)
+    value.feedback = feedback
+    value.verdict = "Claro e objetivo."
+    assert ticket_evaluator_agent.score_quality(value, "resumo", "Bug", True).score == 6
+
+
+@pytest.mark.parametrize("feedback", [
+    "O ticket contém evidências claras.",
+    "Sem ambiente de teste, mas os passos de reprodução estão detalhados.",
+])
+def test_positive_evidence_still_conflicts_with_absence(feedback):
+    value = assessment(evidence=None, environment=None)
+    value.feedback = feedback
+    with pytest.raises(ticket_evaluator_agent.InconsistentEvaluationError, match="evidence"):
+        ticket_evaluator_agent.validate_consistency(value)
+
+
 def empty_assessment():
     return assessment(**{k: None for k in QualityEvidence.model_fields if k != "critical"})
 

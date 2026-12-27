@@ -26,7 +26,8 @@ def build_worker():
     cfg = get_settings()
     return JobWorker(get_jobs(), KnowledgeSync(
         cfg, DefectRepository(SessionLocal, cfg.azure_devops_org_url), glossary_factory
-    ), BatchAnalysis(batches.repository(), lambda db: tickets.build_service(db, batch=True)))
+    ), BatchAnalysis(batches.repository(), lambda db: tickets.build_service(db, batch=True),
+                     batches.production_service))
 
 
 @router.get("")

@@ -6,8 +6,11 @@ import { checks, enqueue, preview } from '../../services/batches';
 import { SearchFilters } from './SearchFilters';
 export function SelectionForm({ refresh }: { refresh: () => void }) {
   const [mode, setMode] = useState<keyof typeof modes>('incremental');
+  const [production, setProduction] = useState(false);
+  const purpose = production ? 'production' : 'evaluation';
   const [ids, setIds] = useState<number[]>([]);
   const [options, setOptions] = useState({
+    check_scenarios: false,
     check_requirements: true,
     check_test_cases: true,
     check_existing_defects: false,
@@ -87,22 +90,56 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
               </label>
             ))}
           </div>
-          <strong>Qualidade do ticket e consultas opcionais</strong>
-          <div className="kb-grid">
-            {(Object.keys(checks) as (keyof typeof checks)[]).map((key) => (
-              <label className="kb-check" key={key}>
-                <input
-                  disabled={busy}
-                  type="checkbox"
-                  checked={options[key]}
-                  onChange={(e) =>
-                    setOptions({ ...options, [key]: e.target.checked })
-                  }
-                />
-                {checks[key]}
-              </label>
-            ))}
-          </div>
+          <label>
+            Finalidade
+            <select
+              disabled={busy}
+              value={purpose}
+              onChange={(e) => setProduction(e.target.value === 'production')}
+            >
+              <option value="evaluation">Avaliação de qualidade</option>
+              <option value="production">Auditoria de produção</option>
+            </select>
+          </label>
+          {production ? (
+            <p>
+              Para defeitos elegíveis. Compara o campo de produção com a
+              descrição, sem gerar nota ou alterar o Azure.
+            </p>
+          ) : (
+            <>
+              <strong>Qualidade do ticket e consultas opcionais</strong>
+              <div className="kb-grid">
+                {(Object.keys(checks) as (keyof typeof checks)[]).map((key) => (
+                  <label className="kb-check" key={key}>
+                    <input
+                      disabled={
+                        busy ||
+                        (options.check_scenarios &&
+                          (key === 'check_requirements' ||
+                            key === 'check_test_cases'))
+                      }
+                      type="checkbox"
+                      checked={options[key]}
+                      onChange={(e) =>
+                        setOptions({
+                          ...options,
+                          [key]: e.target.checked,
+                          ...(key === 'check_scenarios' && e.target.checked
+                            ? {
+                                check_requirements: true,
+                                check_test_cases: true,
+                              }
+                            : {}),
+                        })
+                      }
+                    />
+                    {checks[key]}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
           <label>
             Modo de execução
             <select
@@ -118,9 +155,9 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
             </select>
           </label>
           <BatchPlan
-            selection={{ ids, mode, checks: options }}
+            selection={{ ids, mode, purpose, checks: options }}
             busy={busy}
-            start={() => start.mutate({ ids, mode, checks: options })}
+            start={() => start.mutate({ ids, mode, purpose, checks: options })}
           />
         </>
       )}

@@ -102,6 +102,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
             data = response.json()
             data["comments"] = await self._fetch_comments(client, ticket_id)
             ticket = self.to_ticket_data(data)
+            ticket.reporting = self.reporting_fields(data["fields"])
             if self._include_images:
                 html = data.get("fields", {}).get("System.Description") or ""
                 project_id = data.get("fields", {}).get("System.TeamProjectId")
@@ -153,6 +154,19 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
             if len(seen) >= 3:
                 break
         return images
+
+    def reporting_fields(self, fields):
+        from app.config import get_settings
+        cfg = get_settings()
+        production = cfg.production_fields.get(self._project)
+        mode = cfg.production_mode_fields.get(self._project)
+        return {key: fields.get(field) for key, field in {
+            "created": "System.CreatedDate", "changed": "System.ChangedDate",
+            "area": "System.AreaPath", "iteration": "System.IterationPath",
+            "severity": "Microsoft.VSTS.Common.Severity", "product": "Custom.Product",
+            "release": "Microsoft.VSTS.Build.FoundIn", "resolved": "Microsoft.VSTS.Common.ResolvedDate",
+            "production": production, "mode": mode,
+        }.items()}
 
     @staticmethod
     def to_ticket_data(data: dict) -> TicketData:

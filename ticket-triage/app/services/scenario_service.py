@@ -12,7 +12,7 @@ from app.schemas.scenario import Scenario, ScenarioList, ScenarioReport, Scenari
 from app.schemas.ticket import EvaluationResponse
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
-    AgentInterface, RequirementCoverageInterface, RequirementSearchInterface,
+    ScenarioAnalyzerInterface, AgentInterface, RequirementCoverageInterface, RequirementSearchInterface,
     TestCaseAnalyzerInterface, TestCaseRetrieverInterface, TraceSourceInterface,
 )
 from app.services.ticket_service import TicketTriageService
@@ -75,7 +75,7 @@ def trace_pairs(result: ScenarioResult, links: list[dict] | None) -> list[TraceP
     return pairs
 
 
-class ScenarioService:
+class ScenarioService(ScenarioAnalyzerInterface):
     def __init__(
         self, splitter: AgentInterface[str, Awaitable[ScenarioList]],
         requirements: RequirementSearchInterface, cases: TestCaseRetrieverInterface,
@@ -131,7 +131,11 @@ class ScenarioService:
         ticket = evaluation.original_ticket
         if ticket and ticket.project and ticket.project.casefold() != self.project.casefold():
             raise ValueError("Test plan belongs to another project")
-        fields = [evaluation.ticket_title, evaluation.ticket_description]
+        return await self.analyze_ticket(ticket, evaluation.ticket_id,
+                                         [evaluation.ticket_title, evaluation.ticket_description])
+
+    async def analyze_ticket(self, ticket, ticket_id, fields=None) -> ScenarioReport:
+        fields = fields or []
         if ticket:
             fields = [ticket.title, ticket.description, ticket.acceptance_criteria,
                       ticket.repro_steps, ticket.root_cause_description]
@@ -140,7 +144,7 @@ class ScenarioService:
             raise ValueError("Empty ticket")
         split = await self.splitter.run_agent(text)
         results = [await self.evaluate(scenario) for scenario in split.scenarios]
-        ids = {int(evaluation.ticket_id)}
+        ids = {int(ticket_id)}
         for result in results:
             ids.update(c.requirement_id for c in result.requirements.candidates)
             ids.update(c.case_id for c in result.cases)

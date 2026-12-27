@@ -60,10 +60,14 @@ async def test_incremental_pipeline(monkeypatch):
     analyzer.analyze.return_value = RequirementCoverage(
         status="inconclusive", summary="Ambiguous", requirements=[], gaps=[], candidates=[]
     )
+    scenarios = AsyncMock()
+    scenarios.analyze_ticket.return_value = MagicMock(
+        links=[], results=[], model_dump=MagicMock(return_value={"results":[]})
+    )
     with sessions() as db:
         service = TicketTriageService(
             AsyncMock(fetch_ticket=AsyncMock(return_value=ticket)), quality, summary,
-            PostgreSQLEvaluationRepository(db), planner=planner,
+            PostgreSQLEvaluationRepository(db), planner=planner, scenarios=scenarios,
             requirement_search=MagicMock(search=MagicMock(return_value=[])), requirement_analyzer=analyzer,
         )
 
@@ -95,5 +99,10 @@ async def test_incremental_pipeline(monkeypatch):
         analyzer.analyze.side_effect = None
         assert (await run()).analysis_metadata["reused"] == ["quality"]
         assert quality.run_agent.await_count == 2
+        versions["scenarios"] = {"source":"s1"}
+        scoped = await service.evaluate_ticket("5", mode="incremental", check_scenarios=True)
+        assert db.get(TicketEvaluation, scoped.id).scenario_report == {"results":[]}
+        assert (await service.evaluate_ticket("5", mode="incremental", check_scenarios=True)).id == scoped.id
+        scenarios.analyze_ticket.assert_awaited_once()
         cfg.azure_devops_org_url = "other"
         assert not AnalysisPlanner(sessions, cfg, "", "model")._latest(["5"])

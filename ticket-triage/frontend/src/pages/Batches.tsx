@@ -95,6 +95,16 @@ export default function Batches() {
               {['failed', 'partial'].includes(j.status) &&
                 button('retry', 'Reprocessar falhas')}
             </div>
+            <Link
+              to={
+                '/reports?batch=' +
+                j.id +
+                '&dataset=' +
+                (j.payload.purpose ?? 'evaluation')
+              }
+            >
+              Ver relatório do lote #{j.id}
+            </Link>
             <details>
               <summary>Tickets e resultados</summary>
               <div className="batch-list">
@@ -102,7 +112,11 @@ export default function Batches() {
                   const r = j.results[id];
                   return (
                     <p key={id}>
-                      {r?.skipped ? (
+                      {r?.audit_id ? (
+                        '#' +
+                        id +
+                        (r.reused ? ' · Auditoria reutilizada' : ' · Auditado')
+                      ) : r?.skipped ? (
                         '#' + id + ' · Fora do modo selecionado'
                       ) : r?.evaluation_id ? (
                         <Link to={'/history/' + id + '/' + r.evaluation_id}>

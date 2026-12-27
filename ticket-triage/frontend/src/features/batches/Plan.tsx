@@ -10,6 +10,7 @@ import type { Check, Evaluation } from '../../types';
 
 const names: Record<string, string> = {
   quality: 'Qualidade',
+  production: 'Produção',
   ...Object.fromEntries(
     Object.entries(checks).map(([key, value]) => [key.slice(6), value]),
   ),
@@ -147,6 +148,7 @@ export function IndividualPlan({
       ids: [Number(id)],
       mode: 'incremental',
       checks: {
+        check_scenarios: false,
         check_requirements: selected.includes('requirements'),
         check_documents: selected.includes('documents'),
         check_test_cases:

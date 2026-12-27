@@ -739,6 +739,50 @@ main {
   color: var(--muted);
   opacity: 1;
 }
+.reports button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--soft);
+}
+.reports .metrics {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr));
+}
+.reports .batch-grid {
+  margin-top: 12px;
+}
+.report-scroll {
+  overflow: auto;
+  max-height: 65vh;
+}
+.report-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.report-scroll :is(th,td) {
+  text-align: left;
+  padding: 12px;
+  min-width: 110px;
+  max-width: 330px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.report-scroll th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+}
+.report-scroll details[open] {
+  width: min(65vw, 290px);
+}
+.report-scroll summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.report-scroll a {
+  text-decoration: underline;
+}
 .batch-list {
   max-height: 320px;
   overflow: auto;

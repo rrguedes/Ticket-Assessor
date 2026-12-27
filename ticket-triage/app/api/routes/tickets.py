@@ -92,6 +92,7 @@ def build_service(db: Session, *, batch: bool = False) -> TicketTriageService:
             project=cfg.azure_devops_project,
             refresh=True,
         ),
+        scenarios=_get_scenario_service() if batch else None,
         planner=AnalysisPlanner(SessionLocal, cfg, vocabulary.version, model),
         ai_evaluator=TicketEvaluatorAgent(),
         vocabulary=vocabulary,

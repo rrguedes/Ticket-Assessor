@@ -135,6 +135,17 @@ try {
         types:{Bug:['Active'],Task:['Pending']},areas:['Project'],iterations:['Project'],severities:['Critical']
       }});
       if(path==='/triage/batches/plan')return route.fulfill({json:[{ticket_id:'72',status:'pending',execute:true,reuse:[],reasons:{quality:'Sem avaliação'}}]});
+      if(path==='/triage/reports/production/8'){
+        assert.equal(route.request().postDataJSON().confirmed,true);
+        return route.fulfill({status:204});
+      }
+      if(path==='/triage/reports'){
+        const row={ticket:'72',audit:8,classification:'incorrect',field:'Não',quote:'Existe em produção',reason:'Relato explícito'};
+        const tables=route.request().postDataJSON().dataset==='production'?
+          {summary:[{declared:0,potential:1}],tickets:[row],escapes:[{mode:'Consolidado',period:'2026-12',declared:1},{mode:'CBL',period:'2026-12',declared:1}],inconsistencies:[row]}:
+          {summary:[{score:8}],tickets:[{ticket:'72'}],coverage:[{indicator:'requirements',rate:100}]};
+        return route.fulfill({json:{tables,choices:{},project:'Example',url:'https://example.org/'}});
+      }
       if(path==='/triage/batches/preview') return route.fulfill({json:[{id:72,title:'Teste em lote',state:'Active',type:'Bug'}]});
       if(path==='/triage/batches'){
         if(route.request().method()==='POST'){
@@ -569,6 +580,15 @@ try {
   await page.getByText('Pausado',{exact:true}).waitFor();
   assert.equal(batches[0].payload.mode,'incremental');
   assert.deepEqual(batches[0].payload.ids,[72]);
+  await page.getByText('Ver relatório do lote #1').click();
+  await page.getByRole('heading',{name:'Cobertura',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Escapes para produção'}).press('Enter');
+  await page.getByRole('cell',{name:'CBL'}).waitFor();
+  await page.getByRole('button',{name:'Revisão cadastral'}).click();
+  await page.getByText('Revisar #72').click();
+  await page.getByRole('button',{name:'Confirmar escape'}).click();
+  await page.getByText('Revisão salva.').waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors, []);
   console.log('Browser checks passed');
 } finally {

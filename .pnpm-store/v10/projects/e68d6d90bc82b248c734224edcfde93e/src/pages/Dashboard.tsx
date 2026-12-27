@@ -7,6 +7,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { Link } from 'react-router-dom';
 import type { Row } from '../types';
 import { number } from '../utils';
 import { Records } from '../features/history/History';
@@ -47,7 +48,10 @@ export default function Dashboard({ rows }: { rows: Row[] }) {
   ];
   return (
     <div className="stack">
-      <h1>Visão geral</h1>
+      <div className="row between">
+        <h1>Visão geral</h1>
+        <Link to="/reports">Ver indicadores</Link>
+      </div>
       <div className="metrics">
         {cards.map(([label, value]) => (
           <article className="panel" key={label}>

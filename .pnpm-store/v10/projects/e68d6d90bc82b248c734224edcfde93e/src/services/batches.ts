@@ -4,6 +4,7 @@ export const checks = {
   check_test_cases: 'Casos de teste',
   check_existing_defects: 'Defeitos similares',
   check_documents: 'Documentos',
+  check_scenarios: 'Cenários e rastreabilidade',
 };
 export type Decision = {
   ticket_id: string;
@@ -14,6 +15,7 @@ export type Decision = {
   reasons: Record<string, string>;
 };
 export type Selection = {
+  purpose?: 'evaluation' | 'production';
   mode: 'incremental' | 'full' | 'pending' | 'stale';
   ids: number[];
   checks: Record<keyof typeof checks, boolean>;
@@ -28,6 +30,7 @@ export type Batch = {
   results: Record<
     string,
     {
+      audit_id?: number | null;
       evaluation_id: number | null;
       error: string | null;
       reused: boolean;

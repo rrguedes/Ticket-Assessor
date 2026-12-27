@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import (
     AIEvaluationResult,
+    DefectAnalysis,
     DefectExcerpt,
     EvaluationResponse,
     RequirementExcerpt,
@@ -28,6 +29,7 @@ from app.schemas.ticket import (
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
     AnalysisPlannerInterface,
+    ScenarioAnalyzerInterface,
     TicketSummarizerInterface,
     DefectAnalyzerInterface,
     DefectRetrieverInterface,
@@ -66,8 +68,10 @@ class TicketTriageService:
         requirement_analyzer: RequirementCoverageInterface | None = None,
         vocabulary: Vocabulary | None = None,
         planner: AnalysisPlannerInterface | None = None,
+        scenarios: ScenarioAnalyzerInterface | None = None,
     ) -> None:
         self._planner = planner
+        self._scenarios = scenarios
         self.reused_evaluation = False
         self._vocabulary = vocabulary or Vocabulary("", [])
         self._requirement_search = requirement_search
@@ -90,6 +94,7 @@ class TicketTriageService:
         check_existing_defects: bool = False,
         check_requirements: bool = False,
         mode: str = "full",
+        check_scenarios: bool = False,
     ) -> EvaluationResponse:
         async with aclosing(
             self._evaluate(
@@ -98,7 +103,7 @@ class TicketTriageService:
                 check_test_cases,
                 check_existing_defects,
                 check_requirements=check_requirements,
-                stream=False, mode=mode,
+                stream=False, mode=mode, check_scenarios=check_scenarios,
             )
         ) as events:
             async for _, payload in events:
@@ -114,6 +119,7 @@ class TicketTriageService:
         check_existing_defects: bool = False,
         check_requirements: bool = False,
         mode: str = "full",
+        check_scenarios: bool = False,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         return self._evaluate(
             ticket_id,
@@ -121,7 +127,7 @@ class TicketTriageService:
             check_test_cases,
             check_existing_defects,
             check_requirements=check_requirements,
-            stream=True, mode=mode,
+            stream=True, mode=mode, check_scenarios=check_scenarios,
         )
 
     async def _evaluate(
@@ -134,11 +140,13 @@ class TicketTriageService:
         check_requirements: bool,
         stream: bool,
         mode: str,
+        check_scenarios: bool = False,
     ) -> AsyncGenerator[tuple[str, str | EvaluationResponse], None]:
         started = perf_counter()
         yield "status", "Buscando ticket…"
         ticket_data = await self._ticket_fetcher.fetch_ticket(ticket_id)
         checks = [name for name, enabled in (
+            ("scenarios", check_scenarios),
             ("requirements", check_requirements), ("documents", check_documents),
             ("test_cases", check_test_cases), ("existing_defects", check_existing_defects)
         ) if enabled]
@@ -167,7 +175,7 @@ class TicketTriageService:
         if reuse:
             yield "status", f"Reutilizando {len(reuse)} análises válidas."
         needs_summary = any(key not in reuse for key in ["quality", *checks]
-                            if key not in ("documents", "requirements"))
+                            if key not in ("documents", "requirements", "scenarios"))
         ticket_text = ""
         if needs_summary:
             yield "status", "Resumindo ticket..."
@@ -301,6 +309,13 @@ class TicketTriageService:
                 task.cancel()
             if tasks:
                 await asyncio.gather(*tasks, return_exceptions=True)
+        invalid_defects = check_existing_defects and defect_analysis is None
+        if invalid_defects:
+            defect_analysis = DefectAnalysis(
+                analysis=[],
+                conclusion="Não foi possível validar as comparações com os defeitos consultados. "
+                           "Reprocesse a análise de defeitos similares.",
+            ).model_dump_json()
         coverage = case_analysis.conclusion if case_analysis else None
         yield "status", "Salvando avaliação…"
         save_options = {
@@ -311,6 +326,23 @@ class TicketTriageService:
             "consulted_test_cases": test_cases,
             "test_case_analysis": case_analysis,
         }
+        if check_scenarios:
+            if "scenarios" in reuse:
+                saved_scenarios = await run_in_threadpool(self._evaluation_repo.scenario_data, previous.id)
+                save_options["scenario_report"], save_options["scenario_reviews"] = saved_scenarios
+            else:
+                try:
+                    scenarios = await self._scenarios.analyze_ticket(ticket_data, ticket_id)
+                    save_options["scenario_report"] = scenarios.model_dump(mode="json")
+                    if scenarios.links is None or any(
+                        r.requirements.retryable or (r.cases and not r.tests.analysis)
+                        for r in scenarios.results
+                    ):
+                        metadata["retryable"].append("scenarios")
+                except Exception:
+                    logging.getLogger(__name__).exception("Scenario analysis unavailable")
+                    metadata["retryable"].append("scenarios")
+            save_options["duration_seconds"] = perf_counter() - started
         if metadata:
             retryable = metadata["retryable"]
             if check_requirements and (not report or report.retryable):
@@ -322,7 +354,7 @@ class TicketTriageService:
             if getattr(self._summarizer, "degraded", False) is True:
                 retryable.extend(k for k in ["quality", *checks]
                                  if k not in reuse and k in ("quality", "existing_defects", "test_cases"))
-            if check_existing_defects and getattr(self._summarizer, "defect_degraded", False) is True:
+            if invalid_defects or (check_existing_defects and getattr(self._summarizer, "defect_degraded", False) is True):
                 retryable.append("existing_defects")
             metadata["retryable"] = sorted(set(retryable))
             save_options["analysis_metadata"] = metadata

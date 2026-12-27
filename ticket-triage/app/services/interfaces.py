@@ -93,6 +93,11 @@ class AnalysisPlannerInterface(ABC):
     def prepare(self, ticket, checks, mode): ...
 
 
+class ScenarioAnalyzerInterface(ABC):
+    @abstractmethod
+    async def analyze_ticket(self, ticket, ticket_id): ...
+
+
 class BatchProcessorInterface(ABC):
     @abstractmethod
     def process_next(self) -> None: ...
@@ -218,7 +223,7 @@ class DefectAnalyzerInterface(ABC):
     """Analyzes the relationship between a ticket and retrieved defects."""
 
     @abstractmethod
-    async def analyze(self, ticket_text: str, defects: list[dict]) -> str:
+    async def analyze(self, ticket_text: str, defects: list[dict]) -> str | None:
         ...
 
 
@@ -231,6 +236,8 @@ class EvaluationRepositoryInterface(ABC):
         ticket_data: TicketData,
         evaluation: AIEvaluationResult,
         *,
+        scenario_report: dict | None = None,
+        scenario_reviews: dict | None = None,
         analysis_metadata: dict | None = None,
         duration_seconds: float | None = None,
         requested_checks: list[str] | None = None,

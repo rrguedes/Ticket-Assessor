@@ -1,6 +1,8 @@
 import httpx
 from starlette.concurrency import run_in_threadpool
 
+from app.services.agent.production_escape_analyzer import ProductionEscapeAnalyzer
+from app.services.production import ProductionService, preview_production, validate_selection
 from app.services.analysis_planner import AnalysisPlanner
 from app.services.analysis_versions import model_version
 from app.services.glossary_repository import GlossaryRepository
@@ -52,6 +54,11 @@ def history(repo: BatchRepository = Depends(repository)) -> list[BatchView]:
     return repo.history()
 
 
+def production_service():
+    cfg = get_settings()
+    return ProductionService(cfg, repository().scope, model_version(cfg), fetcher(), ProductionEscapeAnalyzer())
+
+
 def planner():
     cfg = get_settings()
     vocabulary = GlossaryRepository(SessionLocal, cfg).vocabulary()
@@ -64,6 +71,11 @@ async def plan(request: BatchRequest, source: BatchQuery = Depends(query),
     items = await preview(BatchFilters(ids=request.ids), source)
     if {item.id for item in items} != set(request.ids):
         raise HTTPException(409, "Seleção indisponível neste projeto. Refaça a busca.")
+    if request.purpose == "production":
+        try:
+            return await run_in_threadpool(preview_production, analysis, items, request)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     return await run_in_threadpool(analysis.preview, items, request)
 
 
@@ -73,6 +85,11 @@ async def enqueue(request: BatchRequest, repo: BatchRepository = Depends(reposit
     items = await preview(BatchFilters(ids=request.ids), source)
     if {item.id for item in items} != set(request.ids):
         raise HTTPException(409, "Seleção indisponível neste projeto. Refaça a busca.")
+    if request.purpose == "production":
+        try:
+            validate_selection(get_settings(), items)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     return repo.enqueue(request)
 
 

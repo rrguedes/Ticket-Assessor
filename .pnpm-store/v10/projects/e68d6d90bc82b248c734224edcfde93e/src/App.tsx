@@ -15,6 +15,7 @@ import {
   Bug,
   ClipboardCheck,
   History as HistoryIcon,
+  ChartColumn,
   ListChecks,
   LayoutDashboard,
   Menu,
@@ -33,6 +34,7 @@ import { Evaluate, Options } from './pages/Evaluate';
 import { Library } from './pages/Library';
 import { overview } from './services/api';
 import type { Check, Evaluation } from './types';
+const Reports = lazy(() => import('./pages/Reports'));
 const Batches = lazy(() => import('./pages/Batches'));
 const Knowledge = lazy(() => import('./pages/Knowledge'));
 const Glossary = lazy(() => import('./pages/Glossary'));
@@ -41,6 +43,7 @@ const main = [
   ['/', 'Avaliar ticket', ScanLine],
   ['/batches', 'Análise em lote', ListChecks],
   ['/dashboard', 'Visão geral', LayoutDashboard],
+  ['/reports', 'Relatórios', ChartColumn],
   ['/history', 'Histórico', HistoryIcon],
 ] as const;
 const sources = [
@@ -257,6 +260,14 @@ export default function App() {
               element={
                 <Suspense fallback="Carregando…">
                   <Batches />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/reports"
+              element={
+                <Suspense fallback="Carregando…">
+                  <Reports />
                 </Suspense>
               }
             />

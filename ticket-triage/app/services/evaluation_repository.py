@@ -36,6 +36,8 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepo
         ticket_data: TicketData,
         evaluation: AIEvaluationResult,
         *,
+        scenario_report: dict | None = None,
+        scenario_reviews: dict | None = None,
         analysis_metadata: dict | None = None,
         duration_seconds: float | None = None,
         requested_checks: list[str] | None = None,
@@ -48,6 +50,8 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepo
     ) -> EvaluationResponse:
         record = TicketEvaluation(
             ticket_id=ticket_data.ticket_id,
+            scenario_report=scenario_report,
+            scenario_reviews=scenario_reviews,
             analysis_metadata=analysis_metadata,
             duration_seconds=duration_seconds,
             cache_hit=ticket_data.cache_hit,

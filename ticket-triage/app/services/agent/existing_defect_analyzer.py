@@ -1,5 +1,7 @@
 """Analyze retrieved Azure DevOps defects against the ticket under evaluation."""
 
+from langchain_core.exceptions import OutputParserException
+from pydantic import ValidationError
 from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.ticket import DefectAnalysis
@@ -8,7 +10,7 @@ from app.services.interfaces import DefectAnalyzerInterface
 
 
 class ExistingDefectAnalyzer(DefectAnalyzerInterface):
-    async def analyze(self, ticket_text: str, defects: list[dict]) -> str:
+    async def analyze(self, ticket_text: str, defects: list[dict]) -> str | None:
         if not defects:
             return DefectAnalysis(
                 analysis=[],
@@ -53,7 +55,7 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
                     "Work item em avaliação:\n{ticket}\n\n"
                     "Defeitos recuperados:\n{defects}\n\n"
                     "Resuma quais parecem mais relacionados, por quê, e o que deve "
-                    "ser verificado antes de concluir que são duplicados.",
+                    "ser verificado antes de concluir que são duplicados.\nIDs obrigatórios em defect_id: {ids}. {retry}",
                 ),
             ]
         )
@@ -66,8 +68,14 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
             },
         )
         chain = prompt | model.with_structured_output(DefectAnalysis, method="json_schema")
-        result = await chain.ainvoke({"ticket": ticket_text, "defects": defect_context})
         expected = sorted(int(defect["defect_id"]) for defect in defects)
-        if result is None or sorted(item.defect_id for item in result.analysis) != expected:
-            raise ValueError("Os IDs da análise não correspondem aos defeitos consultados.")
-        return result.model_dump_json()
+        inputs = dict(ticket=ticket_text, defects=defect_context, ids=", ".join(map(str, expected)))
+        for retry in ("", "Refaça a análise. Use todos os IDs obrigatórios uma única vez, "
+                          "inclusive para similaridade baixa. Não inclua nenhum outro ID."):
+            try:
+                result = await chain.ainvoke({**inputs, "retry": retry})
+            except (ValidationError, OutputParserException):
+                continue
+            if result is not None and sorted(item.defect_id for item in result.analysis) == expected:
+                return result.model_dump_json()
+        return None

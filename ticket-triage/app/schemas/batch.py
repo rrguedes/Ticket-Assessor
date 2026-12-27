@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt
+from pydantic import model_validator, BaseModel, ConfigDict, Field, PositiveInt
 
 Action = Literal["pause", "resume", "cancel", "retry"]
 TextFilter = Annotated[str, Field(max_length=255)]
@@ -37,6 +37,7 @@ class BatchTicket(BaseModel):
 
 
 class BatchChecks(BaseModel):
+    check_scenarios: bool = False
     check_requirements: bool = True
     check_test_cases: bool = True
     check_documents: bool = False
@@ -56,12 +57,21 @@ class ExecutionPlan(BaseModel):
 
 
 class BatchRequest(BaseModel):
+    purpose: Literal["evaluation", "production"] = "evaluation"
+
+    @model_validator(mode="after")
+    def dependencies(self):
+        if self.checks.check_scenarios:
+            self.checks.check_requirements = self.checks.check_test_cases = True
+        return self
+
     mode: ExecutionMode = "full"
     ids: list[PositiveInt] = Field(min_length=1, max_length=500)
     checks: BatchChecks = Field(default_factory=BatchChecks)
 
 
 class BatchResult(BaseModel):
+    audit_id: int | None = None
     skipped: bool = False
     reused: bool = False
     retryable: list[str] = []

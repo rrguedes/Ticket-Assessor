@@ -69,16 +69,35 @@ _TOPICS = {
 }
 
 
-def validate_consistency(assessment: QualityAssessment) -> None:
-    text = " ".join([assessment.feedback, assessment.verdict, *assessment.strengths]).casefold()
+_NON_ASSERTION = re.compile(
+    r"\b(?:não|sem|faltam?|ausência|carece|nenhum[ao]s?|inexistência|devem?|"
+    r"precisam?|necessári[oa]|necessidade|seria|recomenda\w*|sugere\w*|"
+    r"inclu(?:ir|a|am)|forne(?:cer|ça)|apresentar|adicionar|detalhar|solicita\w*)\b"
+)
+
+
+def _consistency_issue(assessment: QualityAssessment) -> str | None:
+    # Keep independent model fields and clauses from qualifying each other.
+    sections = [assessment.feedback, assessment.verdict, *assessment.strengths]
+    clauses = re.split(r"[.!?;,\n]|\b(?:mas|porém|contudo)\b", "\n".join(sections).casefold())
     for key, topic in _TOPICS.items():
         status = getattr(assessment.findings, key).status
-        positive = rf"\b(?:{topic})\b[^.!?;]{{0,28}}\b(?:com clareza|clar[oa]s?|bem definid[oa]s?|explícit[oa]s?|detalhad[oa]s?)\b"
+        positive = rf"\b(?:{topic})\b.{{0,28}}?\b(?:com clareza|clar[oa]s?|bem definid[oa]s?|explícit[oa]s?|detalhad[oa]s?)\b"
         negative = rf"\b(?:sem|faltam?|ausência de)\s+(?:o |a |de )?(?:{topic})\b"
-        if status == "absent" and re.search(positive, text):
-            raise InconsistentEvaluationError(f"Feedback reconhece {key}, mas o campo está ausente.")
-        if status == "present" and re.search(negative, text):
-            raise InconsistentEvaluationError(f"Feedback indica ausência de {key}.")
+        for clause in clauses:
+            if status == "absent":
+                for match in re.finditer(positive, clause):
+                    if not _NON_ASSERTION.search(clause[:match.end()]):
+                        return f"Feedback reconhece {key}, mas o campo está ausente."
+            elif status == "present" and re.search(negative, clause):
+                return f"Feedback indica ausência de {key}."
+    return None
+
+
+def validate_consistency(assessment: QualityAssessment) -> None:
+    reason = _consistency_issue(assessment)
+    if reason:
+        raise InconsistentEvaluationError(reason)
 
 
 def score_quality(
@@ -86,6 +105,12 @@ def score_quality(
     has_acceptance: bool,
 ) -> AIEvaluationResult:
     validate_consistency(assessment)
+    return _score_validated(assessment, summary, ticket_type, has_acceptance)
+
+
+def _score_validated(
+    assessment: QualityAssessment, summary: str, ticket_type: str | None, has_acceptance: bool,
+) -> AIEvaluationResult:
     f = assessment.findings
     acceptance = _WEIGHTS[f.condition.status] + _WEIGHTS[f.observable.status]
     limits = []
@@ -174,26 +199,30 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                         yield feedback
             try:
                 assessment = QualityAssessment.model_validate_json(content)
-                result = score_quality(assessment, ticket_text, ticket_type, has_acceptance)
-                if result.score == 0:
-                    if assessment.strengths or re.search(
-                        r"(?m)^\s*1[.)-]\s+\S.+\n\s*2[.)-]\s+\S", f"{original_fields}\n{ticket_text}"
-                    ):
-                        raise InconsistentEvaluationError("Nota zero contradiz os pontos fortes ou passos descritos.")
-                    if not zero_pending:
-                        zero_pending = True
-                        raise InconsistentEvaluationError("Confirme a ausência de todas as evidências.")
-            except (ValidationError, InconsistentEvaluationError) as exc:
-                if attempt:
-                    raise InconsistentEvaluationError(
-                        "Evidências inconsistentes após duas tentativas. Nenhuma nota foi salva."
-                    ) from exc
-                reason = str(exc) if isinstance(exc, InconsistentEvaluationError) else "Formato ou evidência inválida."
-                inputs["retry"] = (
-                    f"Refaça a extração. {reason} Confira os originais e o resumo, inclusive "
-                    "os passos, o impacto e o resultado esperado. Revise o feedback."
+            except ValidationError:
+                reason = "Formato ou evidência inválida."
+            else:
+                reason = _consistency_issue(assessment)
+                if not reason:
+                    result = _score_validated(assessment, ticket_text, ticket_type, has_acceptance)
+                    if result.score == 0:
+                        if assessment.strengths or re.search(
+                            r"(?m)^\s*1[.)-]\s+\S.+\n\s*2[.)-]\s+\S", f"{original_fields}\n{ticket_text}"
+                        ):
+                            reason = "Nota zero contradiz os pontos fortes ou passos descritos."
+                        elif not zero_pending:
+                            zero_pending = True
+                            reason = "Confirme a ausência de todas as evidências."
+                    if not reason:
+                        yield result
+                        return
+            if attempt:
+                raise InconsistentEvaluationError(
+                    "Evidências inconsistentes após duas tentativas. Nenhuma nota foi salva."
                 )
-                yield "Revalidando as evidências da avaliação…"
-                continue
-            yield result
-            return
+            inputs["retry"] = (
+                f"Refaça a extração. {reason} Confira os originais e o resumo, inclusive "
+                "os passos, o impacto e o resultado esperado. Diferencie fatos documentados "
+                "de recomendações e negações. Revise o feedback e os achados."
+            )
+            yield "Revalidando as evidências da avaliação…"

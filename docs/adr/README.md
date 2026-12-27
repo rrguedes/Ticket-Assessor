@@ -35,3 +35,10 @@ A data indica quando o registro foi escrito. Os registros retrospectivos descrev
 | [ADR-0018](0018-persistent-jobs.md) | Coordenar tarefas de conhecimento e lotes pelo PostgreSQL | Aceito |
 | [ADR-0019](0019-batch-checkpoints.md) | Salvar o progresso do lote por ticket | Aceito |
 | [ADR-0020](0020-incremental-analysis.md) | Planejar a reutilização por dependência de cada análise | Aceito |
+| [ADR-0021](0021-report-scope.md) | Consolidar avaliações por projeto e execução | Aceito |
+| [ADR-0022](0022-report-metrics.md) | Separar unidades e denominadores de cobertura | Aceito |
+| [ADR-0023](0023-production-audit.md) | Auditar presença em produção separadamente | Aceito |
+| [ADR-0024](0024-batch-scenarios.md) | Versionar cenários em lote | Aceito |
+| [ADR-0025](0025-gap-priority.md) | Ordenar lacunas por regras determinísticas | Aceito |
+| [ADR-0026](0026-report-export.md) | Exportar a mesma seleção em CSV e Excel | Aceito |
+| [ADR-0027](0027-defect-retry.md) | Isolar falhas na validação dos defeitos comparados | Aceito |

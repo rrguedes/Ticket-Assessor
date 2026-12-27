@@ -70,6 +70,7 @@ def _code(*files):
 
 
 AGENTS = {
+    "scenarios": "agent/scenario_splitter",
     "quality": "agent/ticket_evaluator_agent",
     "requirements": "agent/requirement_coverage_analyzer",
     "test_cases": "agent/existing_test_case_analyzer",
@@ -87,7 +88,12 @@ def versions(cfg, glossary, model, checks):
             deps["model"] = model
         if check in ("quality", "test_cases", "existing_defects"):
             deps.update(summary=_code("agent/ticket_summarizer_agent"), images=cfg.summary_images_enabled)
-        if check != "quality":
+        if check == "scenarios":
+            sources = versions(cfg, glossary, None, ["requirements", "test_cases"])
+            deps.update(logic=_code("scenario_service"),
+                        terms=fingerprint(cfg.scenario_glossaries.get(cfg.azure_devops_project, {})),
+                        source=fingerprint(sources) if all(d["source"] for d in sources.values()) else None)
+        elif check != "quality":
             index = {"requirements": "requirement_index", "test_cases": "test_case_index",
                      "existing_defects": "defect_index", "documents": "document_sync"}[check]
             deps.update(embedding=cfg.embedding_model,
