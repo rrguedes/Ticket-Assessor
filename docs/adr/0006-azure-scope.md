@@ -15,7 +15,7 @@ Usar a configuração do ambiente para selecionar organização e projeto. Consu
 
 ## Alternativas
 
-Fixar caminhos do Rumo nas consultas impediria reutilizá-las em outros projetos.
+Fixar caminhos de um projeto Azure DevOps nas consultas impediria reutilizá-las em outros projetos.
 
 ## Consequências
 
