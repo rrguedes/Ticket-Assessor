@@ -93,4 +93,6 @@ class AnalysisPlanner(AnalysisPlannerInterface):
         metadata = dict(scope=self.scope, revision=ticket.revision, content=content,
                         dependencies=deps, mode=mode, reasons=decision.reasons,
                         reused=decision.reuse, previous_id=decision.evaluation_id, retryable=[])
+        if "quality" in decision.reuse:
+            metadata["analysis_language"] = saved.analysis_language
         return metadata, saved

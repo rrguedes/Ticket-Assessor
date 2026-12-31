@@ -1,6 +1,6 @@
 # ADR-0037 — Internacionalizar a interface React com catálogos por idioma
 
-- **Estado** — Proposto
+- **Estado** — Aceito
 - **Data do registro** — 2026-12-31
 - **Origem** — Uso do Ticket Assessor por equipes de língua portuguesa e inglesa.
 - **Substitui** — Nenhum.

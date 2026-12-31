@@ -1,12 +1,13 @@
-import { CheckCircle2, CircleAlert } from 'lucide-react';
-import { Empty, External } from '../../components/Common';
-import type { Coverage, Evaluation } from '../../types';
+import { t as tr, display } from "../../i18n";
+import { CheckCircle2, CircleAlert } from "lucide-react";
+import { Empty, External } from "../../components/Common";
+import type { Coverage, Evaluation } from "../../types";
 
 const colors: Record<Coverage, string> = {
-  Total: 'green',
-  Parcial: 'amber',
-  'Não identificada': 'red',
-  Inconclusiva: 'neutral',
+  Total: "green",
+  Parcial: "amber",
+  "Não identificada": "red",
+  Inconclusiva: "neutral",
 };
 const rank = { Alta: 0, Média: 1, Baixa: 2 };
 function Findings({
@@ -19,7 +20,7 @@ function Findings({
   if (!items.length) return null;
   return (
     <section>
-      <h3>{gaps ? 'Lacunas de cobertura' : 'Cenários cobertos'}</h3>
+      <h3>{gaps ? tr("ui.coverageGaps") : tr("ui.coveredScenarios")}</h3>
       {items.map((value, index) => (
         <div key={index} className="point">
           {gaps ? (
@@ -50,15 +51,17 @@ export function TestCases({ item }: { item: Evaluation }) {
       {report ? (
         <section className="evidence stack">
           <div className="row">
-            <strong>Cobertura geral</strong>
-            <span className={'badge ' + colors[report.overall_coverage]}>
-              {report.overall_coverage}
+            <strong>{tr("ui.overallCoverage")}</strong>
+            <span className={"badge " + colors[report.overall_coverage]}>
+              {display(report.overall_coverage)}
             </span>
           </div>
           <p>{report.conclusion}</p>
           {report.analysis.length > 0 && (
             <div className="row">
-              <small>Casos analisados: {report.analysis.length}</small>
+              <small>
+                {tr("ui.analyzedCases")} {report.analysis.length}
+              </small>
               {(Object.keys(colors) as Coverage[]).map((level) => {
                 const count = report.analysis.filter(
                   (c) => c.coverage === level,
@@ -83,7 +86,7 @@ export function TestCases({ item }: { item: Evaluation }) {
             <External href={test.url}>
               <span className="ticket-id">#{test.case_id}</span>
             </External>
-            <small>{test.products.join(' · ')}</small>
+            <small>{test.products.join(" · ")}</small>
           </div>
           <h3>{test.title}</h3>
           {c && (
@@ -91,17 +94,17 @@ export function TestCases({ item }: { item: Evaluation }) {
               <div className="row">
                 <span
                   className={
-                    'badge ' + ['green', 'amber', 'neutral'][rank[c.similarity]]
+                    "badge " + ["green", "amber", "neutral"][rank[c.similarity]]
                   }
                 >
-                  {c.similarity} similaridade
+                  {display(c.similarity)} {tr("ui.similarity")}
                 </span>
-                <span className={'badge ' + colors[c.coverage]}>
-                  Cobertura: {c.coverage}
+                <span className={"badge " + colors[c.coverage]}>
+                  {tr("ui.coverageAlt")} {display(c.coverage)}
                 </span>
               </div>
-              <details open={c.similarity === 'Alta' || c.coverage === 'Total'}>
-                <summary>Análise de cobertura</summary>
+              <details open={c.similarity === "Alta" || c.coverage === "Total"}>
+                <summary>{tr("ui.coverageAnalysis")}</summary>
                 <p>{c.justification}</p>
                 <Findings items={c.covered_scenarios} />
                 <Findings items={c.coverage_gaps} gaps />
@@ -109,12 +112,12 @@ export function TestCases({ item }: { item: Evaluation }) {
             </>
           )}
           <details>
-            <summary>Caso de teste original</summary>
+            <summary>{tr("ui.originalTestCase")}</summary>
             <p>{test.content}</p>
           </details>
         </article>
       ))}
-      {!rows.length && !report && <Empty>Nenhum caso recuperado.</Empty>}
+      {!rows.length && !report && <Empty>{tr("ui.noCasesRetrieved")}</Empty>}
     </div>
   );
 }

@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 
 from app.database.models import BackgroundJob
+from app.i18n import language
 from app.schemas.batch import Action, BatchRequest, BatchView
 from app.services.job_repository import QueueConflict
 
@@ -24,6 +25,7 @@ class BatchRepository:
 
     def enqueue(self, request: BatchRequest) -> BatchView:
         payload = request.model_dump()
+        payload["analysis_language"] = language.get()
         payload["ids"] = list(dict.fromkeys(request.ids))
         with self.sessions.begin() as db:
             job = BackgroundJob(kind="batch", source="tickets", mode=request.mode, trigger="manual",

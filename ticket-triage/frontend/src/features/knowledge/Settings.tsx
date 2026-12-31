@@ -1,19 +1,32 @@
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { t as tr } from "../../i18n";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   configure,
   type Policy,
   type Source,
   type Mode,
-} from '../../services/knowledge';
+} from "../../services/knowledge";
 
 export const names = {
-  all: 'Todas as fontes',
-  requirements: 'Requisitos',
-  tests: 'Casos de teste',
-  defects: 'Defeitos',
-  documents: 'Documentos PDF',
-  glossary: 'Glossário',
+  get all() {
+    return tr("ui.allSources");
+  },
+  get requirements() {
+    return tr("ui.requirements");
+  },
+  get tests() {
+    return tr("ui.testCases");
+  },
+  get defects() {
+    return tr("ui.defects");
+  },
+  get documents() {
+    return tr("ui.pdfDocuments");
+  },
+  get glossary() {
+    return tr("ui.glossary");
+  },
 };
 export function ModeSelector({
   mode,
@@ -31,7 +44,7 @@ export function ModeSelector({
       onChange={(e) => change(e.target.value as Mode)}
     >
       <option value="incremental">Incremental</option>
-      <option value="full">Completa</option>
+      <option value="full">{tr("ui.fullAlt")}</option>
     </select>
   );
 }
@@ -41,13 +54,13 @@ export function Settings({ policy }: { policy: Policy }) {
   const [suites, edit] = useState(Object.entries(policy.suites));
   const save = useMutation({
     mutationFn: configure,
-    onSuccess: () => client.invalidateQueries({ queryKey: ['knowledge'] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["knowledge"] }),
   });
   const duplicate =
     new Set(suites.map(([k]) => k.trim())).size !== suites.length;
   return (
     <details className="evidence">
-      <summary>Fontes e agendamento</summary>
+      <summary>{tr("ui.sourcesAndScheduling")}</summary>
       <form
         className="stack scenario-form"
         onChange={() => save.reset()}
@@ -62,10 +75,10 @@ export function Settings({ policy }: { policy: Policy }) {
         }}
       >
         <fieldset className="stack" disabled={save.isPending}>
-          <legend>Fontes incluídas na sincronização do projeto</legend>
+          <legend>{tr("ui.sourcesIncludedInProjectSync")}</legend>
           <div className="row">
             {(
-              ['requirements', 'tests', 'defects', 'documents'] as Source[]
+              ["requirements", "tests", "defects", "documents"] as Source[]
             ).map((s) => (
               <label className="kb-check" key={s}>
                 <input
@@ -92,15 +105,12 @@ export function Settings({ policy }: { policy: Policy }) {
                 set({ ...p, discover_after_sync: e.target.checked })
               }
             />
-            Propor até 5 termos no glossário após sincronizar
+            {tr("ui.suggestUpTo5GlossaryTermsAfter")}
           </label>
-          <small>
-            As propostas aguardam revisão humana. A extração utiliza o modelo
-            configurado.
-          </small>
+          <small>{tr("ui.proposalsRequireHumanReviewExtractionUsesThe")}</small>
           <div className="scenario-fields">
             <label>
-              Intervalo em horas (0 desativa)
+              {tr("ui.intervalInHours0Disables")}
               <input
                 type="number"
                 min={0}
@@ -113,15 +123,15 @@ export function Settings({ policy }: { policy: Policy }) {
               />
             </label>
             <label>
-              Modo agendado
+              {tr("ui.scheduledMode")}
               <ModeSelector
                 mode={p.schedule_mode}
-                label="Modo agendado"
+                label={tr("ui.scheduledMode")}
                 change={(schedule_mode) => set({ ...p, schedule_mode })}
               />
             </label>
             <label>
-              Alertar após quantas horas
+              {tr("ui.alertAfterHowManyHours")}
               <input
                 type="number"
                 min={1}
@@ -134,15 +144,15 @@ export function Settings({ policy }: { policy: Policy }) {
               />
             </label>
           </div>
-          {p.sources.includes('tests') && (
+          {p.sources.includes("tests") && (
             <>
               <label>
-                ID do plano de testes
+                {tr("ui.testPlanID")}
                 <input
                   required
                   type="number"
                   min={1}
-                  value={p.plan_id ?? ''}
+                  value={p.plan_id ?? ""}
                   onChange={(e) =>
                     set({ ...p, plan_id: Number(e.target.value) || null })
                   }
@@ -151,7 +161,7 @@ export function Settings({ policy }: { policy: Policy }) {
               {suites.map(([product, suite], index) => (
                 <div key={index} className="scenario-fields">
                   <label>
-                    Produto
+                    {tr("ui.product")}
                     <input
                       required
                       value={product}
@@ -165,7 +175,7 @@ export function Settings({ policy }: { policy: Policy }) {
                     />
                   </label>
                   <label>
-                    Suíte no DevOps
+                    {tr("ui.devopsSuite")}
                     <input
                       required
                       value={suite}
@@ -182,34 +192,31 @@ export function Settings({ policy }: { policy: Policy }) {
                     type="button"
                     onClick={() => edit(suites.filter((_, i) => i !== index))}
                   >
-                    Remover suíte
+                    {tr("ui.removeSuite")}
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => edit([...suites, ['', '']])}>
-                Adicionar suíte
+              <button type="button" onClick={() => edit([...suites, ["", ""]])}>
+                {tr("ui.addSuite")}
               </button>
               {duplicate && (
-                <p role="alert">Use um produto diferente por suíte.</p>
+                <p role="alert">{tr("ui.useADifferentProductForEachSuite")}</p>
               )}
             </>
           )}
         </fieldset>
-        <small>
-          As alterações valem para as próximas tarefas. Ao trocar o plano,
-          execute uma carga completa.
-        </small>
+        <small>{tr("ui.changesApplyToFutureTasksRunA")}</small>
         <button
           disabled={
             save.isPending ||
             !p.sources.length ||
             duplicate ||
-            (p.sources.includes('tests') && !suites.length)
+            (p.sources.includes("tests") && !suites.length)
           }
         >
-          Salvar configuração
+          {tr("ui.saveSettings")}
         </button>
-        {save.isSuccess && <p role="status">Configuração salva.</p>}
+        {save.isSuccess && <p role="status">{tr("ui.settingsSaved")}</p>}
         {save.isError && <p role="alert">{save.error.message}</p>}
       </form>
     </details>

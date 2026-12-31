@@ -92,7 +92,8 @@ def versions(cfg, glossary, model, checks):
     result = {}
     shared = _code("ticket_service", "glossary_service", "agent/chat", "azure_devops")
     for check in checks:
-        deps = {"pipeline": shared, "glossary": glossary, "agent": _code(AGENTS[check])}
+        agent_files = (AGENTS[check],) if check == "documents" else (AGENTS[check], "agent/output_language")
+        deps = {"pipeline": shared, "glossary": glossary, "agent": _code(*agent_files)}
         if check != "documents":
             deps["model"] = model
             deps["context"] = context_version(cfg)

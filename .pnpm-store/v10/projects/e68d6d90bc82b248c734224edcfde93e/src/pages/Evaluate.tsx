@@ -1,3 +1,4 @@
+import { t as tr, display } from "../i18n";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -20,7 +21,12 @@ import type { useEvaluation } from "../features/evaluation/useEvaluation";
 import type { Check as Option, Evaluation, Row } from "../types";
 export const options = [
   ["documents", "Documentos de modos de operação", "Modos TWC e CBL", BookOpen],
-  ["requirements", "Cobertura de requisitos", "Requisitos do Azure DevOps", ScanLine],
+  [
+    "requirements",
+    "Cobertura de requisitos",
+    "Requisitos do Azure DevOps",
+    ScanLine,
+  ],
   ["test_cases", "Casos de teste", "Cobertura de QA", ClipboardCheck],
   ["existing_defects", "Defeitos similares", "Possíveis duplicidades", Bug],
   [
@@ -65,12 +71,10 @@ export function Options({
             <Icon />
           </span>
           <span>
-            <strong>{label}</strong>
-            <small>{desc}</small>
+            <strong>{display(label)}</strong>
+            <small>{display(desc)}</small>
           </span>
-          <span className="tick">
-            {value.includes(key) && <Check />}
-          </span>
+          <span className="tick">{value.includes(key) && <Check />}</span>
         </label>
       ))}
     </div>
@@ -111,10 +115,8 @@ export function Evaluate({
   return (
     <div className="home stack">
       <div>
-        <h1>Avaliar ticket</h1>
-        <p className="muted">
-          Analise a qualidade de um item de trabalho do Azure DevOps.
-        </p>
+        <h1>{tr("ui.evaluateTicket")}</h1>
+        <p className="muted">{tr("ui.assessTheQualityOfAnAzureDevOps")}</p>
       </div>
       <form
         className="panel entry"
@@ -125,7 +127,7 @@ export function Evaluate({
       >
         <fieldset disabled={!!task.started}>
           <label className="fieldLabel" htmlFor="ticket">
-            Número ou título do ticket
+            {tr("ui.ticketNumberOrTitle")}
           </label>
           <div className="entryRow">
             <TicketSearch value={id} onChange={setId} rows={rows} />
@@ -133,12 +135,12 @@ export function Evaluate({
               {task.started ? (
                 <>
                   <LoaderCircle className="spin" />
-                  Analisando…
+                  {tr("ui.analyzingAlt")}
                 </>
               ) : (
                 <>
                   <ScanLine />
-                  Avaliar ticket
+                  {tr("ui.evaluateTicket")}
                   <ArrowRight />
                 </>
               )}
@@ -146,16 +148,20 @@ export function Evaluate({
             <button type="button" className="automation" disabled>
               <CodeXml />
               <span>
-                Criar testes automatizados
-                <small>Em breve</small>
+                {tr("ui.createAutomatedTests")}
+                <small>{tr("ui.comingSoon")}</small>
               </span>
             </button>
           </div>
           <div className="fieldLabel">
-            Consultas adicionais <small>Opcional</small>
+            {tr("ui.additionalChecks")} <small>{tr("ui.optional")}</small>
           </div>
           <Options value={checks} change={setChecks} />
-          <IndividualPlan id={id} selected={checks} update={()=>task.run(id, checks,true)}/>
+          <IndividualPlan
+            id={id}
+            selected={checks}
+            update={() => task.run(id, checks, true)}
+          />
         </fieldset>
       </form>
       {task.error && (
@@ -166,9 +172,12 @@ export function Evaluate({
       {task.started ? (
         <section className="panel padded stack">
           <div className="row between">
-            <h2>Analisando #{id}</h2>
+            <h2>
+              {tr("ui.analyzingAltAlt")}
+              {id}
+            </h2>
             <Timer start={task.started} />
-            <button onClick={task.cancel}>Cancelar</button>
+            <button onClick={task.cancel}>{tr("ui.cancel")}</button>
           </div>
           <div aria-live="polite">
             {task.steps.map((s, n) => (

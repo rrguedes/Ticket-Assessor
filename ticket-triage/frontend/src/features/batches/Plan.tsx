@@ -1,30 +1,47 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { t as tr, display, locale } from "../../i18n";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   plan,
   type Selection,
   type Decision,
   checks,
-} from '../../services/batches';
-import type { Check, Evaluation } from '../../types';
+} from "../../services/batches";
+import type { Check, Evaluation } from "../../types";
 
-const names: Record<string, string> = {
-  quality: 'Qualidade',
-  production: 'Produção',
+const names = (): Record<string, string> => ({
+  get quality() {
+    return tr("ui.quality");
+  },
+  get production() {
+    return tr("ui.production");
+  },
   ...Object.fromEntries(
     Object.entries(checks).map(([key, value]) => [key.slice(6), value]),
   ),
-};
+});
 const status = {
-  pending: 'Pendente',
-  current: 'Atualizada',
-  stale: 'Desatualizada',
+  get pending() {
+    return tr("ui.pending");
+  },
+  get current() {
+    return tr("ui.upToDate");
+  },
+  get stale() {
+    return tr("ui.outdated");
+  },
 };
 export const modes = {
-  incremental: 'Incremental',
-  full: 'Completa',
-  pending: 'Somente pendentes',
-  stale: 'Somente desatualizadas',
+  incremental: "Incremental",
+  get full() {
+    return tr("ui.fullAlt");
+  },
+  get pending() {
+    return tr("ui.pendingOnly");
+  },
+  get stale() {
+    return tr("ui.outdatedOnly");
+  },
 };
 
 function Reasons({ reasons }: { reasons: Record<string, string> }) {
@@ -32,7 +49,7 @@ function Reasons({ reasons }: { reasons: Record<string, string> }) {
     <>
       {Object.entries(reasons).map(([key, value]) => (
         <p key={key}>
-          {names[key]} · {value}
+          {names()[key]} · {display(value)}
         </p>
       ))}
     </>
@@ -46,23 +63,25 @@ function DecisionRow({ item }: { item: Decision }) {
       </strong>
       {item.evaluation_id && (
         <>
-          {' '}
-          ·{' '}
-          <Link to={'/history/' + item.ticket_id + '/' + item.evaluation_id}>
-            Ver avaliação
+          {" "}
+          ·{" "}
+          <Link to={"/history/" + item.ticket_id + "/" + item.evaluation_id}>
+            {tr("ui.viewEvaluation")}
           </Link>
         </>
       )}
       <Reasons reasons={item.reasons} />
       {!!item.reuse.length && (
-        <p>Reutilizáveis · {item.reuse.map((k) => names[k]).join(', ')}</p>
+        <p>
+          {tr("ui.reusable")} {item.reuse.map((k) => names()[k]).join(", ")}
+        </p>
       )}
     </div>
   );
 }
 function usePlan(selection: Selection, enabled: boolean) {
   return useQuery({
-    queryKey: ['analysis-plan', selection],
+    queryKey: ["analysis-plan", selection, locale()],
     queryFn: ({ signal }) => plan(selection, signal),
     enabled,
     retry: false,
@@ -79,43 +98,41 @@ export function BatchPlan({
   start: () => void;
 }) {
   const query = usePlan(selection, selection.ids.length > 0);
-  if (!selection.ids.length) return <p>Selecione pelo menos um ticket.</p>;
+  if (!selection.ids.length) return <p>{tr("ui.selectAtLeastOneTicket")}</p>;
   const rows = query.data ?? [];
   const count = rows.filter((r) => r.execute).length;
   return (
     <>
       {query.isFetching ? (
-        <p role="status">Verificando versões…</p>
+        <p role="status">{tr("ui.checkingVersions")}</p>
       ) : query.error ? (
         <p role="alert">
-          {query.error.message}{' '}
-          <button onClick={() => query.refetch()}>Tentar novamente</button>
+          {query.error.message}{" "}
+          <button onClick={() => query.refetch()}>{tr("ui.tryAgain")}</button>
         </p>
       ) : (
         <div className="stack">
           <strong>
-            {count} para avaliar · {rows.length - count} sem nova análise
+            {count} {tr("ui.toEvaluate")} {rows.length - count}{" "}
+            {tr("ui.withoutNewAnalysis")}
           </strong>
           <span>
             {Object.entries(status)
               .map(
                 ([key, label]) =>
-                  label + ' · ' + rows.filter((r) => r.status === key).length,
+                  label + " · " + rows.filter((r) => r.status === key).length,
               )
-              .join(' / ')}
+              .join(" / ")}
           </span>
           <details>
-            <summary>Motivos por ticket</summary>
+            <summary>{tr("ui.reasonsByTicket")}</summary>
             <div className="batch-list stack">
               {rows.map((r) => (
                 <DecisionRow key={r.ticket_id} item={r} />
               ))}
             </div>
           </details>
-          <small>
-            Estimativa pela revisão do Azure. A execução confere novamente o
-            conteúdo e as versões.
-          </small>
+          <small>{tr("ui.estimateBasedOnAzureRevisionTheRun")}</small>
         </div>
       )}
       <div>
@@ -123,12 +140,12 @@ export function BatchPlan({
           className="primary"
           disabled={
             busy ||
-            (selection.mode !== 'full' &&
+            (selection.mode !== "full" &&
               (query.isFetching || !!query.error || !count))
           }
           onClick={start}
         >
-          {busy ? 'Enfileirando…' : 'Iniciar lote'}
+          {busy ? tr("ui.queuing") : tr("ui.startBatch")}
         </button>
       </div>
     </>
@@ -146,15 +163,15 @@ export function IndividualPlan({
   const query = usePlan(
     {
       ids: [Number(id)],
-      mode: 'incremental',
+      mode: "incremental",
       checks: {
         check_scenarios: false,
-        check_requirements: selected.includes('requirements'),
-        check_documents: selected.includes('documents'),
+        check_requirements: selected.includes("requirements"),
+        check_documents: selected.includes("documents"),
         check_test_cases:
-          selected.includes('test_cases') ||
-          selected.includes('additional_coverage'),
-        check_existing_defects: selected.includes('existing_defects'),
+          selected.includes("test_cases") ||
+          selected.includes("additional_coverage"),
+        check_existing_defects: selected.includes("existing_defects"),
       },
     },
     false,
@@ -168,10 +185,10 @@ export function IndividualPlan({
           disabled={query.isFetching}
           onClick={() => query.refetch()}
         >
-          {query.isFetching ? 'Consultando…' : 'Verificar validade'}
+          {query.isFetching ? tr("ui.querying") : tr("ui.checkValidity")}
         </button>
         <button type="button" onClick={update}>
-          Atualizar incrementalmente
+          {tr("ui.updateIncrementally")}
         </button>
       </div>
       {query.error ? (
@@ -184,26 +201,30 @@ export function IndividualPlan({
 }
 export function Provenance({ item }: { item: Evaluation }) {
   const info = item.analysis_metadata;
-  if (!info) return <small>Avaliação legada sem controle de versões.</small>;
+  if (!info)
+    return <small>{tr("ui.legacyEvaluationWithoutVersionTracking")}</small>;
   return (
     <details>
       <summary>
-        {modes[info.mode]} · Revisão {info.revision ?? 'indisponível'} ·{' '}
-        {info.reused.length} análises reutilizadas
+        {modes[info.mode]} {tr("ui.revision")}{" "}
+        {info.revision ?? tr("ui.unavailableAlt")} · {info.reused.length}{" "}
+        {tr("ui.analysesReused")}
       </summary>
       {info.previous_id && (
-        <Link to={'/history/' + item.ticket_id + '/' + info.previous_id}>
-          Avaliação anterior
+        <Link to={"/history/" + item.ticket_id + "/" + info.previous_id}>
+          {tr("ui.previousEvaluation")}
         </Link>
       )}
       <Reasons reasons={info.reasons} />
       {!!info.reused.length && (
-        <p>Reutilizadas · {info.reused.map((k) => names[k]).join(', ')}</p>
+        <p>
+          {tr("ui.reusedAlt")} {info.reused.map((k) => names()[k]).join(", ")}
+        </p>
       )}
       {!!info.retryable.length && (
         <p>
-          Reprocessamento necessário ·{' '}
-          {info.retryable.map((k) => names[k]).join(', ')}
+          {tr("ui.reprocessingRequired")}{" "}
+          {info.retryable.map((k) => names()[k]).join(", ")}
         </p>
       )}
     </details>

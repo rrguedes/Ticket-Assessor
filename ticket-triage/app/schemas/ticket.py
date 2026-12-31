@@ -10,7 +10,7 @@ from datetime import datetime
 from app.schemas.requirement_coverage import RequirementCoverage
 from typing import Literal
 
-from pydantic import BaseModel, Field, create_model, model_validator
+from pydantic import AliasChoices, AliasPath, BaseModel, Field, create_model, model_validator
 
 # ── Inbound ──────────────────────────────────────────────────────────────────
 
@@ -272,6 +272,10 @@ class DefectExcerpt(BaseModel):
 
 
 class EvaluationResponse(BaseModel):
+    analysis_language: Literal["pt-BR", "en-US"] | None = Field(
+        default=None,
+        validation_alias=AliasChoices("analysis_language", AliasPath("analysis_metadata", "analysis_language")),
+    )
     analysis_metadata: dict | None = None
     id: int
     ticket_id: str
@@ -316,6 +320,7 @@ class EvaluationListResponse(BaseModel):
 
 
 class EvaluationSummary(BaseModel):
+    analysis_language: Literal["pt-BR", "en-US"] | None = None
     id: int
     ticket_id: str
     ticket_title: str | None

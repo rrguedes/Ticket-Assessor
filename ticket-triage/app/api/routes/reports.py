@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.routes.batches import repository
 from app.config import get_settings
+from app.i18n import language
 from app.database.connection import SessionLocal, get_db
 from app.services.glossary_repository import GlossaryRepository
 from app.services.analysis_versions import AGENTS, versions
@@ -32,10 +33,12 @@ def read(filters: ReportFilters, reader: ReportService = Depends(service)):
 
 @router.post("/export/{kind}")
 def export(kind: Literal["csv", "xlsx"], filters: ReportFilters, reader: ReportService = Depends(service)):
-    data = export_report(read(filters, reader), filters, kind)
+    locale = language.get()
+    data = export_report(read(filters, reader), filters, kind, locale)
+    filename = "report" if locale == "en-US" else "relatorio"
     mime = "text/csv" if kind == "csv" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     return Response(data, media_type=mime, headers={
-        "Content-Disposition": f'attachment; filename="relatorio.{kind}"'
+        "Content-Disposition": f'attachment; filename="{filename}.{kind}"'
     })
 
 

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { t as tr } from "../../i18n";
+import { useState } from "react";
 import type {
   Entry,
   Definition,
   changeGlossary,
-} from '../../services/glossary';
+} from "../../services/glossary";
 
 type Props = {
   entry?: Entry;
@@ -16,16 +17,22 @@ function list(text: string) {
   return [
     ...new Set(
       text
-        .split(';')
+        .split(";")
         .map((s) => s.trim())
         .filter(Boolean),
     ),
   ];
 }
 const confidence: Record<string, string> = {
-  low: 'Baixa',
-  medium: 'Média',
-  high: 'Alta',
+  get low() {
+    return tr("ui.low");
+  },
+  get medium() {
+    return tr("ui.medium");
+  },
+  get high() {
+    return tr("ui.high");
+  },
 };
 export function TermEditor({ entry, project, busy, cancel, save }: Props) {
   const [approve, setApprove] = useState(false);
@@ -36,23 +43,23 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const field = (key: string) => String(data.get(key) ?? '').trim();
+        const field = (key: string) => String(data.get(key) ?? "").trim();
         const draft: Definition = {
-          definition: field('definition'),
-          category: field('category'),
-          full_name: field('full_name'),
-          aliases: list(field('aliases')),
-          translations: list(field('translations')),
-          related: list(field('related')),
-          reference: field('reference'),
+          definition: field("definition"),
+          category: field("category"),
+          full_name: field("full_name"),
+          aliases: list(field("aliases")),
+          translations: list(field("translations")),
+          related: list(field("related")),
+          reference: field("reference"),
         };
         if (!entry) {
           save({
-            kind: 'create',
+            kind: "create",
             terms: [
               {
-                term: field('term'),
-                scope: field('scope') === 'global' ? 'global' : 'project',
+                term: field("term"),
+                scope: field("scope") === "global" ? "global" : "project",
                 draft,
               },
             ],
@@ -60,43 +67,43 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
           return;
         }
         const action =
-          (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ??
-          'edit';
+          (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ??
+          "edit";
         save({
-          kind: 'decision',
+          kind: "decision",
           id: entry.id,
           revision: entry.revision,
           draft,
           action:
-            action === 'approve' && approve
-              ? 'approve'
-              : action === 'reject'
-                ? 'reject'
-                : action === 'retire'
-                  ? 'retire'
-                  : 'edit',
+            action === "approve" && approve
+              ? "approve"
+              : action === "reject"
+                ? "reject"
+                : action === "retire"
+                  ? "retire"
+                  : "edit",
         });
       }}
     >
       <div className="row between">
-        <h2>{entry ? entry.term : 'Novo termo'}</h2>
+        <h2>{entry ? entry.term : tr("ui.newTerm")}</h2>
         <button type="button" onClick={cancel} disabled={busy}>
-          Fechar
+          {tr("ui.close")}
         </button>
       </div>
       {entry ? (
         <small>
-          {entry.scope === 'global' ? 'Global' : project} · Revisão{' '}
+          {entry.scope === "global" ? "Global" : project} {tr("ui.revision")}{" "}
           {entry.revision}
         </small>
       ) : (
         <div className="scenario-fields">
           <label>
-            Termo ou sigla
+            {tr("ui.termOrAcronym")}
             <input name="term" required minLength={2} maxLength={120} />
           </label>
           <label>
-            Escopo
+            {tr("ui.scope")}
             <select name="scope">
               <option value="project">{project}</option>
               <option value="global">Global</option>
@@ -106,26 +113,29 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
       )}
       {entry?.published && (
         <details open>
-          <summary>Versão em uso</summary>
+          <summary>{tr("ui.currentVersion")}</summary>
           <p>{entry.published.full_name}</p>
           <p>{entry.published.definition}</p>
           <p>
             {[...entry.published.aliases, ...entry.published.translations].join(
-              ' · ',
+              " · ",
             )}
           </p>
         </details>
       )}
       {entry?.confidence && (
         <p className="notice">
-          Confiança declarada pela IA · {confidence[entry.confidence]}
+          {tr("ui.aiConfidence")} {confidence[entry.confidence]}
           <br />
           {entry.uncertainty}
         </p>
       )}
       {entry && entry.evidence.length > 0 && (
         <details>
-          <summary>Fontes e exemplos ({entry.evidence.length})</summary>
+          <summary>
+            {tr("ui.sourcesAndExamples")}
+            {entry.evidence.length})
+          </summary>
           {entry.evidence.map((e) => (
             <section key={e.source}>
               <strong>{e.source}</strong>
@@ -141,7 +151,7 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
       >
         <div className="scenario-fields">
           <label>
-            Nome completo
+            {tr("ui.fullName")}
             <input
               name="full_name"
               defaultValue={initial?.full_name}
@@ -149,7 +159,7 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
             />
           </label>
           <label>
-            Categoria
+            {tr("ui.category")}
             <input
               name="category"
               defaultValue={initial?.category}
@@ -158,7 +168,7 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
           </label>
         </div>
         <label>
-          Definição
+          {tr("ui.definition")}
           <textarea
             name="definition"
             defaultValue={initial?.definition}
@@ -168,23 +178,22 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
           />
         </label>
         <small>
-          Separe itens com ponto e vírgula. Apenas sinônimos e traduções
-          equivalentes expandem as buscas.
+          {tr("ui.separateEntriesWithSemicolonsOnlyEquivalentSynonyms")}
         </small>
         {(
           [
-            ['aliases', 'Sinônimos'],
-            ['translations', 'Traduções'],
-            ['related', 'Termos relacionados'],
+            ["aliases", tr("ui.synonyms")],
+            ["translations", tr("ui.translations")],
+            ["related", tr("ui.relatedTerms")],
           ] as const
         ).map(([key, label]) => (
           <label key={key}>
             {label}
-            <input name={key} defaultValue={initial?.[key].join('; ')} />
+            <input name={key} defaultValue={initial?.[key].join("; ")} />
           </label>
         ))}
         <label>
-          Referência para validação
+          {tr("ui.validationReference")}
           <input
             name="reference"
             defaultValue={initial?.reference}
@@ -194,17 +203,16 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
       </fieldset>
       {approve && (
         <p className="notice">
-          Confirme que revisou as fontes e a definição. A publicação será usada
-          nas próximas análises{' '}
-          {entry?.scope === 'global'
-            ? 'de todos os projetos desta organização'
-            : 'deste projeto'}
+          {tr("ui.confirmYouReviewedTheSourcesAndDefinition")}{" "}
+          {entry?.scope === "global"
+            ? tr("ui.acrossAllProjectsInThisOrganization")
+            : tr("ui.inThisProject")}
           .
         </p>
       )}
       <div className="row">
         <button type="submit" value="edit" disabled={busy}>
-          Salvar proposta
+          {tr("ui.saveProposal")}
         </button>
         {entry && (
           <>
@@ -215,7 +223,7 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
                 value="approve"
                 disabled={busy}
               >
-                Confirmar publicação
+                {tr("ui.confirmPublication")}
               </button>
             ) : (
               <button
@@ -226,17 +234,17 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
                   setApprove(true);
                 }}
               >
-                Aprovar
+                {tr("ui.approve")}
               </button>
             )}
-            {['proposed', 'review', 'discovered'].includes(entry.status) && (
+            {["proposed", "review", "discovered"].includes(entry.status) && (
               <button
                 type="submit"
                 value="reject"
                 disabled={busy}
                 formNoValidate
               >
-                Rejeitar proposta
+                {tr("ui.rejectProposal")}
               </button>
             )}
             {entry.published && (
@@ -246,28 +254,26 @@ export function TermEditor({ entry, project, busy, cancel, save }: Props) {
                 formNoValidate
                 disabled={busy}
                 onClick={(e) => {
-                  if (!confirm('Retirar este termo das próximas análises?'))
+                  if (!confirm(tr("ui.removeThisTermFromFutureAnalyses")))
                     e.preventDefault();
                 }}
               >
-                Marcar obsoleto
+                {tr("ui.markObsolete")}
               </button>
             )}
-            {entry.scope === 'project' &&
-              !['obsolete', 'rejected'].includes(entry.status) && (
+            {entry.scope === "project" &&
+              !["obsolete", "rejected"].includes(entry.status) && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => {
                     if (
-                      confirm(
-                        'Substituir a proposta por uma nova análise das fontes? A versão aprovada continuará ativa.',
-                      )
+                      confirm(tr("ui.reviewSourcesAgainTheApprovedVersionWill"))
                     )
-                      save({ kind: 'discover', term: entry.term });
+                      save({ kind: "discover", term: entry.term });
                   }}
                 >
-                  Reanalisar fontes
+                  {tr("ui.reanalyzeSources")}
                 </button>
               )}
           </>

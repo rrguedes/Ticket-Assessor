@@ -47,6 +47,7 @@ class WorkspaceReader:
                 Record.duration_seconds,
                 Record.cache_hit,
                 Record.requested_checks,
+                Record.analysis_metadata["analysis_language"].as_string().label("analysis_language"),
                 cast(Record.consulted_requirements, String).not_in(["[]", "null"]).label("has_docs"),
                 cast(Record.consulted_test_cases, String).not_in(["[]", "null"]).label("has_tests"),
                 cast(Record.consulted_defects, String).not_in(["[]", "null"]).label("has_defects"),

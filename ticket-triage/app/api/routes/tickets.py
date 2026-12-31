@@ -12,6 +12,7 @@ from contextlib import aclosing
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app import i18n
 from fastapi.responses import StreamingResponse
 from langchain_core.exceptions import OutputParserException
 from ollama import ResponseError
@@ -192,6 +193,8 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                             if isinstance(payload, EvaluationResponse)
                             else payload
                         )
+                        if event_type == "status":
+                            data = i18n.status(data)
                         yield json.dumps({"type": event_type, "data": data}) + "\n"
         except Exception as exc:
             logger.exception("Ticket evaluation stream failed")
@@ -206,7 +209,8 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                 message = f"Ticket #{form.ticket_id} não encontrado no Azure DevOps."
             else:
                 message = "Não foi possível concluir a avaliação. Tente novamente."
-            yield json.dumps({"type": "error", "data": message}) + "\n"
+            code, detail = i18n.error(message)
+            yield json.dumps({"type": "error", "code": code, "data": detail}) + "\n"
 
     body = events()
     return StreamingResponse(

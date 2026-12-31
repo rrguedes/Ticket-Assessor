@@ -1,0 +1,482 @@
+{
+  "resolution_days": [
+    "Dias até resolução",
+    "Days to resolution"
+  ],
+  "divergence_rate": [
+    "Divergência (%)",
+    "Mismatch (%)"
+  ],
+  "potential_rate": [
+    "Taxa potencial (%)",
+    "Potential rate (%)"
+  ],
+  "escape_scenarios": [
+    "Cenários de escapes",
+    "Escape scenarios"
+  ],
+  "escape_matrix": [
+    "Matriz de escapes",
+    "Escape matrix"
+  ],
+  "scenario_coverage": [
+    "Cobertura por cenário",
+    "Coverage by scenario"
+  ],
+  "requirement_ids": [
+    "Requisitos citados",
+    "Cited requirements"
+  ],
+  "case_ids": [
+    "Testes analisados",
+    "Analyzed tests"
+  ],
+  "requirement_summary": [
+    "Parecer de requisitos",
+    "Requirements assessment"
+  ],
+  "test_summary": [
+    "Parecer de testes",
+    "Test assessment"
+  ],
+  "problem": [
+    "Problema",
+    "Problem"
+  ],
+  "actual": [
+    "Comportamento observado",
+    "Observed behavior"
+  ],
+  "expected": [
+    "Resultado esperado",
+    "Expected result"
+  ],
+  "condition": [
+    "Condição",
+    "Condition"
+  ],
+  "observable": [
+    "Observação",
+    "Observation"
+  ],
+  "operation": [
+    "Operação",
+    "Operation"
+  ],
+  "validity": [
+    "Validade local",
+    "Local validity"
+  ],
+  "audited": [
+    "Critérios avaliados",
+    "Assessed criteria"
+  ],
+  "adjusted": [
+    "Após revisão",
+    "After review"
+  ],
+  "tickets": [
+    "Tickets",
+    "Tickets"
+  ],
+  "summary": [
+    "Resumo",
+    "Summary"
+  ],
+  "escapes": [
+    "Escapes por modo",
+    "Escapes by mode"
+  ],
+  "inconsistencies": [
+    "Revisão cadastral",
+    "Field review"
+  ],
+  "evolution": [
+    "Evolução",
+    "Trend"
+  ],
+  "products": [
+    "Produtos",
+    "Products"
+  ],
+  "matrix": [
+    "Matriz de cobertura",
+    "Coverage matrix"
+  ],
+  "quality": [
+    "Deficiências de qualidade",
+    "Quality issues"
+  ],
+  "trace": [
+    "Rastreabilidade",
+    "Traceability"
+  ],
+  "coverage": [
+    "Cobertura",
+    "Coverage"
+  ],
+  "efficiency": [
+    "Processamento",
+    "Processing"
+  ],
+  "recurrence": [
+    "Possíveis recorrências",
+    "Possible recurrences"
+  ],
+  "processing": [
+    "Erros do lote",
+    "Batch errors"
+  ],
+  "count": [
+    "Registros",
+    "Records"
+  ],
+  "rate": [
+    "Taxa (%)",
+    "Rate (%)"
+  ],
+  "mode": [
+    "Modo",
+    "Mode"
+  ],
+  "period": [
+    "Período",
+    "Period"
+  ],
+  "declared": [
+    "Declarados",
+    "Declared"
+  ],
+  "potential": [
+    "Potenciais adicionais",
+    "Additional potential escapes"
+  ],
+  "confirmed": [
+    "Confirmados na revisão",
+    "Confirmed in review"
+  ],
+  "divergence": [
+    "Divergências",
+    "Mismatches"
+  ],
+  "filled": [
+    "Preenchimento (%)",
+    "Completion (%)"
+  ],
+  "requirements": [
+    "Requisitos",
+    "Requirements"
+  ],
+  "tests": [
+    "Testes",
+    "Tests"
+  ],
+  "score": [
+    "Nota média",
+    "Average score"
+  ],
+  "scenarios": [
+    "Cenários",
+    "Scenarios"
+  ],
+  "gaps": [
+    "Gaps",
+    "Gaps"
+  ],
+  "ticket": [
+    "Ticket",
+    "Ticket"
+  ],
+  "audit": [
+    "Auditoria",
+    "Audit"
+  ],
+  "date": [
+    "Data",
+    "Date"
+  ],
+  "title": [
+    "Título",
+    "Title"
+  ],
+  "type": [
+    "Tipo",
+    "Type"
+  ],
+  "state": [
+    "Estado",
+    "State"
+  ],
+  "revision": [
+    "Revisão",
+    "Revision"
+  ],
+  "field": [
+    "Campo de produção",
+    "Production field"
+  ],
+  "modes": [
+    "Modos",
+    "Modes"
+  ],
+  "signal": [
+    "Evidência",
+    "Evidence"
+  ],
+  "quote": [
+    "Trecho",
+    "Excerpt"
+  ],
+  "reason": [
+    "Justificativa",
+    "Rationale"
+  ],
+  "confidence": [
+    "Confiança",
+    "Confidence"
+  ],
+  "classification": [
+    "Classificação",
+    "Classification"
+  ],
+  "review": [
+    "Revisão humana",
+    "Human review"
+  ],
+  "comment": [
+    "Comentário",
+    "Comment"
+  ],
+  "origin": [
+    "Origem do modo",
+    "Mode source"
+  ],
+  "product": [
+    "Produto",
+    "Product"
+  ],
+  "area": [
+    "Área",
+    "Area"
+  ],
+  "iteration": [
+    "Iteração",
+    "Iteration"
+  ],
+  "severity": [
+    "Severidade",
+    "Severity"
+  ],
+  "release": [
+    "Versão",
+    "Release"
+  ],
+  "execution": [
+    "Execução",
+    "Run"
+  ],
+  "position": [
+    "Cenário",
+    "Scenario"
+  ],
+  "behavior": [
+    "Comportamento",
+    "Behavior"
+  ],
+  "reviewed": [
+    "Revisado",
+    "Reviewed"
+  ],
+  "priority": [
+    "Prioridade",
+    "Priority"
+  ],
+  "action": [
+    "Ação sugerida",
+    "Suggested action"
+  ],
+  "evaluation": [
+    "Avaliação",
+    "Evaluation"
+  ],
+  "failure": [
+    "Falha técnica",
+    "Technical failure"
+  ],
+  "error": [
+    "Erro",
+    "Error"
+  ],
+  "model": [
+    "Modelo",
+    "Model"
+  ],
+  "seconds": [
+    "Segundos",
+    "Seconds"
+  ],
+  "assigned_to": [
+    "Responsável",
+    "Assigned to"
+  ],
+  "deficiencies": [
+    "Deficiências",
+    "Issues"
+  ],
+  "similar": [
+    "Semelhantes",
+    "Similar"
+  ],
+  "indicator": [
+    "Critério",
+    "Criterion"
+  ],
+  "total": [
+    "Total",
+    "Full"
+  ],
+  "partial": [
+    "Parcial",
+    "Partial"
+  ],
+  "missing": [
+    "Ausente",
+    "Absent"
+  ],
+  "uncertain": [
+    "Inconclusivo",
+    "Inconclusive"
+  ],
+  "unavailable": [
+    "Sem resultado",
+    "No result"
+  ],
+  "denominator": [
+    "Denominador",
+    "Denominator"
+  ],
+  "reused": [
+    "Com reúso",
+    "Reused"
+  ],
+  "failures": [
+    "Falhas",
+    "Failures"
+  ],
+  "missing_scenarios": [
+    "Sem cenários",
+    "No scenarios"
+  ],
+  "formal_rate": [
+    "Vínculos formais (%)",
+    "Formal links (%)"
+  ],
+  "formal": [
+    "Formal",
+    "Formal"
+  ],
+  "inferred": [
+    "Inferido",
+    "Inferred"
+  ],
+  "requirement_id": [
+    "Requisito",
+    "Requirement"
+  ],
+  "case_id": [
+    "Teste",
+    "Test"
+  ],
+  "issue": [
+    "Ocorrência",
+    "Occurrence"
+  ],
+  "band": [
+    "Nota",
+    "Score"
+  ],
+  "incorrect": [
+    "Possível marcação incorreta",
+    "Possible incorrect marking"
+  ],
+  "conflict": [
+    "Informação conflitante",
+    "Conflicting information"
+  ],
+  "unknown": [
+    "Sem informação",
+    "No information"
+  ],
+  "negative": [
+    "Negativa",
+    "Negative"
+  ],
+  "positive": [
+    "Positiva",
+    "Positive"
+  ],
+  "absent": [
+    "Sem indício",
+    "No indication"
+  ],
+  "high": [
+    "Alta",
+    "High"
+  ],
+  "medium": [
+    "Média",
+    "Medium"
+  ],
+  "low": [
+    "Baixa",
+    "Low"
+  ],
+  "description": [
+    "Descrição",
+    "Description"
+  ],
+  "tags": [
+    "Tags",
+    "Tags"
+  ],
+  "production": [
+    "Produção",
+    "Production"
+  ],
+  "acceptance": [
+    "Aceite",
+    "Acceptance"
+  ],
+  "impact": [
+    "Impacto",
+    "Impact"
+  ],
+  "environment": [
+    "Ambiente",
+    "Environment"
+  ],
+  "evidence": [
+    "Evidências",
+    "Evidence"
+  ],
+  "component": [
+    "Componente",
+    "Component"
+  ],
+  "numerator": [
+    "Numerador",
+    "Numerator"
+  ],
+  "duration": [
+    "Duração",
+    "Duration"
+  ],
+  "created": [
+    "Criação",
+    "Created"
+  ],
+  "changed": [
+    "Alteração",
+    "Changed"
+  ]
+}

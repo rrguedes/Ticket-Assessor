@@ -1,52 +1,71 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TermEditor } from '../features/glossary/TermEditor';
-import { loadGlossary, changeGlossary, type Entry } from '../services/glossary';
+import { t as tr } from "../i18n";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TermEditor } from "../features/glossary/TermEditor";
+import { loadGlossary, changeGlossary, type Entry } from "../services/glossary";
 
-const statuses: Record<Entry['status'], string> = {
-  discovered: 'Descoberto',
-  proposed: 'Proposto',
-  approved: 'Aprovado',
-  review: 'Em revisão',
-  rejected: 'Rejeitado',
-  obsolete: 'Obsoleto',
+const statuses: Record<Entry["status"], string> = {
+  get discovered() {
+    return tr("ui.discovered");
+  },
+  get proposed() {
+    return tr("ui.proposed");
+  },
+  get approved() {
+    return tr("ui.approved");
+  },
+  get review() {
+    return tr("ui.underReview");
+  },
+  get rejected() {
+    return tr("ui.rejected");
+  },
+  get obsolete() {
+    return tr("ui.obsolete");
+  },
 };
 const sources: Record<string, string> = {
-  test: 'Testes',
-  requirement: 'Requisitos',
-  pdf: 'PDF',
-  defect: 'Defeitos',
+  get test() {
+    return tr("ui.tests");
+  },
+  get requirement() {
+    return tr("ui.requirements");
+  },
+  pdf: "PDF",
+  get defect() {
+    return tr("ui.defects");
+  },
 };
 export default function Glossary() {
   const client = useQueryClient();
   const query = useQuery({
-    queryKey: ['glossary'],
+    queryKey: ["glossary"],
     queryFn: ({ signal }) => loadGlossary(signal),
   });
-  const [editing, edit] = useState<Entry | 'new'>();
-  const [search, filter] = useState('');
-  const [status, select] = useState('');
-  const [notice, setNotice] = useState('');
+  const [editing, edit] = useState<Entry | "new">();
+  const [search, filter] = useState("");
+  const [status, select] = useState("");
+  const [notice, setNotice] = useState("");
   const mutation = useMutation({
     mutationFn: changeGlossary,
     onSuccess: (rows, request) => {
       setNotice(
-        request.kind === 'discover'
+        request.kind === "discover"
           ? rows.length
-            ? rows.length + ' proposta(s) para revisar.'
-            : 'Nenhum termo novo ou atualizado nas fontes.'
-          : 'Alterações salvas.',
+            ? rows.length + " " + tr("ui.proposalSToReview")
+            : tr("ui.noNewOrUpdatedTermsInThe")
+          : tr("ui.changesSaved"),
       );
-      if (request.kind === 'discover' && request.term && rows.length)
+      if (request.kind === "discover" && request.term && rows.length)
         edit(rows[0]);
       else edit(undefined);
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ['glossary'] }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["glossary"] }),
   });
-  if (query.isPending) return <p role="status">Carregando glossário…</p>;
+  if (query.isPending) return <p role="status">{tr("ui.loadingGlossary")}</p>;
   if (query.isError)
     return (
-      <button onClick={() => query.refetch()}>Recarregar glossário</button>
+      <button onClick={() => query.refetch()}>{tr("ui.reloadGlossary")}</button>
     );
   const { project, entries } = query.data;
   const busy = mutation.isPending;
@@ -55,77 +74,75 @@ export default function Glossary() {
       (!status || status === e.status) &&
       [
         e.term,
-        e.scope === 'global' ? 'Global' : project,
+        e.scope === "global" ? "Global" : project,
         JSON.stringify(e.draft),
         JSON.stringify(e.published),
       ]
-        .join(' ')
+        .join(" ")
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  function open(entry: Entry | 'new' | undefined) {
+  function open(entry: Entry | "new" | undefined) {
     edit(entry);
-    setNotice('');
+    setNotice("");
     mutation.reset();
     window.scrollTo(0, 0);
   }
   return (
     <div className="stack scenario glossary">
-      <h1>Glossário · {project}</h1>
-      <p>
-        As análises usam somente as versões aprovadas. O vocabulário do projeto
-        tem prioridade sobre o global.
-      </p>
+      <h1>
+        {tr("ui.glossaryAlt")} {project}
+      </h1>
+      <p>{tr("ui.analysesUseApprovedVersionsOnlyProjectVocabulary")}</p>
       <div className="row">
-        <strong>{entries.length} termos</strong>
+        <strong>
+          {entries.length} {tr("ui.terms")}
+        </strong>
         <span className="badge green">
-          Publicados · {entries.filter((e) => e.published).length}
+          {tr("ui.published")} {entries.filter((e) => e.published).length}
         </span>
         <span className="badge neutral">
           {
             entries.filter((e) =>
-              ['discovered', 'proposed', 'review'].includes(e.status),
+              ["discovered", "proposed", "review"].includes(e.status),
             ).length
-          }{' '}
-          para revisar
+          }{" "}
+          {tr("ui.toReview")}
         </span>
       </div>
       {!editing && (
         <div className="row">
-          <button disabled={busy} onClick={() => open('new')}>
-            Novo termo
+          <button disabled={busy} onClick={() => open("new")}>
+            {tr("ui.newTerm")}
           </button>
           <button
             disabled={busy}
             onClick={() => {
-              setNotice('');
-              mutation.mutate({ kind: 'discover' });
+              setNotice("");
+              mutation.mutate({ kind: "discover" });
             }}
           >
-            Extrair até 5 termos com IA
+            {tr("ui.extractUpTo5TermsWithAI")}
           </button>
           <details>
-            <summary>Importar JSON</summary>
-            <p>
-              Lista de até 200 propostas. Nenhum termo será aprovado na
-              importação.
-            </p>
+            <summary>{tr("ui.importJSON")}</summary>
+            <p>{tr("ui.listOfUpTo200ProposalsImporting")}</p>
             <input
               type="file"
               accept=".json"
-              aria-label="Arquivo de termos"
+              aria-label={tr("ui.termsFile")}
               disabled={busy}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
-                e.target.value = '';
+                e.target.value = "";
                 if (!file) return;
                 try {
                   if (file.size > 2000000) throw Error();
                   const terms = JSON.parse(await file.text());
                   if (!Array.isArray(terms)) throw Error();
-                  mutation.mutate({ kind: 'create', terms });
+                  mutation.mutate({ kind: "create", terms });
                 } catch {
-                  setNotice('Confira o formato JSON e o limite de 2 MB.');
+                  setNotice(tr("ui.checkTheJSONFormatAndThe2"));
                 }
               }}
             />
@@ -133,7 +150,7 @@ export default function Glossary() {
         </div>
       )}
       {busy ? (
-        <p role="status">Processando glossário…</p>
+        <p role="status">{tr("ui.processingGlossary")}</p>
       ) : mutation.isError ? (
         <p role="alert">{mutation.error.message}</p>
       ) : (
@@ -141,10 +158,10 @@ export default function Glossary() {
       )}
       {editing ? (
         <TermEditor
-          key={editing === 'new' ? 'new' : editing.revision}
+          key={editing === "new" ? "new" : editing.revision}
           project={project}
           busy={busy}
-          entry={editing === 'new' ? undefined : editing}
+          entry={editing === "new" ? undefined : editing}
           cancel={() => open(undefined)}
           save={(change) => mutation.mutate(change)}
         />
@@ -153,17 +170,17 @@ export default function Glossary() {
           <div className="scenario-fields">
             <input
               className="search"
-              placeholder="Pesquisar sigla, definição ou categoria"
-              aria-label="Pesquisar glossário"
+              placeholder={tr("ui.searchForAnAcronymDefinitionOrCategory")}
+              aria-label={tr("ui.searchGlossary")}
               value={search}
               onChange={(e) => filter(e.target.value)}
             />
             <select
-              aria-label="Filtrar por estado"
+              aria-label={tr("ui.filterByState")}
               value={status}
               onChange={(e) => select(e.target.value)}
             >
-              <option value="">Todos os estados</option>
+              <option value="">{tr("ui.allStates")}</option>
               {Object.entries(statuses).map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -174,43 +191,43 @@ export default function Glossary() {
           {!visible.length && (
             <p>
               {entries.length
-                ? 'Nenhum termo corresponde aos filtros.'
-                : 'Cadastre o primeiro termo ou extraia propostas dos índices publicados.'}
+                ? tr("ui.noTermsMatchTheFilters")
+                : tr("ui.addTheFirstTermOrExtractProposals")}
             </p>
           )}
           {visible.map((e) => (
             <article key={e.id} className="stack evidence">
               <div className="row between">
                 <h3>
-                  {e.term} {e.draft.full_name && '· ' + e.draft.full_name}
+                  {e.term} {e.draft.full_name && "· " + e.draft.full_name}
                 </h3>
                 <span
                   className={
-                    'badge ' + (e.status === 'approved' ? 'green' : 'neutral')
+                    "badge " + (e.status === "approved" ? "green" : "neutral")
                   }
                 >
                   {statuses[e.status]}
                 </span>
               </div>
               <small>
-                {e.scope === 'global' ? 'Global' : project} ·{' '}
-                {e.draft.category || 'Sem categoria'}
+                {e.scope === "global" ? "Global" : project} ·{" "}
+                {e.draft.category || tr("ui.uncategorized")}
               </small>
               <p>
-                {e.draft.definition || 'Definição pendente de esclarecimento.'}
+                {e.draft.definition || tr("ui.definitionNeedsClarification")}
               </p>
               <div className="row between">
                 <small>
                   {Object.entries(e.counts)
-                    .map(([k, n]) => sources[k] + ' ' + n)
-                    .join(' · ')}
+                    .map(([k, n]) => sources[k] + " " + n)
+                    .join(" · ")}
                 </small>
                 <button
                   disabled={busy}
-                  aria-label={'Revisar ' + e.term}
+                  aria-label={tr("ui.review") + " " + e.term}
                   onClick={() => open(e)}
                 >
-                  Revisar termo
+                  {tr("ui.reviewTerm")}
                 </button>
               </div>
             </article>

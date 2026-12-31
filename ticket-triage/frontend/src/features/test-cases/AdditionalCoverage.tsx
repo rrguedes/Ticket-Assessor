@@ -1,4 +1,5 @@
-import type { ReviewedProposals } from '../../types';
+import { t as tr } from "../../i18n";
+import type { ReviewedProposals } from "../../types";
 
 function Notes({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
@@ -21,16 +22,16 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
       <section>
         <h3>
           {cases.length
-            ? 'Casos propostos (' + cases.length + ')'
-            : 'Nenhum novo caso sugerido'}
+            ? tr("ui.proposedCases") + cases.length + ")"
+            : tr("ui.noNewCasesSuggested")}
         </h3>
         <p>{rationale}</p>
-        <small>
-          Resultado salvo no histórico desta avaliação, sem publicação no Azure
-          DevOps.
-        </small>
+        <small>{tr("ui.resultSavedInThisEvaluationSHistory")}</small>
       </section>
-      <Notes title="Pontos a esclarecer" items={clarification_questions} />
+      <Notes
+        title={tr("ui.questionsToClarify")}
+        items={clarification_questions}
+      />
       {cases.map((item, index) => {
         return (
           <article className="evidence stack" key={item.title}>
@@ -40,18 +41,21 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
               </h3>
               {report.unreviewed_cases?.includes(index + 1) && (
                 <p className="notice">
-                  Proposta original · Revisão indisponível
+                  {tr("ui.originalProposalReviewUnavailable")}
                 </p>
               )}
               <p>{item.objective}</p>
             </section>
-            <Notes title="Pré-condições" items={item.preconditions} />
+            <Notes title={tr("ui.preconditions")} items={item.preconditions} />
             {item.steps.map((step) => (
               <section key={step.test_step}>
-                <strong>Passo {step.test_step}</strong>
+                <strong>
+                  {tr("ui.step")} {step.test_step}
+                </strong>
                 <p>{step.step_action}</p>
                 <p>
-                  <strong>Resultado esperado</strong> · {step.step_expected}
+                  <strong>{tr("ui.expectedResult")}</strong> ·{" "}
+                  {step.step_expected}
                 </p>
               </section>
             ))}

@@ -1,3 +1,5 @@
+import type { Language } from './i18n';
+
 export type Check =
   | 'requirements'
   | 'documents'
@@ -55,6 +57,7 @@ export type ReviewedProposals = {
   };
 };
 export type Summary = {
+  analysis_language?: Language | null;
   id: number;
   ticket_id: string;
   ticket_title: string | null;

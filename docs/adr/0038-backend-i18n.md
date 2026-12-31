@@ -29,4 +29,4 @@ Testar preferências e fallback, requisições concorrentes, erros e validaçõe
 
 ## Referências
 
-[Negociação HTTP](../../ticket-triage/app/api/localization.py) · [Exportação](../../ticket-triage/app/services/report_export.py) · [Testes](../../ticket-triage/tests/test_localization.py)
+[Negociação HTTP](../../ticket-triage/app/i18n.py) · [Exportação](../../ticket-triage/app/services/report_export.py) · [Testes](../../ticket-triage/tests/test_localization.py)

@@ -1,3 +1,4 @@
+import { t as tr, locale } from "../i18n";
 import {
   Area,
   AreaChart,
@@ -6,17 +7,17 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts';
-import { Link } from 'react-router-dom';
-import type { Row } from '../types';
-import { number } from '../utils';
-import { Records } from '../features/history/History';
+} from "recharts";
+import { Link } from "react-router-dom";
+import type { Row } from "../types";
+import { number } from "../utils";
+import { Records } from "../features/history/History";
 export default function Dashboard({ rows }: { rows: Row[] }) {
   const timed = rows.filter((r) => r.duration_seconds != null),
     cached = rows.filter((r) => r.cache_hit != null);
   const days = new Map<string, number[]>();
   for (const r of rows.slice().reverse()) {
-    const d = new Date(r.evaluated_at).toLocaleDateString('pt-BR');
+    const d = new Date(r.evaluated_at).toLocaleDateString(locale());
     days.set(d, [...(days.get(d) ?? []), r.score]);
   }
   const avg = (scores: number[]) =>
@@ -26,31 +27,34 @@ export default function Dashboard({ rows }: { rows: Row[] }) {
     nota: +avg(values).toFixed(2),
   })).slice(-30);
   const cards = [
-    ['Avaliações', rows.length],
-    ['Nota média', rows.length ? number(avg(rows.map((r) => r.score))) : '—'],
-    ['Notas abaixo de 6', rows.filter((r) => r.score < 6).length],
-    ['Alta similaridade', rows.filter((r) => r.high_similarity).length],
-    ['Cobertura consultada', rows.filter((r) => r.coverage_checked).length],
+    [tr("ui.evaluations"), rows.length],
     [
-      'Tempo médio',
+      tr("ui.averageScore"),
+      rows.length ? number(avg(rows.map((r) => r.score))) : "—",
+    ],
+    [tr("ui.scoresBelow6"), rows.filter((r) => r.score < 6).length],
+    [tr("ui.highSimilarity"), rows.filter((r) => r.high_similarity).length],
+    [tr("ui.coverageChecked"), rows.filter((r) => r.coverage_checked).length],
+    [
+      tr("ui.averageTime"),
       timed.length
-        ? number(avg(timed.map((r) => r.duration_seconds!))) + ' s'
-        : '—',
+        ? number(avg(timed.map((r) => r.duration_seconds!))) + " s"
+        : "—",
     ],
     [
-      'Uso do cache',
+      tr("ui.cacheUsage"),
       cached.length
         ? Math.round(
             (100 * cached.filter((r) => r.cache_hit).length) / cached.length,
-          ) + '%'
-        : '—',
+          ) + "%"
+        : "—",
     ],
   ];
   return (
     <div className="stack">
       <div className="row between">
-        <h1>Visão geral</h1>
-        <Link to="/reports">Ver indicadores</Link>
+        <h1>{tr("ui.overview")}</h1>
+        <Link to="/reports">{tr("ui.viewMetrics")}</Link>
       </div>
       <div className="metrics">
         {cards.map(([label, value]) => (
@@ -60,24 +64,21 @@ export default function Dashboard({ rows }: { rows: Row[] }) {
           </article>
         ))}
       </div>
-      <small>
-        Tempo e cache do ticket consideram apenas avaliações com essas métricas.
-        Alta similaridade indica uma possível duplicidade.
-      </small>
+      <small>{tr("ui.timeAndCacheStatisticsIncludeOnlyEvaluations")}</small>
       {series.length > 0 && (
         <section className="panel padded">
-          <h2>Nota média por dia</h2>
-          <small>Últimos 30 dias com avaliações</small>
+          <h2>{tr("ui.dailyAverageScore")}</h2>
+          <small>{tr("ui.last30DaysWithEvaluations")}</small>
           <ResponsiveContainer height={230} width="100%">
             <AreaChart data={series} margin={{ top: 24, right: 20, left: -24 }}>
               <CartesianGrid vertical={false} stroke="var(--line)" />
               <XAxis dataKey="date" tick={{ fontSize: 11 }} />
               <YAxis domain={[0, 10]} />
-              <Tooltip contentStyle={{ background: 'var(--surface)' }} />
+              <Tooltip contentStyle={{ background: "var(--surface)" }} />
               <Area
                 type="linear"
                 dataKey="nota"
-                name="Nota média"
+                name={tr("ui.averageScore")}
                 stroke="var(--accent)"
                 fill="var(--soft)"
                 strokeWidth={3}

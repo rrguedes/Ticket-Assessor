@@ -1,6 +1,7 @@
-import type { Evaluation } from '../../types';
-import { date, parseAnalysis } from '../../utils';
-import { External, Empty } from '../../components/Common';
+import { t as tr, display } from "../../i18n";
+import type { Evaluation } from "../../types";
+import { date, parseAnalysis } from "../../utils";
+import { External, Empty } from "../../components/Common";
 const rank = { Alta: 0, Média: 1, Baixa: 2 };
 export function Defects({ item }: { item: Evaluation }) {
   const { analysis, conclusion } = parseAnalysis(item.existing_defect_analysis);
@@ -19,10 +20,10 @@ export function Defects({ item }: { item: Evaluation }) {
             {c && (
               <span
                 className={
-                  'badge ' + ['red', 'amber', 'green'][rank[c.similarity]]
+                  "badge " + ["red", "amber", "green"][rank[c.similarity]]
                 }
               >
-                {c.similarity} similaridade
+                {display(c.similarity)} {tr("ui.similarity")}
               </span>
             )}
             <External href={d.url}>
@@ -31,26 +32,26 @@ export function Defects({ item }: { item: Evaluation }) {
           </div>
           <h3>{d.title}</h3>
           <small>
-            Prioridade {d.priority || '—'} · {d.state} · Criação{' '}
-            {date(d.created_at)}
+            {tr("ui.priority")} {d.priority || "—"} · {d.state}{" "}
+            {tr("ui.created")} {date(d.created_at)}
           </small>
           {c && (
-            <details open={c.similarity === 'Alta'}>
-              <summary>Análise de similaridade</summary>
-              <strong>Justificativa</strong>
+            <details open={c.similarity === "Alta"}>
+              <summary>{tr("ui.similarityAnalysis")}</summary>
+              <strong>{tr("ui.rationale")}</strong>
               <p>{c.justification}</p>
-              <strong>Diferenças</strong>
+              <strong>{tr("ui.differences")}</strong>
               <p>{c.differences}</p>
             </details>
           )}
           <details>
-            <summary>Ticket original</summary>
+            <summary>{tr("ui.originalTicket")}</summary>
             <p>{d.content}</p>
           </details>
         </article>
       ))}
       {!rows.length && !conclusion && (
-        <Empty>Nenhum defeito semelhante encontrado.</Empty>
+        <Empty>{tr("ui.noSimilarDefectsFound")}</Empty>
       )}
     </div>
   );

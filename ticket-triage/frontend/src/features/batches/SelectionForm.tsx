@@ -1,13 +1,14 @@
-import { BatchPlan, modes } from './Plan';
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { checks, enqueue, preview } from '../../services/batches';
+import { t as tr } from "../../i18n";
+import { BatchPlan, modes } from "./Plan";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { checks, enqueue, preview } from "../../services/batches";
 
-import { SearchFilters } from './SearchFilters';
+import { SearchFilters } from "./SearchFilters";
 export function SelectionForm({ refresh }: { refresh: () => void }) {
-  const [mode, setMode] = useState<keyof typeof modes>('incremental');
+  const [mode, setMode] = useState<keyof typeof modes>("incremental");
   const [production, setProduction] = useState(false);
-  const purpose = production ? 'production' : 'evaluation';
+  const purpose = production ? "production" : "evaluation";
   const [ids, setIds] = useState<number[]>([]);
   const [options, setOptions] = useState({
     check_scenarios: false,
@@ -32,7 +33,7 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
   const busy = search.isPending || start.isPending;
   return (
     <section className="stack evidence scenario-form">
-      <h2>Selecionar tickets</h2>
+      <h2>{tr("ui.selectTickets")}</h2>
       <SearchFilters
         busy={busy}
         searching={search.isPending}
@@ -46,12 +47,12 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
         }}
       />
       {search.error && <p role="alert">{search.error.message}</p>}
-      {search.data && !items.length && <p>Nenhum ticket encontrado.</p>}
+      {search.data && !items.length && <p>{tr("ui.noTicketsFound")}</p>}
       {!!items.length && (
         <>
           <div className="row between">
             <strong>
-              {ids.length} de {items.length} selecionados
+              {ids.length} {tr("ui.of")} {items.length} {tr("ui.chosen")}
             </strong>
             <button
               disabled={busy}
@@ -62,8 +63,8 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
               }
             >
               {ids.length === items.length
-                ? 'Desmarcar todos'
-                : 'Selecionar todos'}
+                ? tr("ui.deselectAll")
+                : tr("ui.selectAll")}
             </button>
           </div>
           <div className="batch-list stack">
@@ -82,7 +83,7 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
                   }
                 />
                 <span>
-                  #{t.id} · {t.title}{' '}
+                  #{t.id} · {t.title}{" "}
                   <small>
                     {t.type} · {t.state}
                   </small>
@@ -91,24 +92,21 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
             ))}
           </div>
           <label>
-            Finalidade
+            {tr("ui.purpose")}
             <select
               disabled={busy}
               value={purpose}
-              onChange={(e) => setProduction(e.target.value === 'production')}
+              onChange={(e) => setProduction(e.target.value === "production")}
             >
-              <option value="evaluation">Avaliação de qualidade</option>
-              <option value="production">Auditoria de produção</option>
+              <option value="evaluation">{tr("ui.qualityAssessment")}</option>
+              <option value="production">{tr("ui.productionAudit")}</option>
             </select>
           </label>
           {production ? (
-            <p>
-              Para defeitos elegíveis. Compara o campo de produção com a
-              descrição, sem gerar nota ou alterar o Azure.
-            </p>
+            <p>{tr("ui.forEligibleDefectsComparesTheProductionField")}</p>
           ) : (
             <>
-              <strong>Qualidade do ticket e consultas opcionais</strong>
+              <strong>{tr("ui.ticketQualityAndOptionalChecks")}</strong>
               <div className="kb-grid">
                 {(Object.keys(checks) as (keyof typeof checks)[]).map((key) => (
                   <label className="kb-check" key={key}>
@@ -116,8 +114,8 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
                       disabled={
                         busy ||
                         (options.check_scenarios &&
-                          (key === 'check_requirements' ||
-                            key === 'check_test_cases'))
+                          (key === "check_requirements" ||
+                            key === "check_test_cases"))
                       }
                       type="checkbox"
                       checked={options[key]}
@@ -125,7 +123,7 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
                         setOptions({
                           ...options,
                           [key]: e.target.checked,
-                          ...(key === 'check_scenarios' && e.target.checked
+                          ...(key === "check_scenarios" && e.target.checked
                             ? {
                                 check_requirements: true,
                                 check_test_cases: true,
@@ -141,7 +139,7 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
             </>
           )}
           <label>
-            Modo de execução
+            {tr("ui.runMode")}
             <select
               value={mode}
               disabled={busy}
@@ -163,7 +161,10 @@ export function SelectionForm({ refresh }: { refresh: () => void }) {
       )}
       {start.error && <p role="alert">{start.error.message}</p>}
       {start.data && (
-        <p role="status">Lote #{start.data.id} adicionado à fila.</p>
+        <p role="status">
+          {tr("ui.batch")}
+          {start.data.id} {tr("ui.queuedMessage")}
+        </p>
       )}
     </section>
   );

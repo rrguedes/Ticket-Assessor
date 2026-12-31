@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { External } from '../../components/Common';
+import { t as tr, locale, display } from "../../i18n";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { External } from "../../components/Common";
 import {
   analyzeScenarios,
   benchmark,
@@ -10,13 +11,21 @@ import {
   type ScenarioData,
   type ScenarioResult,
   type Status,
-} from '../../services/scenarios';
+} from "../../services/scenarios";
 
 const levels: Record<Status, string> = {
-  covered: 'Total',
-  partially_covered: 'Parcial',
-  not_covered: 'Não identificada',
-  inconclusive: 'Inconclusiva',
+  get covered() {
+    return tr("ui.full");
+  },
+  get partially_covered() {
+    return tr("ui.partial");
+  },
+  get not_covered() {
+    return tr("ui.notIdentified");
+  },
+  get inconclusive() {
+    return tr("ui.inconclusive");
+  },
 };
 function ids(text: string) {
   return text.trim()
@@ -36,37 +45,37 @@ function Feedback({
   review?: Review;
 }) {
   const client = useQueryClient();
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: (data: Review) => saveReview(id, index, data),
     onSuccess: (value) => {
       client.setQueryData<ScenarioData>(
-        ['scenarios', id],
+        ["scenarios", id],
         (old) => old && { ...old, reviews: { ...old.reviews, [index]: value } },
       );
-      client.invalidateQueries({ queryKey: ['scenario-benchmark'] });
+      client.invalidateQueries({ queryKey: ["scenario-benchmark"] });
     },
   });
   return (
     <details>
       <summary>
-        {review ? 'Revisão salva · editar' : 'Revisar classificação'}
+        {review ? tr("ui.reviewSavedEdit") : tr("ui.reviewClassification")}
       </summary>
       <form
         className="stack scenario-form"
         onChange={() => {
           if (!save.isPending) save.reset();
-          setError('');
+          setError("");
         }}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const data: Review = {
-            requirements: form.get('requirements') as Status,
-            tests: form.get('tests') as Status,
-            requirement_ids: ids(String(form.get('requirement_ids'))),
-            case_ids: ids(String(form.get('case_ids'))),
-            comment: String(form.get('comment')),
+            requirements: form.get("requirements") as Status,
+            tests: form.get("tests") as Status,
+            requirement_ids: ids(String(form.get("requirement_ids"))),
+            case_ids: ids(String(form.get("case_ids"))),
+            comment: String(form.get("comment")),
           };
           for (const [status, values] of [
             [data.requirements, data.requirement_ids],
@@ -76,34 +85,32 @@ function Feedback({
               values.length > 50 ||
               values.some((n) => !Number.isSafeInteger(n) || n <= 0) ||
               new Set(values).size !== values.length ||
-              (status === 'not_covered' && values.length)
+              (status === "not_covered" && values.length)
             ) {
-              setError(
-                'Use até 50 IDs positivos distintos. Deixe os IDs vazios para cobertura não identificada.',
-              );
+              setError(tr("ui.useUpTo50DistinctPositiveIDs"));
               return;
             }
           }
           save.mutate(data);
         }}
       >
-        <p>
-          Informe a cobertura esperada e os IDs corretos, inclusive os que
-          faltaram na busca. Separe os IDs por vírgula.
-        </p>
-        {(['requirements', 'tests'] as const).map((kind) => {
-          const key = kind === 'requirements' ? 'requirement_ids' : 'case_ids';
-          const name = kind === 'requirements' ? 'requisitos' : 'testes';
+        <p>{tr("ui.enterExpectedCoverageAndCorrectIDsIncluding")}</p>
+        {(["requirements", "tests"] as const).map((kind) => {
+          const key = kind === "requirements" ? "requirement_ids" : "case_ids";
+          const name =
+            kind === "requirements"
+              ? tr("ui.requirementsAltAlt")
+              : tr("ui.testsAltAltAlt");
           return (
             <div className="scenario-fields" key={kind}>
               <label>
-                Cobertura esperada de {name}
+                {tr("ui.expectedCoverageFor")} {name}
                 <select
                   name={kind}
                   required
-                  defaultValue={review?.[kind] ?? ''}
+                  defaultValue={review?.[kind] ?? ""}
                 >
-                  <option value="">Selecione</option>
+                  <option value="">{tr("ui.select")}</option>
                   {Object.entries(levels).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
@@ -112,14 +119,14 @@ function Feedback({
                 </select>
               </label>
               <label>
-                IDs de {name}
-                <input name={key} defaultValue={review?.[key].join(', ')} />
+                {tr("ui.idsFor")} {name}
+                <input name={key} defaultValue={review?.[key].join(", ")} />
               </label>
             </div>
           );
         })}
         <label>
-          Justificativa
+          {tr("ui.rationale")}
           <textarea
             name="comment"
             maxLength={1500}
@@ -127,11 +134,11 @@ function Feedback({
           />
         </label>
         <button disabled={save.isPending}>
-          {save.isPending ? 'Salvando…' : 'Salvar revisão'}
+          {save.isPending ? tr("ui.saving") : tr("ui.saveReview")}
         </button>
-        {save.isSuccess && <p role="status">Revisão registrada.</p>}
+        {save.isSuccess && <p role="status">{tr("ui.reviewRecorded")}</p>}
         {(error || save.isError) && (
-          <p role="alert">{error || 'Não foi possível salvar a revisão.'}</p>
+          <p role="alert">{error || tr("ui.couldNotSaveReview")}</p>
         )}
       </form>
     </details>
@@ -143,9 +150,11 @@ function Evidence({ result: r }: { result: ScenarioResult }) {
     <>
       <div className="row">
         <span className="badge neutral">
-          Requisitos · {levels[r.requirements.status]}
+          {tr("ui.requirementsAlt")} {levels[r.requirements.status]}
         </span>
-        <span className="badge neutral">Testes · {levels[r.test_status]}</span>
+        <span className="badge neutral">
+          {tr("ui.testsAltAlt")} {levels[r.test_status]}
+        </span>
       </div>
       <p className="notice">{r.diagnosis}</p>
       <p>{r.requirements.summary}</p>
@@ -156,24 +165,24 @@ function Evidence({ result: r }: { result: ScenarioResult }) {
       ))}
       <p>{r.tests.conclusion}</p>
       {r.pairs.map((p) => (
-        <p key={p.requirement_id + '-' + p.case_id}>
-          #{p.requirement_id} ↔ #{p.case_id} ·{' '}
+        <p key={p.requirement_id + "-" + p.case_id}>
+          #{p.requirement_id} ↔ #{p.case_id} ·{" "}
           {p.formal
-            ? 'Vínculo de teste confirmado no DevOps'
+            ? tr("ui.testLinkConfirmedInDevOps")
             : p.formal === null
-              ? 'DevOps indisponível'
-              : 'Sem vínculo de teste no DevOps'}{' '}
-          ·{' '}
+              ? tr("ui.devopsUnavailable")
+              : tr("ui.noTestLinkInDevOps")}{" "}
+          ·{" "}
           {p.inferred
-            ? 'Cenário em comum sugerido pela IA'
-            : 'Revisar correspondência neste cenário'}
+            ? tr("ui.sharedScenarioSuggestedByAI")
+            : tr("ui.reviewMatchInThisScenario")}
         </p>
       ))}
       {!r.pairs.length && (
-        <small>Nenhum par identificado entre os candidatos.</small>
+        <small>{tr("ui.noPairIdentifiedAmongCandidates")}</small>
       )}
       <details>
-        <summary>Evidências de requisitos e testes</summary>
+        <summary>{tr("ui.requirementsAndTestEvidence")}</summary>
         {r.requirements.candidates.map((c) => {
           const match = r.requirements.requirements.find(
             (m) => m.requirement_id === c.requirement_id,
@@ -183,12 +192,12 @@ function Evidence({ result: r }: { result: ScenarioResult }) {
               <External href={c.url}>
                 #{c.requirement_id} · {c.title}
               </External>
-              <p>{match?.justification ?? 'Candidato consultado'}</p>
+              <p>{match?.justification ?? tr("ui.retrievedCandidate")}</p>
               {match ? (
                 <blockquote>{match.evidence}</blockquote>
               ) : (
                 <details>
-                  <summary>Trecho consultado</summary>
+                  <summary>{tr("ui.retrievedExcerpt")}</summary>
                   <p>{c.content}</p>
                 </details>
               )}
@@ -205,14 +214,14 @@ function Evidence({ result: r }: { result: ScenarioResult }) {
                 #{c.case_id} · {c.title}
               </External>
               <p>
-                {match?.coverage} ·{' '}
-                {match?.justification ?? 'Sem análise individual'}
+                {display(match?.coverage ?? "")} ·{" "}
+                {match?.justification ?? tr("ui.noIndividualAnalysis")}
               </p>
               <details>
-                <summary>Conteúdo do teste</summary>
+                <summary>{tr("ui.testContent")}</summary>
                 <p>{c.content}</p>
               </details>
-              <p>{match?.coverage_gaps.join(' · ')}</p>
+              <p>{match?.coverage_gaps.join(" · ")}</p>
             </section>
           );
         })}
@@ -223,47 +232,50 @@ function Evidence({ result: r }: { result: ScenarioResult }) {
 
 function percent(n: number | null) {
   return n === null
-    ? 'sem referência'
-    : (100 * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+    ? tr("ui.noReference")
+    : (100 * n).toLocaleString(locale(), { maximumFractionDigits: 1 }) + "%";
 }
 function Benchmark() {
   const stats = useQuery({
-    queryKey: ['scenario-benchmark'],
+    queryKey: ["scenario-benchmark"],
     queryFn: ({ signal }) => benchmark(signal),
   });
   return (
     <details>
-      <summary>Benchmark do projeto</summary>
+      <summary>{tr("ui.projectBenchmark")}</summary>
       {stats.isPending ? (
-        <p>Calculando…</p>
+        <p>{tr("ui.calculating")}</p>
       ) : stats.isError ? (
-        <button onClick={() => stats.refetch()}>Recarregar métricas</button>
+        <button onClick={() => stats.refetch()}>
+          {tr("ui.reloadMetrics")}
+        </button>
       ) : !stats.data.length ? (
-        <p>Ainda não há cenários revisados.</p>
+        <p>{tr("ui.noReviewedScenariosYet")}</p>
       ) : (
         <>
-          <p>
-            Resultados históricos por versão. As amostras podem variar.
-            Referências inconclusivas ficam fora do cálculo.
-          </p>
+          <p>{tr("ui.historicalResultsByVersionSamplesMayVary")}</p>
           {stats.data.map((group, i) => (
             <section key={i}>
               <strong>
                 {group.model} · {group.embedding_model} · {group.prompt_version}
               </strong>
               <p>
-                {group.samples} revisões · {group.mean_seconds.toFixed(1)} s por
-                cenário
+                {group.samples} {tr("ui.reviews")}{" "}
+                {group.mean_seconds.toLocaleString(locale(), {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                })}{" "}
+                {tr("ui.sPerScenario")}
               </p>
-              {(['requirements', 'tests'] as const).map((kind) => {
+              {(["requirements", "tests"] as const).map((kind) => {
                 const m = group[kind];
                 return (
                   <p key={kind}>
-                    {kind === 'tests' ? 'Testes' : 'Requisitos'} · Acerto{' '}
-                    {percent(m.accuracy)} ({m.labeled} classificados) ·
-                    Recuperação {percent(m.recall)} ({m.expected} IDs) · Falsas
-                    ausências {m.false_gaps} · Coberturas totais indevidas{' '}
-                    {m.false_coverage}
+                    {kind === "tests" ? tr("ui.tests") : tr("ui.requirements")}{" "}
+                    · {tr("ui.accuracy")} {percent(m.accuracy)} ({m.labeled}{" "}
+                    {tr("ui.classifiedRecall")} {percent(m.recall)} (
+                    {m.expected} {tr("ui.idsFalseNegatives")} {m.false_gaps}{" "}
+                    {tr("ui.incorrectFullCoverage")} {m.false_coverage}
                   </p>
                 );
               })}
@@ -278,40 +290,43 @@ function Benchmark() {
 export function Scenarios({ id, ticket }: { id: number; ticket: string }) {
   const client = useQueryClient();
   const query = useQuery({
-    queryKey: ['scenarios', id],
+    queryKey: ["scenarios", id],
     queryFn: ({ signal }) => scenarios(id, signal),
     retry: false,
   });
   const run = useMutation({
     mutationFn: () => analyzeScenarios(id),
     onSuccess: (report) => {
-      client.setQueryData<ScenarioData>(['scenarios', id], (old) => ({
+      client.setQueryData<ScenarioData>(["scenarios", id], (old) => ({
         report,
         reviews: old?.reviews ?? {},
       }));
     },
   });
-  if (query.isPending) return <p role="status">Consultando cenários…</p>;
+  if (query.isPending) return <p role="status">{tr("ui.checkingScenarios")}</p>;
   if (query.isError)
-    return <button onClick={() => query.refetch()}>Recarregar cenários</button>;
+    return (
+      <button onClick={() => query.refetch()}>
+        {tr("ui.reloadScenarios")}
+      </button>
+    );
   const { report, reviews } = query.data;
   return (
     <div className="stack scenario">
-      <h3>Rastreabilidade do ticket #{ticket}</h3>
-      <p>
-        Confira cada comportamento nos requisitos e nos testes. As sugestões
-        indicam hipóteses para revisão. A análise não verifica execuções nem
-        altera o DevOps.
-      </p>
+      <h3>
+        {tr("ui.traceabilityForTicket")}
+        {ticket}
+      </h3>
+      <p>{tr("ui.checkEachBehaviorAgainstRequirementsAndTests")}</p>
       {!report ? (
         <>
           <button disabled={run.isPending} onClick={() => run.mutate()}>
-            {run.isPending ? 'Analisando cenários…' : 'Analisar cenários'}
+            {run.isPending
+              ? tr("ui.analyzingScenarios")
+              : tr("ui.analyzeScenarios")}
           </button>
           {run.isError && (
-            <p role="alert">
-              Não foi possível analisar. Confira os índices e tente novamente.
-            </p>
+            <p role="alert">{tr("ui.analysisFailedCheckTheIndexesAndTry")}</p>
           )}
         </>
       ) : (
@@ -321,21 +336,20 @@ export function Scenarios({ id, ticket }: { id: number; ticket: string }) {
           </small>
           {report.links === null ? (
             <p className="notice">
-              Consulta de vínculos indisponível. Os vínculos formais permanecem
-              desconhecidos.
+              {tr("ui.linksUnavailableFormalLinksRemainUnknown")}
             </p>
           ) : (
             <details>
               <summary>
-                Relações do DevOps entre os itens consultados (
+                {tr("ui.devopsRelationshipsBetweenRetrievedItems")}
                 {report.links.length})
               </summary>
               {report.links.map((l, i) => (
                 <p key={i}>
-                  #{l.source_id}{' '}
-                  {l.relation === 'System.LinkTypes.Related'
-                    ? 'relacionado a'
-                    : 'testado por'}{' '}
+                  #{l.source_id}{" "}
+                  {l.relation === "System.LinkTypes.Related"
+                    ? tr("ui.relatedTo")
+                    : tr("ui.testedBy")}{" "}
                   #{l.target_id}
                 </p>
               ))}

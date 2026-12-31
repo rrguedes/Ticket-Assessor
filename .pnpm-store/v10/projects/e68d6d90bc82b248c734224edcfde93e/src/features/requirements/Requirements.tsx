@@ -1,4 +1,5 @@
-import type { Evaluation, RequirementReport } from '../../types';
+import { t as tr, display } from "../../i18n";
+import type { Evaluation, RequirementReport } from "../../types";
 
 function List({ title, items }: { title: string; items: string[] }) {
   return (
@@ -11,7 +12,7 @@ function List({ title, items }: { title: string; items: string[] }) {
           </p>
         ))
       ) : (
-        <small>Nenhuma regra documentada nas fontes consultadas.</small>
+        <small>{tr("ui.noDocumentedRuleInTheConsultedSources")}</small>
       )}
     </section>
   );
@@ -22,33 +23,33 @@ export function Requirements({
   documents,
 }: {
   report: RequirementReport;
-  documents: Evaluation['consulted_requirements'];
+  documents: Evaluation["consulted_requirements"];
 }) {
   const sources: Record<string, string> = {
-    title: 'Título',
-    description: 'Descrição',
-    acceptance_criteria: 'Critérios de aceite',
-    repro_steps: 'Reprodução',
-    comments: 'Comentários',
-    fix_description: 'Correção',
-    root_cause_description: 'Causa raiz',
+    title: tr("ui.title"),
+    description: tr("ui.description"),
+    acceptance_criteria: tr("ui.acceptanceCriteria"),
+    repro_steps: tr("ui.reproduction"),
+    comments: tr("ui.comments"),
+    fix_description: tr("ui.fix"),
+    root_cause_description: tr("ui.rootCause"),
   };
   documents.forEach((doc, index) => {
-    sources['DOC-' + (index + 1)] =
-      doc.collection + (doc.page == null ? '' : ' · pág. ' + (doc.page + 1));
+    sources["DOC-" + (index + 1)] =
+      doc.collection +
+      (doc.page == null ? "" : tr("ui.p") + " " + (doc.page + 1));
   });
   return (
     <div className="stack">
       <p className="muted">
-        Minutas para validação humana. A classificação de safety é preliminar e
-        não substitui a análise de segurança.
+        {tr("ui.draftsForHumanValidationPreliminarySafetyClassification")}
       </p>
       {!report.requirements.length && (
-        <h3>Faltam informações para propor requisitos verificáveis.</h3>
+        <h3>{tr("ui.moreInformationIsNeededToProposeVerifiable")}</h3>
       )}
       {report.clarification_questions.length > 0 && (
         <List
-          title="Pontos a esclarecer"
+          title={tr("ui.questionsToClarify")}
           items={report.clarification_questions}
         />
       )}
@@ -56,13 +57,13 @@ export function Requirements({
         <article className="evidence stack" key={item.identifier}>
           <div className="row">
             <strong>{item.identifier}</strong>
-            <span className="badge neutral">{item.category}</span>
+            <span className="badge neutral">{display(item.category)}</span>
             <span
               className={
-                'badge ' + (item.safety === 'Não' ? 'neutral' : 'amber')
+                "badge " + (item.safety === "Não" ? "neutral" : "amber")
               }
             >
-              Safety · {item.safety}
+              Safety · {display(item.safety)}
             </span>
           </div>
           <section>
@@ -70,7 +71,7 @@ export function Requirements({
             <p>{item.statement}</p>
           </section>
           <p>
-            <strong>Justificativa</strong> · {item.rationale}
+            <strong>{tr("ui.rationale")}</strong> · {item.rationale}
           </p>
           <p>
             <strong>Safety</strong> · {item.safety_rationale}
@@ -78,36 +79,46 @@ export function Requirements({
           {item.safety_evidence && (
             <blockquote>{item.safety_evidence}</blockquote>
           )}
-          <List title="Regras de negócio" items={item.business_rules} />
+          <List title={tr("ui.businessRules")} items={item.business_rules} />
           <section>
-            <h3>Verificação</h3>
-            <strong>{item.verification_methods.join(' · ')}</strong>
+            <h3>{tr("ui.verification")}</h3>
+            <strong>
+              {item.verification_methods.map(display).join(" · ")}
+            </strong>
             <p>{item.verification_strategy}</p>
           </section>
-          <List title="Critérios de aceite" items={item.acceptance_criteria} />
+          <List
+            title={tr("ui.acceptanceCriteria")}
+            items={item.acceptance_criteria}
+          />
           <details>
-            <summary>Rastreabilidade e gestão</summary>
+            <summary>{tr("ui.traceabilityAndManagement")}</summary>
             <p>
-              Ticket #{report.ticket_id} ·{' '}
+              Ticket #{report.ticket_id} ·{" "}
               {[...new Set([item.ticket_source, ...item.source_ids])]
                 .map((id) => sources[id] ?? id)
-                .join(' · ')}
+                .join(" · ")}
             </p>
             {Object.entries({
-              'Requisito pai': item.parent,
+              "Requisito pai": item.parent,
               Alocação: item.allocation,
-              Modos: item.modes.join(', '),
+              Modos: item.modes.join(", "),
               Autor: item.author,
               Responsável: item.owner,
-              'Organização verificadora': item.verification_organization,
+              "Organização verificadora": item.verification_organization,
               Prioridade: item.priority,
               Criticidade: item.criticality,
-              'Risco de implementação': item.implementation_risk,
-              'Verificação do requisito': item.verification_status,
-              'Validação do requisito': item.validation_status,
+              "Risco de implementação": item.implementation_risk,
+              "Verificação do requisito": item.verification_status,
+              "Validação do requisito": item.validation_status,
             }).map(([key, value]) => (
               <p key={key}>
-                <strong>{key}</strong> · {value || 'A definir'}
+                <strong>{display(key)}</strong> ·{" "}
+                {value
+                  ? key.endsWith("do requisito")
+                    ? display(value)
+                    : value
+                  : tr("ui.toBeDefined")}
               </p>
             ))}
           </details>

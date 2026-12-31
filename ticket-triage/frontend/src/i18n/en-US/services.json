@@ -3,7 +3,7 @@
   "testCases": "Test cases",
   "similarDefects": "Similar defects",
   "documents": "Documents",
-  "scenarios": "Scenarios and traceability",
+  "scenarios": "Traceability",
   "proposeRequirements": "Could not generate or review requirements.",
   "proposeCases": "Could not generate or review test cases.",
   "read": "Could not load data. Try again.",

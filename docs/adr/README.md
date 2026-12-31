@@ -51,5 +51,8 @@ A data indica quando o registro foi escrito. Os registros retrospectivos descrev
 | [ADR-0034](0034-absent-evidence.md) | Normalizar declarações de ausência na avaliação | Aceito |
 | [ADR-0035](0035-scenario-context.md) | Limitar o contexto da separação de cenários | Aceito |
 | [ADR-0036](0036-agent-context.md) | Verificar o contexto nas demais inferências | Aceito |
-| [ADR-0037](0037-frontend-i18n.md) | Internacionalizar a interface React | Proposto |
-| [ADR-0038](0038-backend-i18n.md) | Localizar mensagens e exportações da API | Proposto |
+| [ADR-0037](0037-frontend-i18n.md) | Internacionalizar a interface React com catálogos por idioma | Aceito |
+| [ADR-0038](0038-backend-i18n.md) | Localizar respostas e exportações sem alterar o histórico | Aceito |
+| [ADR-0039](0039-ai-language.md) | Gerar textos dos agentes no idioma da requisição | Aceito |
+| [ADR-0040](0040-analysis-language.md) | Preservar o idioma de execução dos lotes e da avaliação de qualidade | Aceito |
+| [ADR-0041](0041-defect-wiql-time.md) | Preservar o horário na consulta incremental de defeitos | Aceito |

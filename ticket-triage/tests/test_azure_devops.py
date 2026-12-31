@@ -204,7 +204,8 @@ async def test_fetch_ticket_raises_on_404(fetcher):
 
 
 @pytest.mark.asyncio
-async def test_query_work_item_ids_pages_using_id_cursor(fetcher):
+@pytest.mark.parametrize("time_precision", [False, True])
+async def test_query_work_item_ids_pages_using_id_cursor(fetcher, time_precision):
     first_page = _make_http_response({"workItems": [{"id": 2}, {"id": 5}]})
     second_page = _make_http_response({"workItems": [{"id": 9}]})
     post = AsyncMock(side_effect=[first_page, second_page])
@@ -212,11 +213,13 @@ async def test_query_work_item_ids_pages_using_id_cursor(fetcher):
     with patch("httpx.AsyncClient") as mock_client:
         mock_client.return_value.__aenter__.return_value.post = post
         ids = await fetcher.query_work_item_ids(
-            "MRS", "[System.WorkItemType] = 'Bug'", page_size=2
+            "MRS", "[System.WorkItemType] = 'Bug'", page_size=2, time_precision=time_precision
         )
 
     assert ids == [2, 5, 9]
     assert post.await_count == 2
+    for call in post.await_args_list:
+        assert call.kwargs["params"].get("timePrecision") == ("true" if time_precision else None)
     assert post.await_args_list[0].args[0].endswith("/MRS/_apis/wit/wiql")
     assert "[System.Id] > 5" in post.await_args_list[1].kwargs["json"]["query"]
 

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from app.i18n import language
 from app.services.analysis_planner import SkipEvaluation
 from app.services.batch_repository import BatchRepository
 from app.services.interfaces import BatchProcessorInterface
@@ -19,6 +20,7 @@ class BatchAnalysis(BatchProcessorInterface):
         if not claim:
             return
         with self.repository.sessions() as db:
+            token = language.set(claim.analysis_language or "pt-BR")
             try:
                 if claim.payload.purpose == "production":
                     result = asyncio.run(self.production_factory().audit(db, claim.stage, claim.payload.mode))
@@ -30,6 +32,8 @@ class BatchAnalysis(BatchProcessorInterface):
                 db.rollback()
                 logger.warning("Lote %s, ticket %s: %s", claim.id, claim.stage, type(exc).__name__)
                 result = {"error": "Falha ao avaliar o ticket."}
+            finally:
+                language.reset(token)
             # Commit the evaluation and its checkpoint together.
             self.repository.complete(db, claim, result)
             db.commit()

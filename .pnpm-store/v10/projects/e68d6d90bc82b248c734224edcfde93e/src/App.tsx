@@ -1,4 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from "react-i18next";
+import { changeLanguage } from "./i18n";
+import { t as tr, locale, display } from "./i18n";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -6,8 +9,8 @@ import {
   Routes,
   useLocation,
   useNavigate,
-} from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+} from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   BookText,
@@ -26,38 +29,38 @@ import {
   Sun,
   X,
   ArrowUpRight,
-} from 'lucide-react';
-import { useEvaluation } from './features/evaluation/useEvaluation';
-import { checksFor } from './features/evaluation/Result';
-import { Detail, History } from './features/history/History';
-import { Evaluate, Options } from './pages/Evaluate';
-import { Library } from './pages/Library';
-import { overview } from './services/api';
-import type { Check, Evaluation } from './types';
-const Reports = lazy(() => import('./pages/Reports'));
-const Batches = lazy(() => import('./pages/Batches'));
-const Knowledge = lazy(() => import('./pages/Knowledge'));
-const Glossary = lazy(() => import('./pages/Glossary'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+} from "lucide-react";
+import { useEvaluation } from "./features/evaluation/useEvaluation";
+import { checksFor } from "./features/evaluation/Result";
+import { Detail, History } from "./features/history/History";
+import { Evaluate, Options } from "./pages/Evaluate";
+import { Library } from "./pages/Library";
+import { overview } from "./services/api";
+import type { Check, Evaluation } from "./types";
+const Reports = lazy(() => import("./pages/Reports"));
+const Batches = lazy(() => import("./pages/Batches"));
+const Knowledge = lazy(() => import("./pages/Knowledge"));
+const Glossary = lazy(() => import("./pages/Glossary"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 const main = [
-  ['/', 'Avaliar ticket', ScanLine],
-  ['/batches', 'Análise em lote', ListChecks],
-  ['/dashboard', 'Visão geral', LayoutDashboard],
-  ['/reports', 'Relatórios', ChartColumn],
-  ['/history', 'Histórico', HistoryIcon],
+  ["/", "Avaliar ticket", ScanLine],
+  ["/batches", "Análise em lote", ListChecks],
+  ["/dashboard", "Visão geral", LayoutDashboard],
+  ["/reports", "Relatórios", ChartColumn],
+  ["/history", "Histórico", HistoryIcon],
 ] as const;
 const sources = [
-  ['/knowledge', 'Base de conhecimento', Database],
-  ['/glossary', 'Glossário', BookText],
-  ['/defects', 'Defeitos', Bug],
-  ['/tests', 'Casos de teste', ClipboardCheck],
-  ['/requirements', 'Documentos de modos de operação', BookOpen],
+  ["/knowledge", "Base de conhecimento", Database],
+  ["/glossary", "Glossário", BookText],
+  ["/defects", "Defeitos", Bug],
+  ["/tests", "Casos de teste", ClipboardCheck],
+  ["/requirements", "Documentos de modos de operação", BookOpen],
 ] as const;
-const settings = ['/settings', 'Configurações', Settings] as const;
+const settings = ["/settings", "Configurações", Settings] as const;
 function usePreference<T>(key: string, initial: T) {
   const [v, set] = useState<T>(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null') ?? initial;
+      return JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
     } catch {
       return initial;
     }
@@ -68,21 +71,22 @@ function usePreference<T>(key: string, initial: T) {
   return [v, set] as const;
 }
 export default function App() {
-  const [dark, setDark] = usePreference('ta.theme', false),
-    [compact, setCompact] = usePreference('ta.compact', false),
-    [defaults, setDefaults] = usePreference<Check[]>('ta.defaults', []);
+  useTranslation();
+  const [dark, setDark] = usePreference("ta.theme", false),
+    [compact, setCompact] = usePreference("ta.compact", false),
+    [defaults, setDefaults] = usePreference<Check[]>("ta.defaults", []);
   const [mobile, setMobile] = useState(false),
-    [id, setId] = useState(''),
+    [id, setId] = useState(""),
     [checks, setChecks] = useState(defaults);
   const location = useLocation(),
     navigate = useNavigate();
   const task = useEvaluation();
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ['overview'],
+    queryKey: ["overview"],
     queryFn: overview,
   });
   const rows = data?.items ?? [],
-    base = data?.ticket_base ?? '';
+    base = data?.ticket_base ?? "";
   useEffect(() => {
     window.scrollTo(0, 0);
     setMobile(false);
@@ -93,38 +97,38 @@ export default function App() {
       setChecks(checksFor(i));
       task.run(i.ticket_id, checksFor(i));
     }
-    navigate('/');
+    navigate("/");
   }
   const renderLink = ([path, label, Icon]:
     (typeof main)[number] | (typeof sources)[number] | typeof settings) => (
     <NavLink
       key={path}
-      title={label}
-      aria-label={label}
+      title={display(label)}
+      aria-label={display(label)}
       to={path}
       onClick={() => setMobile(false)}
     >
       <Icon />
-      <span>{label}</span>
+      <span>{display(label)}</span>
     </NavLink>
   );
   return (
     <div
       className={
-        'shell ' +
-        (dark ? 'dark ' : '') +
-        (compact ? 'compact ' : '') +
-        (mobile ? 'opened' : '')
+        "shell " +
+        (dark ? "dark " : "") +
+        (compact ? "compact " : "") +
+        (mobile ? "opened" : "")
       }
       onKeyDown={(e) => {
-        if (e.key === 'Escape') setMobile(false);
+        if (e.key === "Escape") setMobile(false);
       }}
     >
       {mobile && (
         <button
           className="shade"
           onClick={() => setMobile(false)}
-          aria-label="Fechar menu"
+          aria-label={tr("ui.closeMenu")}
         />
       )}
       <aside>
@@ -139,15 +143,15 @@ export default function App() {
         <nav>
           <small>TCOS QA</small>
           {main.map(renderLink)}
-          <small>Base de conhecimento</small>
+          <small>{tr("ui.knowledgeBase")}</small>
           {sources.map(renderLink)}
         </nav>
         <div className="bottom">
           {renderLink(settings)}
           <div className="project">
-            <i>{data?.project.slice(0, 2).toUpperCase() || 'AZ'}</i>
+            <i>{data?.project.slice(0, 2).toUpperCase() || "AZ"}</i>
             <span>
-              <strong>{data?.project || 'Projeto'}</strong>
+              <strong>{data?.project || tr("ui.project")}</strong>
               <small>Azure DevOps</small>
             </span>
           </div>
@@ -158,67 +162,81 @@ export default function App() {
           <div className="row">
             <button
               className="icon desktop"
-              aria-label="Alternar barra lateral"
+              aria-label={tr("ui.toggleSidebar")}
               onClick={() => setCompact(!compact)}
             >
               <PanelLeft />
             </button>
             <button
               className="icon mobile"
-              aria-label="Abrir menu"
+              aria-label={tr("ui.openMenu")}
               onClick={() => setMobile(!mobile)}
             >
               {mobile ? <X /> : <Menu />}
             </button>
             <span className="crumb">Workspace　 /　</span>
             <strong>
-              {
+              {display(
                 [...main, ...sources, settings].find(
                   ([p]) =>
                     location.pathname == p ||
-                    location.pathname.startsWith(p + '/'),
-                )?.[1]
-              }
+                    location.pathname.startsWith(p + "/"),
+                )?.[1] ?? "",
+              )}
             </strong>
           </div>
           <div className="row">
-            {task.started && location.pathname !== '/' ? (
-              <Link to="/">Em análise #{id}</Link>
+            <button
+              className="icon"
+              aria-label={tr("ui.toggleTheme")}
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+            {task.started && location.pathname !== "/" ? (
+              <Link to="/">
+                {tr("ui.analyzing")}
+                {id}
+              </Link>
             ) : (
               <small className="status">
                 <span className="connection">
-                  <i className={error ? 'bad' : data ? 'ok' : ''} />
+                  <i className={error ? "bad" : data ? "ok" : ""} />
                   {error
-                    ? 'API indisponível'
+                    ? tr("ui.apiUnavailable")
                     : data
-                      ? 'API conectada'
-                      : 'Conectando'}
+                      ? tr("ui.apiConnected")
+                      : tr("ui.connecting")}
                 </span>
                 {!error && data?.model_name && (
                   <span className="model-name" title={data.model_name}>
-                    <span>Modelo: </span>
+                    <span>{tr("ui.model")} </span>
                     {data.model_name}
                   </span>
                 )}
               </small>
             )}
-            <button
-              className="icon"
-              aria-label="Alternar tema"
-              onClick={() => setDark(!dark)}
+            <select
+              id="language"
+              aria-label={tr("ui.language")}
+              value={locale()}
+              onChange={(e) => changeLanguage(e.target.value)}
             >
-              {dark ? <Sun /> : <Moon />}
-            </button>
+              <option value="pt-BR">PT</option>
+              <option value="en-US">EN</option>
+            </select>
           </div>
         </header>
         <main>
           {error && (
             <div className="notice" role="alert">
-              {error.message}{' '}
-              <button onClick={() => refetch()}>Tentar novamente</button>
+              {error.message}{" "}
+              <button onClick={() => refetch()}>{tr("ui.tryAgain")}</button>
             </div>
           )}
-          {!data && isFetching && <div role="status">Carregando dados…</div>}
+          {!data && isFetching && (
+            <div role="status">{tr("ui.loadingData")}</div>
+          )}
           <Routes>
             <Route
               path="/"
@@ -240,7 +258,7 @@ export default function App() {
             <Route
               path="/dashboard"
               element={
-                <Suspense fallback="Carregando…">
+                <Suspense fallback={tr("ui.loading")}>
                   <Dashboard rows={rows} />
                 </Suspense>
               }
@@ -258,7 +276,7 @@ export default function App() {
             <Route
               path="/batches"
               element={
-                <Suspense fallback="Carregando…">
+                <Suspense fallback={tr("ui.loading")}>
                   <Batches />
                 </Suspense>
               }
@@ -266,7 +284,7 @@ export default function App() {
             <Route
               path="/reports"
               element={
-                <Suspense fallback="Carregando…">
+                <Suspense fallback={tr("ui.loading")}>
                   <Reports />
                 </Suspense>
               }
@@ -276,16 +294,20 @@ export default function App() {
                 key={path}
                 path={path}
                 element={
-                  path === '/knowledge' ? (
-                    <Suspense fallback={<p>Carregando índices…</p>}>
+                  path === "/knowledge" ? (
+                    <Suspense fallback={<p>{tr("ui.loadingIndexes")}</p>}>
                       <Knowledge />
                     </Suspense>
-                  ) : path === '/glossary' ? (
-                    <Suspense fallback={<p>Carregando glossário…</p>}>
+                  ) : path === "/glossary" ? (
+                    <Suspense fallback={<p>{tr("ui.loadingGlossary")}</p>}>
                       <Glossary />
                     </Suspense>
                   ) : (
-                    <Library key={path} kind={path.slice(1)} title={title} />
+                    <Library
+                      key={path}
+                      kind={path.slice(1)}
+                      title={display(title)}
+                    />
                   )
                 }
               />
@@ -294,12 +316,10 @@ export default function App() {
               path="/settings"
               element={
                 <div className="stack">
-                  <h1>Configurações</h1>
+                  <h1>{tr("ui.settings")}</h1>
                   <section className="panel padded stack">
-                    <h2>Consultas padrão</h2>
-                    <p>
-                      Preferências salvas neste navegador para novas avaliações.
-                    </p>
+                    <h2>{tr("ui.defaultChecks")}</h2>
+                    <p>{tr("ui.preferencesSavedInThisBrowserForNew")}</p>
                     <Options
                       value={defaults}
                       change={(v) => {
@@ -309,10 +329,10 @@ export default function App() {
                     />
                     <div className="row between">
                       <button onClick={() => setDark(!dark)}>
-                        {dark ? 'Usar tema claro' : 'Usar tema escuro'}
+                        {dark ? tr("ui.useLightTheme") : tr("ui.useDarkTheme")}
                       </button>
                       <a href="/legacy">
-                        Interface anterior <ArrowUpRight />
+                        {tr("ui.legacyInterface")} <ArrowUpRight />
                       </a>
                     </div>
                   </section>
@@ -321,7 +341,7 @@ export default function App() {
             />
             <Route
               path="*"
-              element={<Link to="/">Voltar para avaliação</Link>}
+              element={<Link to="/">{tr("ui.backToEvaluation")}</Link>}
             />
           </Routes>
         </main>

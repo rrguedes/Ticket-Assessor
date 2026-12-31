@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 
 from app.database.models import BackgroundJob, ProductionAudit, TicketEvaluation
-from app.services.report_metrics import LEVELS, STATUS, coverage, escapes, gap, group_metrics, period, percent
+from app.services.report_metrics import LEVELS, STATUS, coverage, coverage_label, escapes, gap, group_metrics, period, percent
 
 UNKNOWN = "Não informado"
 
@@ -53,9 +53,8 @@ def flatten(record, production, batch_result):
                    revision=ticket.get("revision"), score=record.score, model=record.model,
                    seconds=record.duration_seconds, failure=", ".join(failed),
                    requirements="Erro" if "requirements" in failed else STATUS.get(req.get("status"), "Sem análise"),
-                   tests="Erro" if "test_cases" in failed else (
-                       "Ausente" if tests.get("overall_coverage") == "Não identificada"
-                       else tests.get("overall_coverage", "Sem análise")),
+                   tests="Erro" if "test_cases" in failed else coverage_label(
+                       tests.get("overall_coverage", "Sem análise")),
                    reviewed="Sim" if record.scenario_reviews else "Não",
                    priority=ticket.get("priority"), assigned_to=ticket.get("assigned_to"),
                    tags=ticket.get("tags"))
@@ -94,7 +93,10 @@ def matches(row, filters):
     for key, expected in filters.items():
         if not expected:
             continue
-        if key == "mode":
+        if key in ("requirements", "tests"):
+            if coverage_label(row.get(key)) != coverage_label(expected):
+                return False
+        elif key == "mode":
             if expected not in row["modes"]:
                 return False
         elif key == "issue":
@@ -200,7 +202,7 @@ class ReportService:
                                        if isinstance(v, dict) and v.get("status") in ("absent","partial")]
                 try:
                     similar = json.loads(record.existing_defect_analysis or "{}").get("analysis", [])
-                    row["similar"] = [d["defect_id"] for d in similar if d.get("similarity") == "Alta"]
+                    row["similar"] = [d["defect_id"] for d in similar if d.get("similarity") in ("Alta", "high")]
                 except (ValueError, AttributeError, KeyError):
                     row["similar"] = []
                 row["scenarios"] = len(details_for_ticket)

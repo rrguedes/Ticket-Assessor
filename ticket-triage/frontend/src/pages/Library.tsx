@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
-import { evidence } from '../services/api';
-import { Empty, Pager } from '../components/Common';
+import { t as tr } from "../i18n";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
+import { evidence } from "../services/api";
+import { Empty, Pager } from "../components/Common";
 export function Library({ kind, title }: { kind: string; title: string }) {
-  const [q, set] = useState(''),
+  const [q, set] = useState(""),
     [page, setPage] = useState(0);
   const { data, error } = useQuery({
-    queryKey: ['evidence', kind, q, page],
+    queryKey: ["evidence", kind, q, page],
     queryFn: () => evidence(kind, q, page),
   });
   return (
@@ -15,20 +16,20 @@ export function Library({ kind, title }: { kind: string; title: string }) {
       <div>
         <h1>{title}</h1>
         <p className="muted">
-          {kind === 'defects'
-            ? 'Defeitos armazenados no cache local.'
-            : 'Referências consultadas em avaliações salvas.'}
+          {kind === "defects"
+            ? tr("ui.defectsInTheLocalCache")
+            : tr("ui.referencesConsultedInSavedEvaluations")}
         </p>
       </div>
       <label className="search">
         <Search />
         <input
-          aria-label="Buscar"
+          aria-label={tr("ui.search")}
           type="search"
           placeholder={
-            kind === 'defects'
-              ? 'Buscar por ID ou título'
-              : 'Buscar nas referências'
+            kind === "defects"
+              ? tr("ui.searchByIDOrTitle")
+              : tr("ui.searchReferences")
           }
           value={q}
           onChange={(e) => {
@@ -40,7 +41,7 @@ export function Library({ kind, title }: { kind: string; title: string }) {
       <section className="panel padded">
         {data?.length ? (
           data.slice(0, 20).map((v, i) => (
-            <details key={q + page + ':' + i}>
+            <details key={q + page + ":" + i}>
               <summary>{v.title}</summary>
               <p>{v.content}</p>
             </details>
@@ -48,7 +49,7 @@ export function Library({ kind, title }: { kind: string; title: string }) {
         ) : (
           <Empty>
             {error?.message ||
-              (data ? 'Nenhum registro encontrado.' : 'Carregando…')}
+              (data ? tr("ui.noRecordsFound") : tr("ui.loading"))}
           </Empty>
         )}
         <Pager page={page} more={(data?.length || 0) > 20} onChange={setPage} />

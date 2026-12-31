@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import model_validator, BaseModel, ConfigDict, Field, PositiveInt
+from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 Action = Literal["pause", "resume", "cancel", "retry"]
 TextFilter = Annotated[str, Field(max_length=255)]
@@ -81,6 +81,9 @@ class BatchResult(BaseModel):
 
 class BatchView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    analysis_language: Literal["pt-BR", "en-US"] | None = Field(
+        default=None, validation_alias=AliasChoices("analysis_language", AliasPath("payload", "analysis_language"))
+    )
     id: int
     status: str
     payload: BatchRequest

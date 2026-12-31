@@ -1,13 +1,14 @@
-import type { Comparison, Row } from './types';
+import { t as tr, locale } from "./i18n";
+import type { Comparison, Row } from "./types";
 export const date = (s?: string) =>
   s && Number.isFinite(Date.parse(s))
-    ? new Date(s).toLocaleString('pt-BR', {
-        dateStyle: 'short',
-        timeStyle: 'short',
+    ? new Date(s).toLocaleString(locale(), {
+        dateStyle: "short",
+        timeStyle: "short",
       })
-    : 'Não informada';
+    : tr("ui.notProvided");
 export const number = (n: number) =>
-  n.toLocaleString('pt-BR', {
+  n.toLocaleString(locale(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
@@ -17,36 +18,36 @@ export function parseAnalysis(raw?: string): {
 } {
   try {
     const parsed = JSON.parse(
-      (raw || '').trim().replace(/^```(?:json)?|```$/gi, ''),
+      (raw || "").trim().replace(/^```(?:json)?|```$/gi, ""),
     );
     if (
       Array.isArray(parsed?.analysis) &&
       parsed.analysis.every(
         (c: Comparison) =>
           c &&
-          typeof c.defect_id === 'number' &&
-          ['Alta', 'Média', 'Baixa'].includes(c.similarity) &&
-          typeof c.justification === 'string' &&
-          typeof c.differences === 'string',
+          typeof c.defect_id === "number" &&
+          ["Alta", "Média", "Baixa"].includes(c.similarity) &&
+          typeof c.justification === "string" &&
+          typeof c.differences === "string",
       )
     ) {
       return {
         analysis: parsed.analysis,
         conclusion:
-          typeof parsed.conclusion === 'string' ? parsed.conclusion : '',
+          typeof parsed.conclusion === "string" ? parsed.conclusion : "",
       };
     }
     const flatten = (v: unknown): string =>
       Array.isArray(v)
-        ? v.map(flatten).join('\n')
-        : v && typeof v === 'object'
+        ? v.map(flatten).join("\n")
+        : v && typeof v === "object"
           ? Object.entries(v)
-              .map(([k, x]) => k.replaceAll('_', ' ') + ': ' + flatten(x))
-              .join('\n')
-          : String(v ?? '');
+              .map(([k, x]) => k.replaceAll("_", " ") + ": " + flatten(x))
+              .join("\n")
+          : String(v ?? "");
     return { analysis: [], conclusion: flatten(parsed) };
   } catch {
-    return { analysis: [], conclusion: raw || '' };
+    return { analysis: [], conclusion: raw || "" };
   }
 }
 export function filterRows(
@@ -59,23 +60,23 @@ export function filterRows(
   return rows
     .filter(
       (r) =>
-        (r.ticket_id + ' ' + (r.ticket_title || ''))
+        (r.ticket_id + " " + (r.ticket_title || ""))
           .toLowerCase()
-          .includes(query.trim().replace(/^#/, '').toLowerCase()) &&
+          .includes(query.trim().replace(/^#/, "").toLowerCase()) &&
         (!days || Date.parse(r.evaluated_at) >= Date.now() - days * 86400000) &&
         (!band ||
-          (band === 'low'
+          (band === "low"
             ? r.score < 6
-            : band === 'mid'
+            : band === "mid"
               ? r.score >= 6 && r.score < 8
               : r.score >= 8)),
     )
     .sort((a, b) =>
-      sort === 'score'
+      sort === "score"
         ? b.score - a.score
-        : sort === 'lowest'
+        : sort === "lowest"
           ? a.score - b.score
-          : (sort === 'old' ? 1 : -1) *
+          : (sort === "old" ? 1 : -1) *
             (Date.parse(a.evaluated_at) - Date.parse(b.evaluated_at)),
     );
 }

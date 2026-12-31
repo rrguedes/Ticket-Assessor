@@ -20,8 +20,8 @@ class FakeFetcher:
         self.queries = []
         self.fetches = []
 
-    async def query_work_item_ids(self, project, where_clause):
-        self.queries.append((project, where_clause))
+    async def query_work_item_ids(self, project, where_clause, *, time_precision=False):
+        self.queries.append((project, where_clause, time_precision))
         return self.query_pages.pop(0)
 
     async def fetch_work_items(self, project, work_item_ids):
@@ -63,7 +63,10 @@ async def test_incremental_sync_adds_new_items_and_keeps_project_checkpoints():
     assert len(fetcher.fetches) == 3
     assert fetcher.fetches[-1] == ("MRS", [10, 11])
     assert incremental_snapshot["work_items"][0]["rev"] == 2
-    assert "[System.ChangedDate] >= " in fetcher.queries[2][1]
+    assert [query[2] for query in fetcher.queries] == [False, False, True, True]
+    for project, clause, _ in fetcher.queries[2:]:
+        checkpoint = full_snapshot["incremental_after"][project]
+        assert f"[System.ChangedDate] >= '{checkpoint}'" in clause
     assert "[System.TeamProject] = 'MRS'" in fetcher.queries[0][1]
     assert "[System.CreatedDate] >= '2024-01-01'" in fetcher.queries[0][1]
     assert (

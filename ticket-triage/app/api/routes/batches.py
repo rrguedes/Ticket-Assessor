@@ -1,4 +1,5 @@
 import httpx
+from app.i18n import status
 from starlette.concurrency import run_in_threadpool
 
 from app.services.agent.production_escape_analyzer import ProductionEscapeAnalyzer
@@ -51,7 +52,14 @@ async def preview(filters: BatchFilters, source: BatchQuery = Depends(query)) ->
 
 @router.get("")
 def history(repo: BatchRepository = Depends(repository)) -> list[BatchView]:
-    return repo.history()
+    return [localized_batch(job) for job in repo.history()]
+
+
+def localized_batch(job):
+    view = BatchView.model_validate(job)
+    results = {key: item.model_copy(update={"error": status(item.error)})
+               for key, item in view.results.items()}
+    return view.model_copy(update={"results": results})
 
 
 def production_service():
@@ -73,10 +81,13 @@ async def plan(request: BatchRequest, source: BatchQuery = Depends(query),
         raise HTTPException(409, "Seleção indisponível neste projeto. Refaça a busca.")
     if request.purpose == "production":
         try:
-            return await run_in_threadpool(preview_production, analysis, items, request)
+            plans = await run_in_threadpool(preview_production, analysis, items, request)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-    return await run_in_threadpool(analysis.preview, items, request)
+    else:
+        plans = await run_in_threadpool(analysis.preview, items, request)
+    return [item.model_copy(update={"reasons": {k: status(v) for k, v in item.reasons.items()}})
+            for item in plans]
 
 
 @router.post("", status_code=202)
@@ -96,6 +107,6 @@ async def enqueue(request: BatchRequest, repo: BatchRepository = Depends(reposit
 @router.post("/{job_id}/{action}")
 def control(job_id: int, action: Action, repo: BatchRepository = Depends(repository)) -> BatchView:
     try:
-        return repo.control(job_id, action)
+        return localized_batch(repo.control(job_id, action))
     except QueueConflict as exc:
         raise HTTPException(409, str(exc)) from exc

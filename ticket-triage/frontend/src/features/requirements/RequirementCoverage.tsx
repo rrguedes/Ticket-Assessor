@@ -1,3 +1,4 @@
+import { t as tr, display } from "../../i18n";
 import { External } from "../../components/Common";
 import type { Evaluation } from "../../types";
 
@@ -11,20 +12,25 @@ const statuses = {
 export function CoverageSummary({ item }: { item: Evaluation }) {
   const report = item.requirement_coverage;
   if (!report)
-    return <p className="notice">Análise de requisitos indisponível.</p>;
+    return <p className="notice">{tr("ui.requirementsAnalysisUnavailable")}</p>;
   const [label, color] = statuses[report.status];
   const tests = item.test_case_analysis?.overall_coverage;
   return (
     <section className="evidence stack">
       <div className="row">
-        <strong>Cobertura de requisitos</strong>
-        <span className={"badge " + color}>{label}</span>
+        <strong>{tr("ui.requirementsCoverage")}</strong>
+        <span className={"badge " + color}>{display(label)}</span>
       </div>
       <p>{report.summary}</p>
       <small>
-        Escopo limitado aos trechos recuperados ({report.candidates.length}).
+        {tr("ui.limitedToRetrievedExcerpts")}
+        {report.candidates.length}).
       </small>
-      {tests && <strong>Cobertura de testes · {tests}</strong>}
+      {tests && (
+        <strong>
+          {tr("ui.testCoverage")} {display(tests)}
+        </strong>
+      )}
     </section>
   );
 }
@@ -36,7 +42,9 @@ export function RequirementCoverage({ item }: { item: Evaluation }) {
       <CoverageSummary item={item} />
       {report?.gaps.map((gap, index) => (
         <section className="evidence stack" key={index}>
-          <h3>Lacuna {index + 1}</h3>
+          <h3>
+            {tr("ui.gap")} {index + 1}
+          </h3>
           <strong>{gap.description}</strong>
           <p>{gap.recommendation}</p>
         </section>
@@ -62,7 +70,7 @@ export function RequirementCoverage({ item }: { item: Evaluation }) {
               </>
             )}
             <details>
-              <summary>Trecho consultado</summary>
+              <summary>{tr("ui.retrievedExcerpt")}</summary>
               <p>{candidate.content}</p>
             </details>
           </article>

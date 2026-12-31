@@ -206,13 +206,17 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
         )
 
     async def query_work_item_ids(
-        self, project: str, where_clause: str, page_size: int = 20_000
+        self, project: str, where_clause: str, page_size: int = 20_000,
+        *, time_precision: bool = False,
     ) -> list[int]:
         """Run a paged WIQL query using the work-item ID as a stable cursor."""
         if page_size <= 0 or page_size > 20_000:
             raise ValueError("page_size must be between 1 and 20000")
 
         url = f"{self._project_url(project)}/_apis/wit/wiql"
+        params: dict[str, str | int] = {"api-version": "7.1", "$top": page_size}
+        if time_precision:
+            params["timePrecision"] = "true"
         ids: list[int] = []
         last_id = 0
         async with httpx.AsyncClient(timeout=60) as client:
@@ -225,7 +229,7 @@ class AzureDevOpsTicketFetcher(TicketFetcherInterface, RequirementSourceInterfac
                 response = await client.post(
                     url,
                     headers=self._headers,
-                    params={"api-version": "7.1", "$top": page_size},
+                    params=params,
                     json={"query": query},
                 )
                 response.raise_for_status()

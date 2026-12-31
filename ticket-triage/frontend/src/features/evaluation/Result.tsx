@@ -1,85 +1,148 @@
-import {Provenance} from '../batches/Plan';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { proposeCases, proposeRequirements } from '../../services/api';
-import { RequirementCoverage, CoverageSummary } from '../requirements/RequirementCoverage';
-import { Scenarios } from '../scenarios/Scenarios';
-import { Requirements } from '../requirements/Requirements';
-import { AdditionalCoverage } from '../test-cases/AdditionalCoverage';
-import { TestCases } from '../test-cases/TestCases';
-import { CheckCircle2, CircleHelp, RotateCcw } from 'lucide-react';
-import type { Check, Evaluation } from '../../types';
+import { t as tr, locale, display, analysisLanguage } from "../../i18n";
+import { Provenance } from "../batches/Plan";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { proposeCases, proposeRequirements } from "../../services/api";
+import {
+  RequirementCoverage,
+  CoverageSummary,
+} from "../requirements/RequirementCoverage";
+import { Scenarios } from "../scenarios/Scenarios";
+import { Requirements } from "../requirements/Requirements";
+import { AdditionalCoverage } from "../test-cases/AdditionalCoverage";
+import { TestCases } from "../test-cases/TestCases";
+import { CheckCircle2, CircleHelp, RotateCcw } from "lucide-react";
+import type { Check, Evaluation } from "../../types";
 import {
   Tabs,
   TabsList,
   TabsContent,
   TabsTrigger,
-} from '../../components/ui/tabs';
-import { Download, External, Empty, Score } from '../../components/Common';
-import { Defects } from '../defects/Defects';
-import { date, parseAnalysis } from '../../utils';
+} from "../../components/ui/tabs";
+import { Download, External, Empty, Score } from "../../components/Common";
+import { Defects } from "../defects/Defects";
+import { date, parseAnalysis } from "../../utils";
 export function checksFor(item: Evaluation): Check[] {
   if (item.requested_checks) {
     const selected = new Set(item.requested_checks);
-    if (item.case_proposals) selected.add('additional_coverage');
-    if (item.requirement_proposals) selected.add('requirement_review');
+    if (item.case_proposals) selected.add("additional_coverage");
+    if (item.requirement_proposals) selected.add("requirement_review");
     return [...selected];
   }
   const checks: Check[] = [];
-  if (item.case_proposals) checks.push('additional_coverage');
-  if (item.requirement_proposals) checks.push('requirement_review');
-  if (item.requirement_coverage) checks.push('requirements');
-  if (item.consulted_requirements.length) checks.push('documents');
+  if (item.case_proposals) checks.push("additional_coverage");
+  if (item.requirement_proposals) checks.push("requirement_review");
+  if (item.requirement_coverage) checks.push("requirements");
+  if (item.consulted_requirements.length) checks.push("documents");
   if (
     item.test_case_analysis ||
     item.test_case_coverage ||
     item.consulted_test_cases.length
   )
-    checks.push('test_cases');
+    checks.push("test_cases");
   if (item.existing_defect_analysis || item.consulted_defects.length)
-    checks.push('existing_defects');
+    checks.push("existing_defects");
   return checks;
 }
 const labels: Record<string, string> = {
-  ticket_type: 'Tipo',
-  state: 'Estado',
-  priority: 'Prioridade',
-  assigned_to: 'Responsável',
-  tags: 'Tags',
-  story_points: 'Pontos',
-  description: 'Descrição',
-  repro_steps: 'Reprodução',
-  acceptance_criteria: 'Critérios de aceite',
-  fix_description: 'Correção',
-  root_cause_description: 'Causa raiz',
-  comments: 'Comentários',
-  revision: 'Revisão',
+  get ticket_type() {
+    return tr("ui.type");
+  },
+  get state() {
+    return tr("ui.state");
+  },
+  get priority() {
+    return tr("ui.priority");
+  },
+  get assigned_to() {
+    return tr("ui.assignedTo");
+  },
+  tags: "Tags",
+  get story_points() {
+    return tr("ui.points");
+  },
+  get description() {
+    return tr("ui.description");
+  },
+  get repro_steps() {
+    return tr("ui.reproduction");
+  },
+  get acceptance_criteria() {
+    return tr("ui.acceptanceCriteria");
+  },
+  get fix_description() {
+    return tr("ui.fix");
+  },
+  get root_cause_description() {
+    return tr("ui.rootCause");
+  },
+  get comments() {
+    return tr("ui.comments");
+  },
+  get revision() {
+    return tr("ui.revisionAlt");
+  },
 };
 const dimensions = [
   [
-    'clarity',
-    'Clareza',
+    "clarity",
+    "Clareza",
     {
-      problem: 'Problema',
-      actual: 'Situação atual',
-      expected: 'Resultado esperado',
+      get problem() {
+        return tr("ui.problem");
+      },
+      get actual() {
+        return tr("ui.currentBehavior");
+      },
+      get expected() {
+        return tr("ui.expectedResult");
+      },
     },
   ],
   [
-    'acceptance',
-    'Critérios de aceite',
-    { condition: 'Condição', observable: 'Resultado verificável' },
+    "acceptance",
+    "Critérios de aceite",
+    {
+      get condition() {
+        return tr("ui.condition");
+      },
+      get observable() {
+        return tr("ui.verifiableResult");
+      },
+    },
   ],
   [
-    'operation',
-    'Contexto operacional',
-    { operation: 'Operação', impact: 'Impacto' },
+    "operation",
+    "Contexto operacional",
+    {
+      get operation() {
+        return tr("ui.operation");
+      },
+      get impact() {
+        return tr("ui.impact");
+      },
+    },
   ],
   [
-    'technical',
-    'Contexto técnico',
-    { component: 'Componente', environment: 'Ambiente ou versão' },
+    "technical",
+    "Contexto técnico",
+    {
+      get component() {
+        return tr("ui.component");
+      },
+      get environment() {
+        return tr("ui.environmentOrVersion");
+      },
+    },
   ],
-  ['evidence', 'Dependências e evidências', { evidence: 'Evidência' }],
+  [
+    "evidence",
+    "Dependências e evidências",
+    {
+      get evidence() {
+        return tr("ui.evidence");
+      },
+    },
+  ],
 ] as const;
 
 function QualityDetails({ item }: { item: Evaluation }) {
@@ -87,44 +150,44 @@ function QualityDetails({ item }: { item: Evaluation }) {
   if (!audit) return null;
   return (
     <details>
-      <summary>Composição da nota</summary>
+      <summary>{tr("ui.scoreBreakdown")}</summary>
       <div className="stack">
         {dimensions.map(([key, name, criteria]) => (
           <section key={key}>
             <div className="row between">
-              <strong>{name}</strong>
+              <strong>{display(name)}</strong>
               <span className="badge neutral">
-                {audit.points[key].toLocaleString('pt-BR')} /{' '}
+                {audit.points[key].toLocaleString(locale())} /{" "}
                 {Object.keys(criteria).length}
               </span>
             </div>
             {Object.entries(criteria).map(([field, label]) => {
               const finding = audit.findings[field];
               const status = {
-                present: 'Presente',
-                partial: 'Parcial',
-                absent: 'Ausente',
+                present: tr("ui.present"),
+                partial: tr("ui.partial"),
+                absent: tr("ui.absent"),
               };
               return (
                 <p key={field}>
-                  <strong>{label}</strong> ·{' '}
-                  {finding && typeof finding === 'object'
+                  <strong>{label}</strong> ·{" "}
+                  {finding && typeof finding === "object"
                     ? [status[finding.status], finding.evidence]
                         .filter(Boolean)
-                        .join(' · ')
-                    : finding || 'Não identificado no resumo'}
+                        .join(" · ")
+                    : finding || tr("ui.notIdentifiedInTheSummary")}
                 </p>
               );
             })}
           </section>
         ))}
         {audit.limits.map((limit) => (
-          <p className="notice" key={limit}>
+          <p className="notice" key={display(limit)}>
             {limit}
           </p>
         ))}
         <details>
-          <summary>Resumo usado na avaliação</summary>
+          <summary>{tr("ui.summaryUsedForEvaluation")}</summary>
           <p>{audit.summary}</p>
         </details>
         <small>
@@ -148,18 +211,18 @@ export function Result({
 }) {
   const checks = checksFor(i),
     high = parseAnalysis(i.existing_defect_analysis).analysis.filter(
-      (c) => c.similarity === 'Alta',
+      (c) => c.similarity === "Alta",
     ).length;
   const client = useQueryClient();
-  const additional = checks.includes('additional_coverage');
+  const additional = checks.includes("additional_coverage");
   const showCoverage =
-    additional || (historical && checks.includes('test_cases'));
+    additional || (historical && checks.includes("test_cases"));
   const coverage = useQuery({
-    queryKey: ['case-proposals', i.id],
+    queryKey: ["case-proposals", i.id],
     queryFn: async ({ signal }) => {
       const report = await proposeCases(i.id, signal);
-      client.invalidateQueries({ queryKey: ['overview'] });
-      client.invalidateQueries({ queryKey: ['versions', i.ticket_id] });
+      client.invalidateQueries({ queryKey: ["overview"] });
+      client.invalidateQueries({ queryKey: ["versions", i.ticket_id] });
       return report;
     },
     enabled: additional && !historical && !i.case_proposals,
@@ -170,13 +233,13 @@ export function Result({
     refetchOnReconnect: false,
   });
   const report = i.case_proposals ?? coverage.data;
-  const review = checks.includes('requirement_review');
+  const review = checks.includes("requirement_review");
   const requirements = useQuery({
-    queryKey: ['requirement-proposals', i.id],
+    queryKey: ["requirement-proposals", i.id],
     queryFn: async ({ signal }) => {
       const data = await proposeRequirements(i.id, signal);
-      client.invalidateQueries({ queryKey: ['overview'] });
-      client.invalidateQueries({ queryKey: ['versions', i.ticket_id] });
+      client.invalidateQueries({ queryKey: ["overview"] });
+      client.invalidateQueries({ queryKey: ["versions", i.ticket_id] });
       return data;
     },
     enabled: review && !historical && !i.requirement_proposals,
@@ -189,105 +252,108 @@ export function Result({
   const proposal = i.requirement_proposals ?? requirements.data;
   return (
     <section className="panel result stack">
-      <Provenance item={i}/>
+      <Provenance item={i} />
       <div className="row between">
         <External href={base && base + i.ticket_id}>
           <span className="ticket-id">#{i.ticket_id}</span>
         </External>
         <small>{date(i.evaluated_at)}</small>
       </div>
-      <h2>{i.ticket_title || 'Sem título'}</h2>
+      <h2>{i.ticket_title || tr("ui.untitled")}</h2>
       <div className="row muted">
         {[
           i.ticket_type,
           i.ticket_state,
+          analysisLanguage(i.analysis_language),
           i.original_ticket?.priority,
           i.duration_seconds != null
-            ? Math.round(i.duration_seconds) + ' s'
+            ? Math.round(i.duration_seconds) + " s"
             : null,
           i.cache_hit == null
             ? null
             : i.cache_hit
-              ? 'Cache local'
-              : 'Azure DevOps',
+              ? tr("ui.localCache")
+              : "Azure DevOps",
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join(" · ")}
       </div>
       <div className="verdict">
         <Score score={i.score} />
         <div>
-          <strong>Veredito final</strong>
+          <strong>{tr("ui.finalVerdict")}</strong>
           <p>{i.verdict}</p>
         </div>
       </div>
       <QualityDetails item={i} />
       <div className="row muted">
-        {i.additional_questions.length} pendência(s){' '}
-        {high > 0 && ' · ' + high + ' com alta similaridade'}
+        {i.additional_questions.length} {tr("ui.openItemS")}{" "}
+        {high > 0 && " · " + high + " " + tr("ui.withHighSimilarity")}
       </div>
       <Tabs
         defaultValue={
-          additional ? 'additional' : review ? 'requirements' : 'overview'
+          additional ? "additional" : review ? "requirements" : "overview"
         }
         key={i.id}
       >
-        <TabsList className="tabbar" aria-label="Detalhes da avaliação">
-          <TabsTrigger value="overview">Visão geral</TabsTrigger>
-          <TabsTrigger value="scenarios">Cenários e rastreabilidade</TabsTrigger>
+        <TabsList className="tabbar" aria-label={tr("ui.evaluationDetails")}>
+          <TabsTrigger value="overview">{tr("ui.overview")}</TabsTrigger>
+          <TabsTrigger value="scenarios">
+            {tr("ui.scenariosAndTraceability")}
+          </TabsTrigger>
           {(review || historical) && (
             <TabsTrigger value="requirements">
-              Revisão de requisitos
+              {tr("ui.requirementsReview")}
             </TabsTrigger>
           )}
           {showCoverage && (
-            <TabsTrigger value="additional">Cobertura adicional</TabsTrigger>
+            <TabsTrigger value="additional">
+              {tr("ui.additionalCoverage")}
+            </TabsTrigger>
           )}
-          {checks.includes('existing_defects') && (
+          {checks.includes("existing_defects") && (
             <TabsTrigger value="defects">
-              Defeitos ({i.consulted_defects.length})
+              {tr("ui.defectsAlt")}
+              {i.consulted_defects.length})
             </TabsTrigger>
           )}
-          {checks.includes('requirements') && (
-            <TabsTrigger value="coverage">Cobertura de requisitos</TabsTrigger>
+          {checks.includes("requirements") && (
+            <TabsTrigger value="coverage">
+              {tr("ui.requirementsCoverage")}
+            </TabsTrigger>
           )}
-          {checks.includes('test_cases') && (
+          {checks.includes("test_cases") && (
             <TabsTrigger value="tests">
-              Testes ({i.consulted_test_cases.length})
+              {tr("ui.testsAlt")}
+              {i.consulted_test_cases.length})
             </TabsTrigger>
           )}
-          {checks.includes('documents') && (
+          {checks.includes("documents") && (
             <TabsTrigger value="docs">
-              Documentos de modos de operação ({i.consulted_requirements.length}
-              )
+              {tr("ui.operatingModeDocumentsAlt")}
+              {i.consulted_requirements.length})
             </TabsTrigger>
           )}
-          <TabsTrigger value="ticket">Ticket original</TabsTrigger>
+          <TabsTrigger value="ticket">{tr("ui.originalTicket")}</TabsTrigger>
         </TabsList>
         {showCoverage && (
           <TabsContent value="additional">
             {coverage.isFetching ? (
-              <p role="status">Gerando e revisando casos de teste…</p>
+              <p role="status">{tr("ui.generatingAndReviewingTestCases")}</p>
             ) : report ? (
               <AdditionalCoverage report={report} />
             ) : historical && !coverage.isError ? (
               <div className="stack">
-                <p>
-                  Não há propostas salvas nesta avaliação. Você pode gerar novos
-                  casos com os dados registrados na época.
-                </p>
+                <p>{tr("ui.noProposalsSavedForThisEvaluationGenerate")}</p>
                 <button onClick={() => coverage.refetch()}>
-                  Gerar e salvar propostas
+                  {tr("ui.generateAndSaveProposals")}
                 </button>
               </div>
             ) : (
               <div className="stack">
-                <p role="alert">
-                  Não foi possível gerar ou revisar os casos. A avaliação foi
-                  salva.
-                </p>
+                <p role="alert">{tr("ui.couldNotGenerateOrReviewCasesThe")}</p>
                 <button onClick={() => coverage.refetch()}>
-                  Tentar novamente
+                  {tr("ui.tryAgain")}
                 </button>
               </div>
             )}
@@ -300,24 +366,20 @@ export function Result({
               documents={i.consulted_requirements}
             />
           ) : requirements.isFetching ? (
-            <p role="status">Elaborando e revisando requisitos…</p>
+            <p role="status">{tr("ui.draftingAndReviewingRequirements")}</p>
           ) : (
             <div className="stack">
               {requirements.isError ? (
                 <p role="alert">
-                  Não foi possível revisar os requisitos. A avaliação foi
-                  preservada.
+                  {tr("ui.couldNotReviewRequirementsTheEvaluationWas")}
                 </p>
               ) : (
-                <p>
-                  Nenhuma proposta salva. A geração usará os dados desta
-                  avaliação.
-                </p>
+                <p>{tr("ui.noSavedProposalsGenerationWillUseThis")}</p>
               )}
               <button onClick={() => requirements.refetch()}>
                 {requirements.isError
-                  ? 'Tentar revisar novamente'
-                  : 'Gerar e salvar requisitos'}
+                  ? tr("ui.retryReview")
+                  : tr("ui.generateAndSaveRequirements")}
               </button>
             </div>
           )}
@@ -330,11 +392,11 @@ export function Result({
         </TabsContent>
         <TabsContent value="overview">
           {i.requirement_coverage && <CoverageSummary item={i} />}
-          <h3>Avaliação</h3>
+          <h3>{tr("ui.evaluation")}</h3>
           <p>{i.feedback}</p>
           {[i.strengths, i.additional_questions].map((items, k) => (
             <section key={k}>
-              <h3>{k ? 'Pendências' : 'Pontos positivos'}</h3>
+              <h3>{k ? tr("ui.openItems") : tr("ui.strengths")}</h3>
               {items.length ? (
                 items.map((s, n) => (
                   <div key={n} className="point">
@@ -347,7 +409,7 @@ export function Result({
                   </div>
                 ))
               ) : (
-                <small>Nenhum item registrado.</small>
+                <small>{tr("ui.noItemsRecorded")}</small>
               )}
             </section>
           ))}
@@ -363,16 +425,16 @@ export function Result({
             i.consulted_requirements.map((r, n) => (
               <details key={n}>
                 <summary>
-                  {r.collection} ·{' '}
+                  {r.collection} ·{" "}
                   {r.page != null && r.page >= 0
-                    ? 'Página ' + (r.page + 1)
-                    : 'Página não informada'}
+                    ? tr("ui.page") + " " + (r.page + 1)
+                    : tr("ui.pageUnknown")}
                 </summary>
                 <p>{r.content}</p>
               </details>
             ))
           ) : (
-            <Empty>Nenhum requisito recuperado.</Empty>
+            <Empty>{tr("ui.noRequirementsRetrieved")}</Empty>
           )}
         </TabsContent>
         <TabsContent value="ticket">
@@ -384,14 +446,14 @@ export function Result({
                 String(v) && (
                   <section key={key}>
                     <h3>{name}</h3>
-                    <p>{Array.isArray(v) ? v.join('\n\n') : String(v)}</p>
+                    <p>{Array.isArray(v) ? v.join("\n\n") : String(v)}</p>
                   </section>
                 )
               );
             })
           ) : (
             <>
-              <small>Registro anterior à captura completa do ticket.</small>
+              <small>{tr("ui.thisRecordPredatesFullTicketCapture")}</small>
               <p>{i.ticket_description}</p>
             </>
           )}
@@ -404,12 +466,12 @@ export function Result({
             case_proposals: report,
             requirement_proposals: proposal,
           }}
-          name={'ticket-' + i.ticket_id}
+          name={"ticket-" + i.ticket_id}
         />
         {repeat && (
           <button onClick={() => repeat(i)}>
             <RotateCcw />
-            Reavaliar
+            {tr("ui.reevaluate")}
           </button>
         )}
       </div>

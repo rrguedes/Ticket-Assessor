@@ -1,9 +1,9 @@
 {
   "requirements": "Requisitos",
   "testCases": "Casos de teste",
-  "similarDefects": "Defeitos similares",
+  "similarDefects": "Similares",
   "documents": "Documentos",
-  "scenarios": "Cenários e rastreabilidade",
+  "scenarios": "Cenários x Testes",
   "proposeRequirements": "Falha ao gerar ou revisar requisitos.",
   "proposeCases": "Falha ao gerar ou revisar os casos de teste.",
   "read": "Falha ao carregar dados. Tente novamente.",

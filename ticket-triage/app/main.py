@@ -17,6 +17,7 @@ from sqlalchemy import inspect, text
 from app.api.routes import batches, glossary, knowledge, reports, tickets
 from app.services.agent.ticket_evaluator_agent import QUALITY_VERSION
 from app.database.connection import Base, engine
+from app.i18n import install
 
 # ── Create tables (idempotent) ────────────────────────────────────────────────
 with engine.begin() as connection:
@@ -71,6 +72,7 @@ app = FastAPI(
     redoc_url="/triage/redoc",
 )
 
+install(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

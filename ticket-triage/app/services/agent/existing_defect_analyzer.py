@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.ticket import DefectAnalysis
+from app.services.agent.output_language import localize_prompt
 from app.services.agent.chat import chat_model
 from app.services.agent.context_budget import ContextBudgetError, fit_inputs
 from app.services.interfaces import DefectAnalyzerInterface
@@ -31,25 +32,27 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
             [
                 (
                     "system",
-                    "Você analisa possíveis relações entre um work item e defeitos "
-                    "históricos do Azure DevOps. Compare o item apenas com os outros "
-                    "defeitos listados. Nunca compare o item consigo mesmo. "
-                    "Ignore tags administrativas como MSA, inclusive [MSA] nos títulos. "
-                    "A presença, ausência ou coincidência dessas tags não indica "
-                    "semelhança, diferença ou duplicidade. Não as cite na análise. "
-                    "Responda em português, de forma "
-                    "concisa. Diferencie defeitos possivelmente iguais de defeitos "
-                    "apenas relacionados. Explique evidências e diferenças com base "
-                    "somente nos textos fornecidos. Similaridade de busca não prova "
-                    "que seja duplicado; não invente causas, correções ou relações. "
-                    "Retorne JSON com chaves em inglês e valores em português. "
-                    "Em analysis, inclua exatamente uma comparação por defeito listado. "
-                    "Compare cada candidato exclusivamente com o work item em avaliação, "
-                    "nunca com outro candidato. Não cite outros IDs em cada comparação. "
-                    "Copie o ID numérico em defect_id. Classifique similarity como "
-                    "Alta, Média ou Baixa. Em justification e differences, use uma "
-                    "frase por campo e indique quando faltarem evidências. "
-                    "Em conclusion, indique em até duas frases o que verificar.",
+                    localize_prompt(
+                        "Você analisa possíveis relações entre um work item e defeitos "
+                        "históricos do Azure DevOps. Compare o item apenas com os outros "
+                        "defeitos listados. Nunca compare o item consigo mesmo. "
+                        "Ignore tags administrativas como MSA, inclusive [MSA] nos títulos. "
+                        "A presença, ausência ou coincidência dessas tags não indica "
+                        "semelhança, diferença ou duplicidade. Não as cite na análise. "
+                        "Responda em <language>, de forma "
+                        "concisa. Diferencie defeitos possivelmente iguais de defeitos "
+                        "apenas relacionados. Explique evidências e diferenças com base "
+                        "somente nos textos fornecidos. Similaridade de busca não prova "
+                        "que seja duplicado; não invente causas, correções ou relações. "
+                        "Retorne JSON com chaves em inglês e valores em <language>. "
+                        "Em analysis, inclua exatamente uma comparação por defeito listado. "
+                        "Compare cada candidato exclusivamente com o work item em avaliação, "
+                        "nunca com outro candidato. Não cite outros IDs em cada comparação. "
+                        "Copie o ID numérico em defect_id. Classifique similarity como "
+                        "Alta, Média ou Baixa. Em justification e differences, use uma "
+                        "frase por campo e indique quando faltarem evidências. "
+                        "Em conclusion, indique em até duas frases o que verificar."
+                    ),
                 ),
                 (
                     "human",

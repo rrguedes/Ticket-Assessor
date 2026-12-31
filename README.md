@@ -20,6 +20,18 @@ A auditoria de escapes para produção compara o campo **Exists in Production Bu
 
 A API FastAPI serve a interface React e executa tarefas em segundo plano. O PostgreSQL guarda o histórico e o estado das tarefas. A busca de evidências combina índices locais no Chroma com manifestos e retratos das fontes. Consulte o [catálogo de decisões arquiteturais](docs/adr/README.md).
 
+## Idioma
+
+Use o seletor da interface React para alternar entre português do Brasil e inglês dos Estados Unidos. A escolha fica salva neste navegador em `ta.language`. No primeiro acesso, o sistema usa o primeiro idioma compatível do navegador ou adota português se nenhum for compatível.
+
+A troca atualiza rótulos e formatos de datas e números sem iniciar outra avaliação. Novas análises e propostas usam o idioma selecionado ao iniciar a operação. Tickets do Azure DevOps, evidências, citações e comentários permanecem no idioma original.
+
+O lote mantém o idioma escolhido na criação, inclusive ao retomar ou repetir itens com falha. O histórico mostra o idioma solicitado para o veredito. Registros antigos sem essa informação aparecem com idioma não registrado. Lotes antigos sem preferência são executados em português.
+
+Análises incrementais podem combinar um veredito anterior e novas verificações em outro idioma. Para gerar uma avaliação inteira em inglês, selecione inglês e execute uma análise completa. A versão anterior continua no histórico.
+
+A interface envia `Accept-Language` também no streaming e nas exportações. Clientes da API podem enviar `Accept-Language: en-US` ou `Accept-Language: pt-BR` e consultar `Content-Language` na resposta. Os cabeçalhos de CSV e Excel seguem o idioma escolhido. Para integrações, use as chaves estáveis dos relatórios JSON.
+
 ## Implantação
 
 ### Configuração comum

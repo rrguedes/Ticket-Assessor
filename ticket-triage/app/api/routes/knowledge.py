@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.api.routes import batches, tickets
 from app.services.batch_analysis import BatchAnalysis
 from app.config import get_settings
+from app.i18n import status
 from app.database.connection import SessionLocal
 from app.schemas.knowledge import JobView, KnowledgeOverview, KnowledgePolicy, SyncRequest
 from app.services.defect_repository import DefectRepository
@@ -33,7 +34,11 @@ def build_worker():
 @router.get("")
 def overview(jobs: JobRepository = Depends(get_jobs)) -> KnowledgeOverview:
     cfg = get_settings()
-    return KnowledgeReader(cfg, jobs, GlossaryRepository(SessionLocal, cfg)).read()
+    result = KnowledgeReader(cfg, jobs, GlossaryRepository(SessionLocal, cfg)).read()
+    for source in result.sources:
+        if source.source != "defects" or source.status != "ready":
+            source.detail = status(source.detail)
+    return result
 
 
 @router.put("/settings")
@@ -44,13 +49,19 @@ def configure(policy: KnowledgePolicy, jobs: JobRepository = Depends(get_jobs)) 
 
 @router.get("/jobs")
 def history(jobs: JobRepository = Depends(get_jobs)) -> list[JobView]:
-    return jobs.history()
+    return [localized_job(job) for job in jobs.history()]
+
+
+def localized_job(job):
+    results = {key: {**item, "error": status(item["error"])} if item.get("error") else item
+               for key, item in job.results.items()}
+    return job.model_copy(update={"stage": status(job.stage), "error": status(job.error), "results": results})
 
 
 @router.post("/jobs", status_code=202)
 def enqueue(request: SyncRequest, jobs: JobRepository = Depends(get_jobs)) -> JobView:
     try:
-        return jobs.enqueue(request)
+        return localized_job(jobs.enqueue(request))
     except QueueConflict as exc:
         raise HTTPException(409, str(exc)) from exc
 

@@ -1,11 +1,12 @@
-import { ArrowUpRight, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { number } from '../utils';
+import { t as tr } from "../i18n";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import type { ReactNode } from "react";
+import { number } from "../utils";
 export function Score({ score }: { score: number }) {
   return (
     <span
       className={
-        'score ' + (score >= 8 ? 'green' : score >= 6 ? 'amber' : 'red')
+        "score " + (score >= 8 ? "green" : score >= 6 ? "amber" : "red")
       }
     >
       {number(score)}
@@ -52,15 +53,15 @@ export function Pager({
   return (
     <footer className="row end">
       <button
-        aria-label="Anterior"
+        aria-label={tr("ui.previous")}
         disabled={!page}
         onClick={() => onChange(page - 1)}
       >
         <ChevronLeft />
       </button>
-      Página {page + 1}
+      {tr("ui.page")} {page + 1}
       <button
-        aria-label="Próxima"
+        aria-label={tr("ui.next")}
         disabled={!more}
         onClick={() => onChange(page + 1)}
       >
@@ -73,13 +74,13 @@ export function Download({ value, name }: { value: unknown; name: string }) {
   return (
     <a
       className="button"
-      download={name + '.json'}
+      download={name + ".json"}
       href={
-        'data:application/json;charset=utf-8,' +
+        "data:application/json;charset=utf-8," +
         encodeURIComponent(JSON.stringify(value, null, 2))
       }
     >
-      Exportar JSON
+      {tr("ui.exportJSON")}
     </a>
   );
 }

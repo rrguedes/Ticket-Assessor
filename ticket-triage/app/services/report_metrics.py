@@ -4,6 +4,13 @@ from datetime import date
 
 LEVELS = ["Total", "Parcial", "Ausente", "Inconclusiva"]
 STATUS = dict(zip(["covered", "partially_covered", "not_covered", "inconclusive"], LEVELS))
+LEVEL_CODES = dict(zip(["full", "partial", "missing", "inconclusive"], LEVELS))
+
+
+def coverage_label(value):
+    if value == "Não identificada":
+        return "Ausente"
+    return LEVEL_CODES.get(value, STATUS.get(value, value))
 
 
 def percent(n, d):
@@ -25,7 +32,7 @@ def period(row, unit):
 
 
 def coverage(rows, key):
-    values = Counter(row[key] for row in rows)
+    values = Counter(coverage_label(row[key]) for row in rows)
     valid = sum(values[name] for name in LEVELS[:3])
     return {"indicator": key, "total": values["Total"], "partial": values["Parcial"],
             "missing": values["Ausente"], "uncertain": values["Inconclusiva"],

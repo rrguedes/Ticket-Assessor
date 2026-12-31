@@ -59,7 +59,7 @@ class DefectIndexSync:
 
             where_clause = self._build_where_clause(project, since)
             work_item_ids = await self._fetcher.query_work_item_ids(
-                project, where_clause
+                project, where_clause, time_precision=mode == "incremental"
             )
             if not work_item_ids:
                 incremental_after[project] = started_at

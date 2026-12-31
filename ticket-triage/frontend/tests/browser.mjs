@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const page = await browser.newPage({
+    locale: 'pt-BR',
     viewport: { width: 1366, height: 840 },
   });
   page.setDefaultTimeout(4000);
@@ -59,6 +60,7 @@ try {
       'Atualização da rota',
     ][n],
     evaluated_at: '2026-12-10T10:00:00Z',
+    analysis_language: n === 0 ? 'pt-BR' : null,
     score,
     verdict:
       'Revisar os requisitos e incluir evidências de reprodução. '.repeat(5),
@@ -131,6 +133,7 @@ try {
   await page.route('http://localhost:4555/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith('/triage/')) {
+      if (path.endsWith('/export/csv')) return route.fulfill({body:'Section;Score'});
       if(path==='/triage/batches/options') return route.fulfill({json:{
         types:{Bug:['Active'],Task:['Pending']},areas:['Project'],iterations:['Project'],severities:['Critical']
       }});
@@ -149,7 +152,7 @@ try {
       if(path==='/triage/batches/preview') return route.fulfill({json:[{id:72,title:'Teste em lote',state:'Active',type:'Bug'}]});
       if(path==='/triage/batches'){
         if(route.request().method()==='POST'){
-          batches.push({id:1,created_at:new Date().toISOString(),payload:route.request().postDataJSON(),status:'queued',results:{},progress:0,stage:''});
+          batches.push({id:1,analysis_language:route.request().headers()['accept-language'],created_at:new Date().toISOString(),payload:route.request().postDataJSON(),status:'queued',results:{},progress:0,stage:''});
           return route.fulfill({json:batches[0]});
         }
         return route.fulfill({json:batches});
@@ -391,6 +394,12 @@ try {
   await ticket.press('Escape');
   assert.equal(await ticket.inputValue(), '999999');
   await ticket.fill('1203');
+  const language = page.locator('#language');
+  await language.selectOption('en-US');
+  await page.getByRole('link',{name:'Reports',exact:true}).waitFor();
+  assert.equal(await ticket.inputValue(),'1203');
+  assert.equal(await page.locator('html').getAttribute('lang'),'en-US');
+  await language.selectOption('pt-BR');
   const choices = page.locator('.choices');
   const checkButtonLayout = async () => {
     const automation = page.getByRole('button', {
@@ -498,8 +507,12 @@ try {
   await page.getByText(/Perda de sinal/).waitFor();
   await page.getByText(/Parcial · Log incompleto/).waitFor();
   await page.getByText(/Critérios fora do campo/).waitFor();
+  await language.selectOption('en-US');
+  await page.locator('.result').getByText(/Verdict language · Portuguese/).waitFor();
+  await page.locator('.verdict').getByText(/Revisar os requisitos/).waitFor();
+  await language.selectOption('pt-BR');
   assert.equal(attempts, 2);
-  await page.locator('select').selectOption('2');
+  await page.locator('select:not(#language)').selectOption('2');
   await page.locator('.comparison').waitFor();
   await page
     .getByRole('tab', { name: /Testes/ })
@@ -580,6 +593,7 @@ try {
   await page.getByText('Pausado',{exact:true}).waitFor();
   assert.equal(batches[0].payload.mode,'incremental');
   assert.deepEqual(batches[0].payload.ids,[72]);
+  await page.getByText('Idioma do lote · Português', {exact:true}).waitFor();
   await page.getByText('Ver relatório do lote #1').click();
   await page.getByRole('heading',{name:'Cobertura',exact:true}).waitFor();
   await page.getByRole('button',{name:'Escapes para produção'}).press('Enter');
@@ -588,6 +602,14 @@ try {
   await page.getByText('Revisar #72').click();
   await page.getByRole('button',{name:'Confirmar escape'}).click();
   await page.getByText('Revisão salva.').waitFor();
+  await language.selectOption('en-US');
+  await page.getByRole('heading',{name:'Reports',exact:true}).waitFor();
+  const fileRequest = page.waitForRequest('**/export/csv');
+  await page.getByRole('button',{name:'Export CSV'}).click();
+  assert.equal((await fileRequest).headers()['accept-language'],'en-US');
+  await page.reload();
+  await page.getByRole('heading',{name:'Reports',exact:true}).waitFor();
+  assert.equal(await language.inputValue(),'en-US');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors, []);
   console.log('Browser checks passed');

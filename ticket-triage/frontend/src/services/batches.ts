@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, type Language } from '../i18n';
 import { apiFetch } from './http';
 export type Ticket = { id: number; title: string; type: string; state: string };
 export const checks = {
@@ -23,6 +23,7 @@ export type Selection = {
   checks: Record<keyof typeof checks, boolean>;
 };
 export type Batch = {
+  analysis_language?: Language | null;
   id: number;
   status: string;
   created_at: string;
