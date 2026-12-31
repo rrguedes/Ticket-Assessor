@@ -58,6 +58,7 @@ def test_review_and_history(draft):
             path = "/tickets/evaluations/1/requirement-proposals"
             assert client.post(path.replace("/1/", "/2/")).status_code == 404
             result = client.post(path).json()
+            assert result["artifact"]["language"] == "pt-BR" and result["artifact"]["version"]
             assert client.post(path).json() == result
         author.run_agent.assert_awaited_once()
         critic.run_agent.assert_awaited_once()

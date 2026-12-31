@@ -10,6 +10,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.schemas.scenario import Scenario, ScenarioList, ScenarioReport, ScenarioResult, TracePair
 from app.schemas.ticket import EvaluationResponse
+from app.services.agent.output_language import agent_text
+from app.services.analysis_versions import artifact_metadata
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
     ScenarioAnalyzerInterface, AgentInterface, RequirementCoverageInterface, RequirementSearchInterface,
@@ -27,14 +29,14 @@ TEST_LEVELS = {
 
 def diagnosis(requirements, tests):
     if "inconclusive" in (requirements, tests):
-        return "Evidência insuficiente. Revise os dados antes de atribuir uma lacuna."
+        return agent_text("scenario_inconclusive")
     if requirements == tests == "covered":
-        return "Cenário especificado e testável. Confira a versão e a execução do teste."
+        return agent_text("scenario_covered")
     actions = []
     if requirements != "covered":
-        actions.append("Revisar a especificação do comportamento.")
+        actions.append(agent_text("review_behavior"))
     if tests != "covered":
-        actions.append("Revisar as condições e verificações dos casos de teste.")
+        actions.append(agent_text("review_tests"))
     return " ".join(actions)
 
 
@@ -156,8 +158,10 @@ class ScenarioService(ScenarioAnalyzerInterface):
             logger.warning("Trace links unavailable: %s", type(exc).__name__)
         for result in results:
             result.pairs = trace_pairs(result, links)
+        artifact = artifact_metadata("scenarios", self.prompt_version)
         return ScenarioReport(
+            artifact=artifact,
             project=self.project, model=self.model, embedding_model=self.embedding_model,
-            prompt_version=self.prompt_version, results=results, links=links,
+            prompt_version=f"{self.prompt_version}-{artifact.version}", results=results, links=links,
             analyzed_at=datetime.now(timezone.utc).isoformat(),
         )

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.schemas.artifact import ArtifactMetadata
 from app.schemas.requirement_coverage import RequirementCoverage
 from typing import Literal
 
@@ -272,6 +273,10 @@ class DefectExcerpt(BaseModel):
 
 
 class EvaluationResponse(BaseModel):
+    artifacts: dict[str, ArtifactMetadata] = Field(
+        default_factory=dict,
+        validation_alias=AliasChoices("artifacts", AliasPath("analysis_metadata", "artifacts")),
+    )
     analysis_language: Literal["pt-BR", "en-US"] | None = Field(
         default=None,
         validation_alias=AliasChoices("analysis_language", AliasPath("analysis_metadata", "analysis_language")),

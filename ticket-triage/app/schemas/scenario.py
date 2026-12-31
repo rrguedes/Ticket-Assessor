@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, PositiveInt, model_validator
 
+from app.schemas.artifact import ArtifactMetadata
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.requirement_design import Text
 from app.schemas.ticket import TestCaseAnalysis, TestCaseExcerpt
@@ -54,6 +55,7 @@ class ScenarioResult(BaseModel):
 
 
 class ScenarioReport(BaseModel):
+    artifact: ArtifactMetadata | None = None
     project: str
     model: str
     embedding_model: str

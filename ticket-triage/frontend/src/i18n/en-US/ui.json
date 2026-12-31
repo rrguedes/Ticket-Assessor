@@ -1,4 +1,8 @@
 {
+  "artifactEnglish": "Requested language · English",
+  "artifactPortuguese": "Requested language · Portuguese",
+  "artifactVersion": "Generation version",
+  "artifactUnknown": "Language and generation version not recorded",
   "analysisEnglish": "Verdict language · English",
   "analysisPortuguese": "Verdict language · Portuguese",
   "analysisLanguageUnknown": "Verdict language not recorded",

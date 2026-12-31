@@ -1,5 +1,15 @@
 import { t as tr, locale } from "./i18n";
-import type { Comparison, Row } from "./types";
+import type { Artifact, Comparison, Row } from "./types";
+
+export function artifactLabel(artifact?: Artifact | null) {
+  if (!artifact) return tr("ui.artifactUnknown");
+  const language =
+    artifact.language === "en-US"
+      ? tr("ui.artifactEnglish")
+      : tr("ui.artifactPortuguese");
+  return `${language} · ${tr("ui.artifactVersion")} ${artifact.version}`;
+}
+
 export const date = (s?: string) =>
   s && Number.isFinite(Date.parse(s))
     ? new Date(s).toLocaleString(locale(), {

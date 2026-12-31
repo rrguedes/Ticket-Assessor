@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database.models import TicketEvaluation
+from app.i18n import language
 from app.schemas.batch import BatchRequest, BatchTicket
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import AIEvaluationResult, TicketData
@@ -80,6 +81,7 @@ async def test_incremental_pipeline(monkeypatch):
         assert (await run()).id == first.id
         subset = await service.evaluate_ticket("5", mode="incremental")
         assert subset.id == first.id and subset.requirement_coverage is None
+        assert set(subset.artifacts) == set(subset.analysis_metadata["artifacts"]) == {"quality"}
         assert db.query(TicketEvaluation).count() == 1
         with pytest.raises(SkipEvaluation):
             await run("pending")
@@ -87,7 +89,16 @@ async def test_incremental_pipeline(monkeypatch):
                                    BatchRequest(ids=[5], mode="incremental",
                                    checks={"check_test_cases": False}))[0].execute
         versions["requirements"] = {"source": "b"}
-        updated = await run()
+        token = language.set("en-US")
+        try:
+            updated = await run()
+        finally:
+            language.reset(token)
+        assert updated.artifacts["quality"] == first.artifacts["quality"]
+        assert updated.artifacts["quality"].language == "pt-BR"
+        assert updated.artifacts["requirements"].language == "en-US"
+        assert first.artifacts["requirements"].version != updated.artifacts["requirements"].version
+        assert (await run()).artifacts == updated.artifacts
         assert updated.id != first.id
         assert updated.analysis_metadata["reused"] == ["quality"]
         assert analyzer.analyze.await_count == 2

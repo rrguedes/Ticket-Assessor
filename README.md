@@ -30,6 +30,10 @@ O lote mantém o idioma escolhido na criação, inclusive ao retomar ou repetir 
 
 Análises incrementais podem combinar um veredito anterior e novas verificações em outro idioma. Para gerar uma avaliação inteira em inglês, selecione inglês e execute uma análise completa. A versão anterior continua no histórico.
 
+Ao abrir uma avaliação, consulte o idioma solicitado e a versão de geração em cada seção. Por exemplo, um veredito gerado em português pode ter uma proposta de testes criada depois em inglês. A troca do idioma da interface preserva os dois textos. Se uma seção antiga não registrou esses dados, o sistema mantém a origem desconhecida.
+
+Na API, `artifacts` reúne os metadados de `quality`, `requirements`, `test_cases` e `existing_defects`. Relatórios de cenários e propostas revisadas têm seu próprio campo `artifact`. O par `language` e `version` identifica a preferência solicitada e a versão da lógica de geração. A reutilização preserva esses valores. Consulte o [ADR-0042](docs/adr/0042-artifact-language.md).
+
 A interface envia `Accept-Language` também no streaming e nas exportações. Clientes da API podem enviar `Accept-Language: en-US` ou `Accept-Language: pt-BR` e consultar `Content-Language` na resposta. Os cabeçalhos de CSV e Excel seguem o idioma escolhido. Para integrações, use as chaves estáveis dos relatórios JSON.
 
 ## Implantação

@@ -9,6 +9,7 @@ from app.schemas.scenario import ScenarioReferences
 from app.schemas.ticket import QualityEvidence
 from app.services.agent import scenario_splitter, ticket_evaluator_agent as evaluator
 from app.services.agent.context_budget import ContextBudgetError
+from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.output_language import _MESSAGES, localize_prompt
 from app.services.agent.requirement_reviewer import _SYSTEM_PROMPT
 from app.services.agent.ticket_summarizer_agent import TicketSummarizerAgent
@@ -33,6 +34,12 @@ def test_english_writing_rules_and_summary(english):
     assert 'verbo "shall"' in prompt and "US English" in prompt
     assert "Acceptance criteria pending clarification" in TicketSummarizerAgent()._SYSTEM_PROMPT
     assert evaluator._quality_version() != evaluator.QUALITY_VERSION
+
+
+@pytest.mark.asyncio
+async def test_english_empty_defect_index(english):
+    result = await ExistingDefectAnalyzer().analyze("Example", [])
+    assert json.loads(result)["conclusion"].startswith("No similar defects")
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from app.schemas.artifact import ArtifactMetadata
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Method = Literal["Teste", "Análise", "Inspeção", "Demonstração"]
 
@@ -77,6 +79,7 @@ class RequirementProposal(RequirementDraft):
 
 
 class RequirementReport(BaseModel):
+    artifact: ArtifactMetadata | None = None
     ticket_id: str
     requirements: list[RequirementProposal]
     clarification_questions: list[str]

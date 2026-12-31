@@ -2,6 +2,7 @@ import { t as tr, display } from "../../i18n";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { Empty, External } from "../../components/Common";
 import type { Coverage, Evaluation } from "../../types";
+import { artifactLabel } from "../../utils";
 
 const colors: Record<Coverage, string> = {
   Total: "green",
@@ -48,6 +49,9 @@ export function TestCases({ item }: { item: Evaluation }) {
     );
   return (
     <div className="stack">
+      {(report || item.test_case_coverage || item.artifacts?.test_cases) && (
+        <small>{artifactLabel(item.artifacts?.test_cases)}</small>
+      )}
       {report ? (
         <section className="evidence stack">
           <div className="row">

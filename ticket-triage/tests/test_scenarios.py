@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.routes import tickets
 from app.database.connection import Base
 from app.database.models import TicketEvaluation
+from app.i18n import language
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.scenario import ScenarioList, ScenarioReferences, ScenarioReview
 from app.schemas.ticket import TestCaseAnalysis as CaseAnalysis
@@ -115,6 +116,21 @@ def service():
     search = MagicMock()
     search.search.return_value = [dict(case_id=20, title="Block", content="Test")]
     return ScenarioService(splitter, MagicMock(), search, req, tests, source, "RUMO", "ai", "embed")
+
+
+@pytest.mark.asyncio
+async def test_scenario_language_versions(service, saved_evaluation):
+    original = await service.analyze(saved_evaluation)
+    token = language.set("en-US")
+    try:
+        report = await service.analyze(saved_evaluation)
+    finally:
+        language.reset(token)
+    assert report.artifact.language == "en-US"
+    assert report.artifact.version != original.artifact.version
+    assert report.prompt_version != original.prompt_version
+    assert report.results[0].diagnosis.startswith("The scenario is specified")
+    assert type(report).model_validate(report.model_dump(exclude={"artifact"})).artifact is None
 
 
 @pytest.mark.asyncio

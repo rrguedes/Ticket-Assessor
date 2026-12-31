@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.schemas.test_design import (
     CaseProposals, DesignContext, ProposedCase, ReviewedProposals, ReviewInput, ReviewReport,
 )
+from app.services.analysis_versions import artifact_metadata
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import AgentInterface, EvaluationRepositoryInterface
 
@@ -86,6 +87,7 @@ class AdditionalCoverageService:
                 final_cases.append(retry.reviews[0].revised_case or case)
 
         result = ReviewedProposals(
+            artifact=artifact_metadata("case_proposals"),
             ticket_id=context.ticket_id,
             unreviewed_cases=unreviewed,
             proposals=CaseProposals(

@@ -11,7 +11,6 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.database.models import TicketEvaluation
-from app.i18n import language
 from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.ticket import (
     AIEvaluationResult,
@@ -22,6 +21,7 @@ from app.schemas.ticket import (
     TestCaseExcerpt,
     TicketData,
 )
+from app.services.analysis_versions import evaluation_metadata
 from app.services.interfaces import EvaluationRepositoryInterface, ScenarioRepositoryInterface
 
 
@@ -53,7 +53,9 @@ class PostgreSQLEvaluationRepository(EvaluationRepositoryInterface, ScenarioRepo
             ticket_id=ticket_data.ticket_id,
             scenario_report=scenario_report,
             scenario_reviews=scenario_reviews,
-            analysis_metadata={"analysis_language": language.get(), **(analysis_metadata or {})},
+            analysis_metadata=evaluation_metadata(
+                analysis_metadata, evaluation, requirement_coverage, test_case_analysis, existing_defect_analysis
+            ),
             duration_seconds=duration_seconds,
             cache_hit=ticket_data.cache_hit,
             requested_checks=requested_checks,

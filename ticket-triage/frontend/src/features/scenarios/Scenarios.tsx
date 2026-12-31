@@ -2,6 +2,7 @@ import { t as tr, locale, display } from "../../i18n";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { External } from "../../components/Common";
+import { artifactLabel } from "../../utils";
 import {
   analyzeScenarios,
   benchmark,
@@ -334,6 +335,7 @@ export function Scenarios({ id, ticket }: { id: number; ticket: string }) {
           <small>
             {report.project} · {report.model} · {report.prompt_version}
           </small>
+          <small>{artifactLabel(report.artifact)}</small>
           {report.links === null ? (
             <p className="notice">
               {tr("ui.linksUnavailableFormalLinksRemainUnknown")}

@@ -1,6 +1,6 @@
 import { t as tr, display } from "../../i18n";
 import type { Evaluation } from "../../types";
-import { date, parseAnalysis } from "../../utils";
+import { artifactLabel, date, parseAnalysis } from "../../utils";
 import { External, Empty } from "../../components/Common";
 const rank = { Alta: 0, Média: 1, Baixa: 2 };
 export function Defects({ item }: { item: Evaluation }) {
@@ -13,6 +13,9 @@ export function Defects({ item }: { item: Evaluation }) {
     );
   return (
     <div className="stack">
+      {(item.existing_defect_analysis || item.artifacts?.existing_defects) && (
+        <small>{artifactLabel(item.artifacts?.existing_defects)}</small>
+      )}
       {conclusion && <p className="notice">{conclusion}</p>}
       {rows.map(({ d, c }) => (
         <article className="evidence" key={d.project + d.defect_id}>

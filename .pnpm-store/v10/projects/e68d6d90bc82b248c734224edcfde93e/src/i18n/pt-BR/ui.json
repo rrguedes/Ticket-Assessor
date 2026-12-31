@@ -1,4 +1,8 @@
 {
+  "artifactEnglish": "Idioma solicitado · Inglês",
+  "artifactPortuguese": "Idioma solicitado · Português",
+  "artifactVersion": "Versão da geração",
+  "artifactUnknown": "Idioma e versão da geração não registrados",
   "analysisEnglish": "Idioma do veredito · Inglês",
   "analysisPortuguese": "Idioma do veredito · Português",
   "analysisLanguageUnknown": "Idioma do veredito não registrado",

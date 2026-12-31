@@ -1,6 +1,7 @@
 import { t as tr, display } from "../../i18n";
 import { External } from "../../components/Common";
 import type { Evaluation } from "../../types";
+import { artifactLabel } from "../../utils";
 
 const statuses = {
   covered: ["Coberto", "green"],
@@ -21,6 +22,7 @@ export function CoverageSummary({ item }: { item: Evaluation }) {
         <strong>{tr("ui.requirementsCoverage")}</strong>
         <span className={"badge " + color}>{display(label)}</span>
       </div>
+      <small>{artifactLabel(item.artifacts?.requirements)}</small>
       <p>{report.summary}</p>
       <small>
         {tr("ui.limitedToRetrievedExcerpts")}

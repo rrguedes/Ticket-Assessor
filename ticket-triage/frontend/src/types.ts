@@ -7,7 +7,9 @@ export type Check =
   | 'existing_defects'
   | 'additional_coverage'
   | 'requirement_review';
+export type Artifact = { language: Language; version: string };
 export type RequirementReport = {
+  artifact?: Artifact | null;
   ticket_id: string;
   clarification_questions: string[];
   requirements: {
@@ -39,6 +41,7 @@ export type RequirementReport = {
   }[];
 };
 export type ReviewedProposals = {
+  artifact?: Artifact | null;
   ticket_id: string;
   unreviewed_cases?: number[];
   proposals: {
@@ -111,15 +114,21 @@ export type TestCaseAnalysis = {
   overall_coverage: Coverage;
   conclusion: string;
 };
+type EvaluationArtifacts = Partial<
+  Record<'quality' | 'requirements' | 'test_cases' | 'existing_defects', Artifact>
+>;
 export type Evaluation = Summary & {
-  analysis_metadata?: {
+  artifacts?: EvaluationArtifacts;
+  analysis_metadata?: Partial<{
+    analysis_language: Language | null;
+    artifacts: EvaluationArtifacts;
     mode: 'full' | 'incremental' | 'pending' | 'stale';
     revision: number | null;
     previous_id: number | null;
     reasons: Record<string, string>;
     reused: string[];
     retryable: string[];
-  } | null;
+  }> | null;
   model?: string | null;
   quality_audit?: {
     prompt_version: string;

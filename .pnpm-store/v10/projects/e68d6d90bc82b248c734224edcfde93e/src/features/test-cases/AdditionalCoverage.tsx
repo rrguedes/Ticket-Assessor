@@ -1,5 +1,6 @@
 import { t as tr } from "../../i18n";
 import type { ReviewedProposals } from "../../types";
+import { artifactLabel } from "../../utils";
 
 function Notes({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
@@ -19,6 +20,7 @@ export function AdditionalCoverage({ report }: { report: ReviewedProposals }) {
   const { cases, rationale, clarification_questions } = report.proposals;
   return (
     <div className="stack">
+      <small>{artifactLabel(report.artifact)}</small>
       <section>
         <h3>
           {cases.length

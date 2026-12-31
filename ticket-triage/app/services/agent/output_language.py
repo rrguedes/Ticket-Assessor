@@ -15,6 +15,40 @@ def localize_prompt(template: str) -> str:
 
 
 _MESSAGES = {
+    "no_defects": (
+        "Nenhum outro defeito semelhante foi encontrado no índice. "
+        "Isso não comprova que não exista um defeito relacionado.",
+        "No similar defects were found in the index. This does not rule out a related defect.",
+    ),
+    "invalid_defects": (
+        "Não foi possível validar as comparações com os defeitos consultados. "
+        "Reprocesse a análise de defeitos similares.",
+        "Unable to validate defect comparisons. Run the similar defect analysis again.",
+    ),
+    "requirements_unconfigured": (
+        "Consulta de requisitos não configurada.",
+        "Requirement lookup is not configured.",
+    ),
+    "requirements_unavailable": (
+        "Não foi possível consultar o índice ou concluir a análise de requisitos.",
+        "Unable to query the index or complete the requirements analysis.",
+    ),
+    "scenario_inconclusive": (
+        "Evidência insuficiente. Revise os dados antes de atribuir uma lacuna.",
+        "Insufficient evidence. Review the data before identifying a gap.",
+    ),
+    "scenario_covered": (
+        "Cenário especificado e testável. Confira a versão e a execução do teste.",
+        "The scenario is specified and testable. Check the test version and execution.",
+    ),
+    "review_behavior": (
+        "Revisar a especificação do comportamento.",
+        "Review the behavior specification.",
+    ),
+    "review_tests": (
+        "Revisar as condições e verificações dos casos de teste.",
+        "Review the test conditions and assertions.",
+    ),
     "obligation": ("deve", "shall"),
     "pending_criteria": (
         "Critérios de aceite pendentes de esclarecimento.",

@@ -201,13 +201,17 @@ export function IndividualPlan({
 }
 export function Provenance({ item }: { item: Evaluation }) {
   const info = item.analysis_metadata;
-  if (!info)
+  if (!info?.mode) {
+    if (Object.keys(item.artifacts ?? {}).length || item.analysis_language)
+      return null;
     return <small>{tr("ui.legacyEvaluationWithoutVersionTracking")}</small>;
+  }
+  const { reused = [], retryable = [], reasons = {} } = info;
   return (
     <details>
       <summary>
         {modes[info.mode]} {tr("ui.revision")}{" "}
-        {info.revision ?? tr("ui.unavailableAlt")} · {info.reused.length}{" "}
+        {info.revision ?? tr("ui.unavailableAlt")} · {reused.length}{" "}
         {tr("ui.analysesReused")}
       </summary>
       {info.previous_id && (
@@ -215,16 +219,16 @@ export function Provenance({ item }: { item: Evaluation }) {
           {tr("ui.previousEvaluation")}
         </Link>
       )}
-      <Reasons reasons={info.reasons} />
-      {!!info.reused.length && (
+      <Reasons reasons={reasons} />
+      {!!reused.length && (
         <p>
-          {tr("ui.reusedAlt")} {info.reused.map((k) => names()[k]).join(", ")}
+          {tr("ui.reusedAlt")} {reused.map((k) => names()[k]).join(", ")}
         </p>
       )}
-      {!!info.retryable.length && (
+      {!!retryable.length && (
         <p>
           {tr("ui.reprocessingRequired")}{" "}
-          {info.retryable.map((k) => names()[k]).join(", ")}
+          {retryable.map((k) => names()[k]).join(", ")}
         </p>
       )}
     </details>

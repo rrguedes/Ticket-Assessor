@@ -13,6 +13,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.routes import tickets
 from app.database.connection import Base
 from app.database.models import TicketEvaluation
+from app.i18n import language
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
 from app.services.workspace_reader import WorkspaceReader
 from app.schemas.test_design import CaseProposals, ReviewReport
@@ -285,7 +286,12 @@ async def test_saved_proposals_belong_to_one_evaluation():
                                     verdict="ok", requested_checks=["test_cases"]))
         db.commit()
         repo = PostgreSQLEvaluationRepository(db)
-        original = await AdditionalCoverageService(repo, author, critic).recommend(1)
+        token = language.set("en-US")
+        try:
+            original = await AdditionalCoverageService(repo, author, critic).recommend(1)
+        finally:
+            language.reset(token)
+        assert original.artifact.language == "en-US" and original.artifact.version
     with Session(engine) as db:
         repo = PostgreSQLEvaluationRepository(db)
         assert await AdditionalCoverageService(repo, author, critic).recommend(1) == original

@@ -9,7 +9,7 @@ from app.i18n import language
 from app.schemas.batch import BatchRequest
 from app.schemas.ticket import AIEvaluationResult, TicketData
 from app.services.analysis_planner import AnalysisPlanner
-from app.services.analysis_versions import versions
+from app.services.analysis_versions import artifact_metadata, evaluation_metadata, versions
 from app.services.batch_analysis import BatchAnalysis
 from app.services.batch_repository import BatchRepository
 from app.services.evaluation_repository import PostgreSQLEvaluationRepository
@@ -24,6 +24,14 @@ def test_language_switch_does_not_invalidate_quality():
         assert versions(cfg, "terms", "model", ["quality"]) == original
     finally:
         language.reset(token)
+
+
+def test_legacy_reuse_does_not_invent_origin():
+    metadata = {"reused": ["quality", "requirements"], "analysis_language": None}
+    saved = evaluation_metadata(metadata, object(), object(), object(), "{}")
+    assert saved["analysis_language"] is None
+    assert set(saved["artifacts"]) == {"test_cases", "existing_defects"}
+    assert saved["artifacts"]["test_cases"] == artifact_metadata("test_cases").model_dump()
 
 
 @pytest.fixture
@@ -107,5 +115,6 @@ def test_quality_language_survives_incremental_reuse(sessions, monkeypatch):
         db.get(TicketEvaluation, first.id).analysis_metadata = None
         db.commit()
         assert repo.get_evaluation(first.id).analysis_language is None
+        assert repo.get_evaluation(first.id).artifacts == {}
         rows = WorkspaceReader(db, "org", "project").overview()["items"]
         assert [row["analysis_language"] for row in rows] == ["en-US", None]

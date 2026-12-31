@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.ticket import DefectAnalysis
-from app.services.agent.output_language import localize_prompt
+from app.services.agent.output_language import agent_text, localize_prompt
 from app.services.agent.chat import chat_model
 from app.services.agent.context_budget import ContextBudgetError, fit_inputs
 from app.services.interfaces import DefectAnalyzerInterface
@@ -16,10 +16,7 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
         if not defects:
             return DefectAnalysis(
                 analysis=[],
-                conclusion=(
-                    "Nenhum outro defeito semelhante foi encontrado no índice. "
-                    "Isso não comprova que não exista um defeito relacionado."
-                ),
+                conclusion=agent_text("no_defects"),
             ).model_dump_json()
 
         defect_context = "\n\n".join(

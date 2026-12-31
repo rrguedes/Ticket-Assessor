@@ -10,6 +10,7 @@ from app.schemas.requirement_design import (
     RequirementReviewInput, RequirementSet,
 )
 from app.schemas.ticket import EvaluationResponse
+from app.services.analysis_versions import artifact_metadata
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import AgentInterface, EvaluationRepositoryInterface
 
@@ -85,6 +86,7 @@ class RequirementService:
                 identifier=f"REQ-{evaluation_id}-{number:02d}", **item.model_dump()
             ))
         report = RequirementReport(
+            artifact=artifact_metadata("requirement_proposals"),
             ticket_id=evaluation.ticket_id, requirements=requirements,
             clarification_questions=final.clarification_questions,
         )

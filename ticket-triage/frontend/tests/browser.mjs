@@ -61,6 +61,13 @@ try {
     ][n],
     evaluated_at: '2026-12-10T10:00:00Z',
     analysis_language: n === 0 ? 'pt-BR' : null,
+    analysis_metadata: n === 0 ? { analysis_language: 'pt-BR' } : null,
+    artifacts: n === 0 ? {
+      quality: { language: 'pt-BR', version: 'quality-pt' },
+      requirements: { language: 'en-US', version: 'coverage-en' },
+      test_cases: { language: 'pt-BR', version: 'tests-pt' },
+      existing_defects: { language: 'en-US', version: 'defects-en' },
+    } : undefined,
     score,
     verdict:
       'Revisar os requisitos e incluir evidências de reprodução. '.repeat(5),
@@ -208,6 +215,7 @@ try {
         }
         return route.fulfill({json: {
           project: 'RUMO', prompt_version: 'v1', model: 'local', links: null,
+          artifact: { language: 'pt-BR', version: 'scenarios-pt' },
           results: [{
             scenario: {behavior: 'Bloquear comando', source: 'Falha de comunicação'},
             requirements: versions[0].requirement_coverage,
@@ -228,6 +236,7 @@ try {
         requirementCalls++;
         versions[0].has_requirements = true;
         versions[0].requirement_proposals = {
+          artifact: { language: 'en-US', version: 'proposals-en' },
           ticket_id: '1203',
           clarification_questions: [],
           requirements: [
@@ -257,6 +266,7 @@ try {
         if (++attempts === 1) return route.fulfill({ status: 502 });
         versions[0].has_proposals = true;
         versions[0].case_proposals = {
+          artifact: { language: 'pt-BR', version: 'cases-pt' },
           ticket_id: '1203',
           unreviewed_cases: [1],
           proposals: {
@@ -451,14 +461,21 @@ try {
     );
   };
   await checkScore();
+  await page.getByText(/Idioma do veredito · Português · Versão da geração quality-pt/).waitFor();
+  const checkArtifact = (language, version) =>
+    page.getByText(`Idioma solicitado · ${language} · Versão da geração ${version}`, {exact: true}).waitFor();
   const desktop = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 760 });
   await checkScore();
+  await page.getByRole('tab', { name: 'Visão geral' }).click();
+  await checkArtifact('Inglês', 'coverage-en');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const scenarioTab = page.getByRole('tab', { name: 'Cenários e rastreabilidade' });
   await scenarioTab.focus();
   await scenarioTab.press('Enter');
   await page.getByRole('button', {name: 'Analisar cenários'}).click();
   await page.getByText(/Consulta de vínculos indisponível/).waitFor();
+  await checkArtifact('Português', 'scenarios-pt');
   await page.getByText('Revisar classificação').click();
   await page.getByLabel('Cobertura esperada de requisitos').selectOption('covered');
   await page.getByLabel('Cobertura esperada de testes').selectOption('inconclusive');
@@ -470,6 +487,7 @@ try {
   await coverageTab.focus();
   await coverageTab.press('Enter');
   await page.getByText('Perda durante a operação').waitFor();
+  await checkArtifact('Inglês', 'coverage-en');
   await page.getByRole('link', { name: /#45/ }).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole('tab', { name: 'Cobertura adicional' }).click();
@@ -479,11 +497,14 @@ try {
     0,
   );
   await page.getByText(/Qual o tempo limite/).waitFor();
+  await checkArtifact('Português', 'cases-pt');
   await page.getByRole('tab', { name: 'Revisão de requisitos' }).click();
   await page.getByText(/Usar a posição confirmada/).waitFor();
+  await checkArtifact('Inglês', 'proposals-en');
   await page.getByText(/Posição correta após reconexão/).waitFor();
   await page.getByRole('tab', { name: /Testes/ }).click();
   await page.getByText('Cobertura geral').waitFor();
+  await checkArtifact('Português', 'tests-pt');
   const firstCase = page.locator('article.evidence').first();
   await firstCase.getByText('Verificar mapa').waitFor();
   await firstCase.getByText('Falha de rede').waitFor();
@@ -491,6 +512,7 @@ try {
   await firstCase.getByText('Exibir posição do trem').waitFor();
   await page.getByRole('tab', { name: /Defeitos/ }).click();
   await page.getByText('Falhas similares').waitFor();
+  await checkArtifact('Inglês', 'defects-en');
   await page.getByText('Ticket original', { exact: true }).last().click();
   await page.getByText('Relato do defeito').waitFor();
   await page.getByRole('link', { name: 'Histórico', exact: true }).click();
@@ -509,6 +531,9 @@ try {
   await page.getByText(/Critérios fora do campo/).waitFor();
   await language.selectOption('en-US');
   await page.locator('.result').getByText(/Verdict language · Portuguese/).waitFor();
+  await page.getByText('Criteria outside the acceptance field earn at most 1 point.').waitFor();
+  await page.getByText('Requested language · English · Generation version proposals-en').waitFor();
+  assert.equal(requirementCalls, 1);
   await page.locator('.verdict').getByText(/Revisar os requisitos/).waitFor();
   await language.selectOption('pt-BR');
   assert.equal(attempts, 2);
@@ -519,6 +544,7 @@ try {
     .last()
     .click();
   await page.getByText('Conclusão anterior').waitFor();
+  await page.getByText('Idioma e versão da geração não registrados', {exact: true}).waitFor();
   await page.getByRole('link', { name: 'Visão geral' }).click();
   await page.locator('.metrics').waitFor();
   await page.getByRole('link', { name: 'Avaliar ticket' }).click();

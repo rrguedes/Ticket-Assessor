@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, model_validator
 
+from app.schemas.artifact import ArtifactMetadata
 from app.schemas.ticket import TestCaseAnalysis
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -89,6 +90,7 @@ class ReviewReport(DesignOutput):
 
 
 class ReviewedProposals(BaseModel):
+    artifact: ArtifactMetadata | None = None
     ticket_id: str
     proposals: CaseProposals
     unreviewed_cases: list[int] = Field(default_factory=list)

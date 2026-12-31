@@ -182,8 +182,8 @@ function QualityDetails({ item }: { item: Evaluation }) {
           </section>
         ))}
         {audit.limits.map((limit) => (
-          <p className="notice" key={display(limit)}>
-            {limit}
+          <p className="notice" key={limit}>
+            {display(limit)}
           </p>
         ))}
         <details>
@@ -264,7 +264,11 @@ export function Result({
         {[
           i.ticket_type,
           i.ticket_state,
-          analysisLanguage(i.analysis_language),
+          analysisLanguage(
+            i.artifacts?.quality?.language ?? i.analysis_language,
+          ),
+          i.artifacts?.quality &&
+            `${tr("ui.artifactVersion")} ${i.artifacts.quality.version}`,
           i.original_ticket?.priority,
           i.duration_seconds != null
             ? Math.round(i.duration_seconds) + " s"

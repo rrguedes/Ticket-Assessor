@@ -6,6 +6,8 @@ from pathlib import Path
 
 import httpx
 
+from app.i18n import language
+from app.schemas.artifact import ArtifactMetadata
 from app.services.agent.chat import chat_model_name
 from app.services.agent.rag.document_sync import published_documents
 from app.services.agent.rag.requirement_index import load_source
@@ -78,6 +80,41 @@ AGENTS = {
     "existing_defects": "agent/existing_defect_analyzer",
     "documents": "agent/rag/requirements_retriever",
 }
+
+
+_ARTIFACT_FILES = {
+    "quality": (AGENTS["quality"], "agent/ticket_summarizer_agent"),
+    "test_cases": (AGENTS["test_cases"], "agent/ticket_summarizer_agent"),
+    "existing_defects": (AGENTS["existing_defects"], "agent/ticket_summarizer_agent"),
+    "requirements": (AGENTS["requirements"],),
+    "scenarios": (AGENTS["scenarios"], AGENTS["requirements"], AGENTS["test_cases"], "scenario_service"),
+    "case_proposals": ("agent/test_case_recommender", "agent/test_case_reviewer", "additional_coverage"),
+    "requirement_proposals": ("agent/requirement_recommender", "agent/requirement_reviewer", "requirement_service"),
+}
+
+
+def artifact_metadata(kind: str, prompt_version: str | None = None) -> ArtifactMetadata:
+    locale = language.get()
+    code = _code("agent/output_language", *_ARTIFACT_FILES[kind])
+    version = fingerprint([kind, code, locale, prompt_version])[:12]
+    return ArtifactMetadata(language=locale, version=version)
+
+
+def evaluation_metadata(metadata, evaluation, requirements, test_cases, defects):
+    result = {"analysis_language": language.get(), **(metadata or {})}
+    artifacts = {}
+    for name, output in (("quality", evaluation), ("requirements", requirements),
+                         ("test_cases", test_cases), ("existing_defects", defects)):
+        if output is None:
+            continue
+        if name in result.get("reused", []):
+            original = result.get("artifacts", {}).get(name)
+            if original:
+                artifacts[name] = original
+            continue
+        audit = evaluation.quality_audit if name == "quality" else None
+        artifacts[name] = artifact_metadata(name, audit.prompt_version if audit else None).model_dump()
+    return {**result, "artifacts": artifacts}
 
 
 def context_version(cfg):

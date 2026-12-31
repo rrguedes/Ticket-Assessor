@@ -1,5 +1,5 @@
 import { apiFetch } from './http';
-import type { Evaluation, TestCaseAnalysis } from '../types';
+import type { Artifact, Evaluation, TestCaseAnalysis } from '../types';
 
 type Requirements = NonNullable<Evaluation['requirement_coverage']>;
 export type Status = Requirements['status'];
@@ -30,6 +30,7 @@ type Version = {
   prompt_version: string;
 };
 type Report = Version & {
+  artifact?: Artifact | null;
   project: string;
   results: ScenarioResult[];
   links: { source_id: number; target_id: number; relation: string }[] | null;

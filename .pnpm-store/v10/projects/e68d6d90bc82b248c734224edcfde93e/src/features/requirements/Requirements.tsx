@@ -1,5 +1,6 @@
 import { t as tr, display } from "../../i18n";
 import type { Evaluation, RequirementReport } from "../../types";
+import { artifactLabel } from "../../utils";
 
 function List({ title, items }: { title: string; items: string[] }) {
   return (
@@ -41,6 +42,7 @@ export function Requirements({
   });
   return (
     <div className="stack">
+      <small>{artifactLabel(report.artifact)}</small>
       <p className="muted">
         {tr("ui.draftsForHumanValidationPreliminarySafetyClassification")}
       </p>

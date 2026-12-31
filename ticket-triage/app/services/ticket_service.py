@@ -26,6 +26,7 @@ from app.schemas.ticket import (
     TestCaseExcerpt,
     TicketData,
 )
+from app.services.agent.output_language import agent_text
 from app.services.glossary_service import Vocabulary
 from app.services.interfaces import (
     AnalysisPlannerInterface,
@@ -161,7 +162,12 @@ class TicketTriageService:
             self.reused_evaluation = True
             yield "status", "Avaliação atualizada. Reutilizando resultado."
             # A prior run can include extra checks that have not been verified now.
-            hidden = {}
+            visible = {key: value for key, value in previous.artifacts.items() if key == "quality" or key in checks}
+            hidden = {"artifacts": visible}
+            if previous.analysis_metadata:
+                hidden["analysis_metadata"] = {
+                    **previous.analysis_metadata, "artifacts": {k: v.model_dump() for k, v in visible.items()}
+                }
             if "requirements" not in checks:
                 hidden["requirement_coverage"] = None
             if "test_cases" not in checks:
@@ -313,8 +319,7 @@ class TicketTriageService:
         if invalid_defects:
             defect_analysis = DefectAnalysis(
                 analysis=[],
-                conclusion="Não foi possível validar as comparações com os defeitos consultados. "
-                           "Reprocesse a análise de defeitos similares.",
+                conclusion=agent_text("invalid_defects"),
             ).model_dump_json()
         coverage = case_analysis.conclusion if case_analysis else None
         yield "status", "Salvando avaliação…"
@@ -375,7 +380,7 @@ class TicketTriageService:
         candidates = []
         try:
             if not self._requirement_search or not self._requirement_analyzer:
-                return RequirementCoverage.inconclusive("Consulta de requisitos não configurada.")
+                return RequirementCoverage.inconclusive(agent_text("requirements_unconfigured"))
             query = self._build_test_cases_query(ticket)
             if ticket.root_cause_description:
                 query += "\n" + ticket.root_cause_description
@@ -391,7 +396,7 @@ class TicketTriageService:
         except Exception:
             logging.getLogger(__name__).exception("Requirement coverage unavailable")
             return RequirementCoverage.inconclusive(
-                "Não foi possível consultar o índice ou concluir a análise de requisitos.", candidates
+                agent_text("requirements_unavailable"), candidates
             )
 
     @staticmethod
