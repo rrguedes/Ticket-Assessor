@@ -1,12 +1,19 @@
 """Compare ticket scenarios with evidence from Azure DevOps requirements."""
 
 import json
+import logging
 
 from langchain_core.prompts import ChatPromptTemplate
 from ollama import ResponseError
 
-from app.schemas.requirement_coverage import CoverageDecision, RequirementCandidate, RequirementCoverage
-from app.services.agent.chat import OLLAMA_CONTEXT, chat_model
+from app.schemas.requirement_coverage import (
+    CoverageDecision,
+    RequirementCandidate,
+    RequirementCoverage,
+)
+from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import input_budget
+from app.services.agent.tokenization import byte_size, text_counter
 from app.services.interfaces import RequirementCoverageInterface
 
 _PROMPT = """
@@ -34,32 +41,32 @@ requirements vazio. Explique o motivo em summary em até duas frases.
 """
 
 
-# UTF-8 bytes give a conservative estimate for byte-level tokenizers. Reserve
-# space for instructions, chat template, structured output and generation.
-_INPUT_BUDGET = OLLAMA_CONTEXT - 8192
+_RETRY = ("Reavalie e preencha gaps com descrição e recomendação "
+          "se a cobertura for parcial ou ausente.")
 
 
-def _size(text: str) -> int:
-    return len(text.encode())
-
-
-def _excerpt(text: str, limit: int) -> str:
-    raw = text.encode()
-    if len(raw) <= limit:
+def _excerpt(text, limit, measure):
+    if measure(text) <= limit:
         return text
-    side = (limit - 5) // 2
-    return raw[:side].decode(errors="ignore") + "[...]" + raw[-side:].decode(errors="ignore")
+    # Slice characters, then measure the actual result including the omission marker.
+    side = min(len(text) // 2, limit * 2)
+    while side:
+        result = text[:side] + "[...]" + text[-side:]
+        if measure(result) <= limit:
+            return result
+        side //= 2
+    return "[...]" if measure("[...]") <= limit else ""
 
 
-def _scenario(ticket: str, limit: int) -> str:
-    if _size(ticket) <= limit:
+def _scenario(ticket: str, limit: int, measure) -> str:
+    if measure(ticket) <= limit:
         return ticket
     try:
         fields, end = json.JSONDecoder().raw_decode(ticket)
     except ValueError:
-        return _excerpt(ticket, limit)
+        return _excerpt(ticket, limit, measure)
     if not isinstance(fields, dict):
-        return _excerpt(ticket, limit)
+        return _excerpt(ticket, limit, measure)
     # Keep the glossary suffix and the newest comments alongside core fields.
     comments = fields.pop("comments", [])
     if isinstance(comments, list) and comments:
@@ -69,29 +76,32 @@ def _scenario(ticket: str, limit: int) -> str:
     parts = {key: str(value) for key, value in fields.items() if value}
     while parts:
         result = json.dumps(parts, ensure_ascii=False)
-        if _size(result) <= limit:
+        if measure(result) <= limit:
             return result
-        key = max(parts, key=lambda k: _size(parts[k]))
-        if _size(parts[key]) <= 64:
+        key = max(parts, key=lambda k: measure(parts[k]))
+        if measure(parts[key]) <= 64:
             break
-        parts[key] = _excerpt(parts[key], _size(parts[key]) // 2)
-    return _excerpt(ticket, limit)
+        parts[key] = _excerpt(parts[key], measure(parts[key]) // 2, measure)
+    return _excerpt(ticket, limit, measure)
 
 
-def _inputs(ticket, candidates, budget):
-    remaining = budget - min(_size(ticket), budget // 3) - 2
+def _inputs(ticket, candidates, budget, measure=byte_size):
+    available = budget - min(measure(ticket), budget // 3)
     items = []
+    evidence = "[]"
     for candidate in candidates:
-        item = candidate.model_dump_json(include={"requirement_id", "content", "title", "hierarchy",
-                                                 "state", "requirement_type"})
-        if _size(item) + 1 > remaining:
-            item = candidate.model_dump_json(include={"requirement_id", "content"})
-        if _size(item) + 1 > remaining:
+        for fields in ({"requirement_id", "content", "title", "hierarchy", "state", "requirement_type"},
+                       {"requirement_id", "content"}):
+            item = candidate.model_dump_json(include=fields)
+            proposed = "[" + ",".join([*items, item]) + "]"
+            if measure(proposed) <= available:
+                items.append(item)
+                evidence = proposed
+                break
+        else:
             break
-        items.append(item)
-        remaining -= _size(item) + 1
-    evidence = "[" + ",".join(items) + "]"
-    return {"ticket": _scenario(ticket, budget - _size(evidence)), "items": evidence}, len(items)
+    scenario = _scenario(ticket, budget - measure(evidence), measure)
+    return {"ticket": scenario, "items": evidence}, len(items)
 
 
 class RequirementCoverageAnalyzer(RequirementCoverageInterface):
@@ -101,21 +111,35 @@ class RequirementCoverageAnalyzer(RequirementCoverageInterface):
         prompt = ChatPromptTemplate.from_messages([
             ("system", _PROMPT), ("human", "Ticket: {ticket}\nRequisitos: {items}"),
         ])
-        model = chat_model(temperature=0).with_structured_output(
+        chat = chat_model(temperature=0)
+        measure = text_counter(chat)
+        model = chat.with_structured_output(
             CoverageDecision, method="json_schema"
         )
-        for budget in (_INPUT_BUDGET, _INPUT_BUDGET // 2, _INPUT_BUDGET // 4):
-            inputs, count = _inputs(ticket, candidates, budget)
+        limit = input_budget(chat)
+        overhead = sum(measure(message.content) for message in prompt.format_messages(ticket="", items=""))
+        available = limit - overhead
+        for budget in (available, available // 2, available // 4):
+            if budget <= 0:
+                break
+            try:
+                inputs, count = _inputs(ticket, candidates, budget, measure)
+            except ValueError:
+                # Some encodings reject special-token literals in user text.
+                logging.getLogger(__name__).warning("Tokenização recusada. Estimativa em bytes UTF-8.")
+                measure = byte_size
+                inputs, count = _inputs(ticket, candidates, budget, measure)
             if not count:
                 break
+            size = sum(measure(message.content) for message in prompt.format_messages(**inputs))
+            if size > limit:
+                continue
             try:
                 decision = await (prompt | model).ainvoke(inputs)
                 if decision.status in {"partially_covered", "not_covered"} and not decision.gaps:
-                    retry = ChatPromptTemplate.from_messages([
-                        *prompt.messages,
-                        ("human", "Reavalie e preencha gaps com descrição e recomendação "
-                                  "se a cobertura for parcial ou ausente."),
-                    ]) | model
+                    if size + measure(_RETRY) > limit:
+                        continue
+                    retry = ChatPromptTemplate.from_messages([*prompt.messages, ("human", _RETRY)]) | model
                     decision = await retry.ainvoke(inputs)
             except ResponseError as exc:
                 if exc.status_code != 400 or "context length" not in str(exc).lower():

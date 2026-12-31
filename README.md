@@ -1,185 +1,203 @@
-# Ticket Triage
+# Ticket Assessor
 
-[Relatórios, cobertura e auditoria de produção](ticket-triage/docs/reports.md)
+O Ticket Assessor avalia tickets do Azure DevOps e ajuda a identificar lacunas de requisitos e testes. Informe o ID de um ticket para ver a nota, as evidências e as pendências. Para acompanhar um projeto ao longo do tempo, use os lotes e os relatórios.
 
-Consulte o [catálogo de decisões arquiteturais (ADRs)](docs/adr/README.md) e o [modelo para novas decisões](docs/adr/template.md).
+[Configuração](#configuração-comum) · [Com Docker](#com-docker) · [Sem Docker](#sem-docker) · [Primeiro uso](#primeiro-uso) · [Operação](#operação)
 
-Ticket Triage is a FastAPI-based application designed to evaluate Azure DevOps work items for quality, completeness, and readiness for implementation. It helps teams quickly identify tickets that are well-defined and actionable, while also surfacing missing information that could block prioritization or delivery.
+## Funcionalidades
 
-## What the project does
+| Recurso | O que permite fazer |
+| --- | --- |
+| Avaliação individual | Acompanhar a análise em tempo real, conferir a composição da nota, consultar o histórico e comparar o ticket com defeitos semelhantes. A análise de imagens no resumo é opcional. |
+| [Base de conhecimento](ticket-triage/docs/knowledge.md) | Sincronizar requisitos, casos de teste, defeitos e documentos de modos de operação. Acompanhar tarefas e agendar atualizações. |
+| [Cobertura de requisitos](ticket-triage/docs/requirement-coverage.md) | Percorrer a hierarquia de vários produtos, incluindo suítes aninhadas, e comparar o cenário com requisitos funcionais e de segurança. |
+| [Cenários e rastreabilidade](ticket-triage/docs/scenarios.md) | Revisar cenários, conferir vínculos com requisitos e testes e avaliar sugestões para preencher lacunas. |
+| [Glossário](ticket-triage/docs/glossary.md) | Revisar termos descobertos pela IA e publicar definições para reutilização no projeto. |
+| [Lotes](ticket-triage/docs/batches.md) | Selecionar tickets por filtros ou IDs, processar em segundo plano, acompanhar o progresso e retomar o trabalho pendente. |
+| [Relatórios](ticket-triage/docs/reports.md) | Consultar tendências, matriz de cobertura e lacunas por projeto, período ou lote. Exportar em Excel e CSV. |
 
-The application performs the following workflow:
+A auditoria de escapes para produção compara o campo **Exists in Production Build** com evidências da descrição. No RUMO, permite revisar divergências e acompanhar CBL, TWC e IVOC por período de criação do ticket. Um ticket pode aparecer em vários modos. Use o total de tickets únicos para evitar dupla contagem. A revisão fica na aplicação e preserva o registro original no Azure DevOps.
 
-1. Fetches a ticket from Azure DevOps using its REST API.
-2. Sends the ticket content to an AI evaluator.
-3. Returns a structured assessment with:
-   - a score from 0 to 10
-   - written feedback
-   - identified strengths
-   - suggested follow-up questions
-4. Stores the evaluation in PostgreSQL for later review.
+A API FastAPI serve a interface React e executa tarefas em segundo plano. O PostgreSQL guarda o histórico e o estado das tarefas. A busca de evidências combina índices locais no Chroma com manifestos e retratos das fontes. Consulte o [catálogo de decisões arquiteturais](docs/adr/README.md).
 
-This makes it useful for improving backlog hygiene and supporting ticket refinement processes.
+## Implantação
 
-## Interface de avaliação
+### Configuração comum
 
-O FastAPI serve a aplicação React em `/` e a interface anterior em `/legacy`. Para preparar o frontend localmente, use Node.js 22.12 ou superior e pnpm 10.32.1. Os comandos abaixo usam o workspace independente de `ticket-triage/frontend`.
+Os exemplos usam PowerShell, o projeto RUMO e modelos locais. Comece na raiz do repositório. Crie ou ajuste `ticket-triage/.env` em UTF-8. Use um PAT com leitura dos itens de trabalho e dos planos de teste nos projetos consultados. Substitua os valores de exemplo e mantenha o arquivo fora do Git.
 
-```sh
-cd ticket-triage/frontend
+```dotenv
+AZURE_DEVOPS_ORG_URL=https://dev.azure.com/SUA_ORGANIZACAO
+AZURE_DEVOPS_PROJECT=RUMO
+AZURE_DEVOPS_PAT=SUBSTITUA_PELO_PAT
+DATABASE_URL=postgresql://triage:SUA_SENHA@127.0.0.1:5432/ticket_triage
+USE_LOCAL_MODELS=true
+LOCAL_MODELS_BASE_URL=http://127.0.0.1:11434
+LOCAL_MODEL_NAME=qwen3.5:4b
+OPENAI_API_KEY=
+EMBEDDING_MODEL=embeddinggemma-2:740m
+CHROMA_PERSIST_DIRECTORY=chroma_db
+TEST_CASE_INDEX=app/vector_store/test_cases/plan_536901.json
+TEST_CASE_MANIFEST=app/vector_store/test_cases/manifest.json
+REQUIREMENT_SOURCES=app/requirement_sources.json
+AZURE_DEVOPS_DEFECT_PROJECTS=RUMO
+SUMMARY_IMAGES_ENABLED=false
+```
+
+- Mantenha `OPENAI_API_KEY` presente mesmo vazia no modo local. Para usar OpenAI na geração, defina `USE_LOCAL_MODELS=false`, `OPENAI_MODEL` e a chave. As buscas vetoriais ainda dependem do Ollama.
+- Para outro projeto, revise [as fontes de requisitos](ticket-triage/app/requirement_sources.json), o plano e as suítes, os caminhos `DEFECT_AREA_PATH` e `DEFECT_ITERATION_PATH` e os mapas `PRODUCTION_FIELDS`, `PRODUCTION_MODES` e `PRODUCTION_TYPES`. Os padrões em [config.py](ticket-triage/app/config.py) incluem valores específicos do RUMO. Separe os arquivos de índice de cada implantação.
+- O [tokenizador do Qwen](ticket-triage/docs/tokenization.md) melhora a estimativa de espaço disponível para evidências na cobertura de requisitos. O instalador valida o SHA-256. Sem um tokenizador local compatível, a aplicação usa uma estimativa conservadora por bytes.
+
+Escolha um dos dois procedimentos abaixo. Ambos terminam com a verificação em [Primeiro uso](#primeiro-uso).
+
+### Com Docker
+
+Use Docker com contêineres Linux e Compose com suporte a `!override` (2.24.4 ou superior). O [Dockerfile](ticket-triage/Dockerfile) compila o frontend e instala as dependências Python. Use uma cópia limpa do projeto para evitar que o build inclua dados locais de `app/vector_store`.
+
+O [Compose do projeto](ticket-triage/docker-compose.yml) cria a aplicação e o PostgreSQL. Ele publica a porta 11434 na aplicação sem iniciar o Ollama. Para executar os três serviços juntos, crie **`ticket-triage/docker-compose.override.yml`** com o conteúdo abaixo. O Compose carrega esse arquivo automaticamente. O exemplo mantém o Ollama interno, publica a interface apenas na máquina local e usa um processo da API para os índices locais.
+
+```yaml
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      LOCAL_MODELS_BASE_URL: http://ollama:11434
+    volumes:
+      - chroma_data:/app/chroma_db
+      - knowledge_data:/app/app/vector_store
+      - tokenizer_data:/app/app/tokenizers
+  ollama:
+    image: ollama/ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+volumes:
+  chroma_data:
+  knowledge_data:
+  tokenizer_data:
+  ollama_data:
+```
+
+Em `ticket-triage/`, forneça `POSTGRES_PASSWORD` na sessão antes de executar o Compose. Use uma senha forte com caracteres seguros para URL, por exemplo uma sequência hexadecimal aleatória. Guarde-a em um gerenciador de segredos e reutilize-a a cada implantação. O Compose monta `DATABASE_URL` com essa senha e o host `db`, substituindo o valor do arquivo `.env`. Alterar a variável depois da inicialização não troca a senha no banco existente.
+
+```powershell
+Set-Location ticket-triage
+$env:POSTGRES_PASSWORD = Read-Host "Senha do PostgreSQL" -MaskInput
+docker compose config --quiet
+docker compose build app
+docker compose up -d db ollama
+docker compose exec ollama ollama pull qwen3.5:4b
+docker compose exec ollama ollama pull embeddinggemma-2:740m
+docker compose exec ollama ollama list
+```
+
+O parâmetro `-MaskInput` requer PowerShell 7.1 ou superior. Em Bash, use `read -rs POSTGRES_PASSWORD` e `export POSTGRES_PASSWORD`. Aguarde o Ollama iniciar antes dos downloads.
+
+Prepare os volumes novos para o usuário da aplicação. Monte os scripts apenas durante a instalação do tokenizador, pois a imagem final contém apenas a aplicação e a interface.
+
+```powershell
+docker compose run --rm --no-deps --user root app chown appuser /app/chroma_db /app/app/vector_store /app/app/tokenizers
+docker compose run --rm --no-deps -v ./scripts:/app/scripts:ro app python -m scripts.install_qwen_tokenizer
+docker compose up -d
+docker compose ps
+docker compose logs --tail 100 app
+```
+
+### Sem Docker
+
+Instale Python 3.11, uv, PostgreSQL 15 com `psql`, Node.js 22.12 ou superior, pnpm 10.32.1 e Ollama compatível com os modelos escolhidos. Inicie o PostgreSQL e o Ollama. Se o Ollama não estiver rodando como serviço, execute `ollama serve` em outro terminal.
+
+**1. Crie o banco na primeira instalação.** Entre com `psql -h 127.0.0.1 -U postgres` e execute no console do PostgreSQL.
+
+```sql
+CREATE ROLE triage LOGIN;
+\password triage
+CREATE DATABASE ticket_triage OWNER triage;
+\q
+```
+
+Atualize `DATABASE_URL` no arquivo `.env` com a senha definida. Codifique os caracteres reservados da senha para uso em URL.
+
+**2. Prepare os modelos e a aplicação.** Execute a partir da raiz do repositório.
+
+```powershell
+ollama pull qwen3.5:4b
+ollama pull embeddinggemma-2:740m
+ollama list
+uv sync --locked --python 3.11
+.\.venv\Scripts\Activate.ps1
+Set-Location ticket-triage
+python -m scripts.install_qwen_tokenizer
+Set-Location frontend
 pnpm install --frozen-lockfile
+pnpm build
+Set-Location ..
+```
+
+Em Linux ou macOS, ative o ambiente com `source .venv/bin/activate` e use `cd` para mudar de diretório.
+
+**3. Inicie a aplicação** em `ticket-triage/` com o ambiente virtual ativo.
+
+```powershell
+python -m uvicorn app.main:app --env-file .env --host 127.0.0.1 --port 8000
+```
+
+A API inicializa as tabelas e serve o frontend compilado. Para execução contínua, configure o gerenciador de serviços do sistema com o Python do ambiente virtual, esse comando, o diretório de trabalho `ticket-triage/` e reinício automático. Garanta acesso de escrita aos diretórios de dados.
+
+## Primeiro uso
+
+1. Abra [a verificação de saúde](http://127.0.0.1:8000/triage/healthz). Espere `status` igual a `ok` e o campo `quality_version`. Essa rota verifica a API. Valide o Azure DevOps e os modelos nos próximos passos.
+2. Acesse [a aplicação](http://127.0.0.1:8000/) e avalie um ticket conhecido pelo ID, inicialmente sem consultas aos índices. Confira o resultado e o histórico.
+3. Em **Base de conhecimento → Fontes e agendamento**, confira os produtos, o plano e as suítes. Salve as fontes desejadas. Para documentos, disponibilize os PDFs em `KNOWLEDGE_PDF_DIRECTORY` (padrão `app/vector_store`). Confira se os nomes normalizados correspondem às coleções em `GLOSSARY_PDF_COLLECTIONS`. Com Docker, substitua `arquivo.pdf` pelo nome real e use `docker compose cp ./arquivo.pdf app:/app/app/vector_store/`.
+4. Execute a carga **Completa** das fontes habilitadas. Confira o histórico, as contagens e a data de publicação. Depois, use a carga **Incremental** para as fontes que a suportam.
+5. Reavalie um ticket com cobertura conhecida e confira os links recuperados. Uma busca por similaridade pode trazer candidatos irrelevantes. Um resultado **Inconclusivo** exige revisão antes de registrar uma lacuna.
+
+## Operação
+
+- **Atualização** — faça backup do PostgreSQL, de `chroma_db` e de `app/vector_store` com as tarefas paradas. No Docker, preserve os volumes e execute `docker compose up -d --build`. Use `docker compose stop` para parar os serviços. `docker compose down -v` apaga os volumes. Sem Docker, repita a instalação das dependências e o build e reinicie a API.
+- **Acesso** — para disponibilizar a aplicação a uma equipe, proteja a interface e a API com autenticação e HTTPS em um proxy reverso. Preserve o streaming das avaliações. Restrinja o acesso aos documentos, índices, backups e credenciais.
+- **Diagnóstico** — se aparecer a interface antiga, confira `frontend/dist` e reinicie a API. Se o modelo falhar, confira a URL do Ollama e os nomes em `ollama list`. Após trocar o modelo de embeddings, reconstrua os índices. Para problemas de contexto, confira a [configuração do tokenizador](ticket-triage/docs/tokenization.md).
+- **API** — consulte o [Swagger](http://127.0.0.1:8000/triage/docs) para os contratos de avaliação (`POST /triage/tickets/evaluate`), streaming (`POST /triage/tickets/evaluate/stream`), histórico, lotes e relatórios.
+
+## Desenvolvimento e testes
+
+Execute em `ticket-triage/` com o ambiente Python ativo e as dependências instaladas. O teste de navegador requer Chrome e o build do frontend.
+
+```powershell
+python -m pytest
+Set-Location frontend
 pnpm test
 pnpm build
 pnpm test:browser
 ```
 
-O teste de navegador usa o Google Chrome instalado e dados simulados. Para desenvolvimento, inicie a API na porta 8000 e execute `pnpm dev` em outro terminal a partir da pasta do frontend. O Vite encaminha as chamadas de API para o FastAPI.
+Para desenvolvimento da interface, execute `pnpm dev` em `ticket-triage/frontend/` com a API ativa.
 
-Em produção, compile antes de iniciar o FastAPI ou use o Dockerfile, que gera os arquivos em uma etapa separada. Sem `frontend/dist`, a raiz usa a interface anterior. Reinicie o servidor após a primeira compilação. A inicialização adiciona colunas opcionais em `ticket_evaluations` para guardar o ticket original normalizado, as consultas solicitadas, a duração e o uso do cache. O banco passa a guardar comentários dos tickets nas novas avaliações. Restrinja o acesso ao servidor e aos arquivos JSON exportados.
+## Sincronização pela linha de comando
 
-O histórico permite comparar avaliações salvas do mesmo ID. A exportação do histórico inclui os indicadores filtrados. Para exportar o conteúdo completo, abra a avaliação. O painel calcula tempo até o início da gravação e acertos do cache do ticket principal apenas quando há dados. O indicador de cobertura conta consultas com uma conclusão registrada, sem estimar uma porcentagem de cobertura funcional. O catálogo de testes e requisitos mostra evidências das avaliações salvas. A página de defeitos consulta o cache do projeto.
+Os comandos abaixo usam a instalação sem Docker em `ticket-triage/`. Em contêineres, prefira a tela **Base de conhecimento**. Evite sincronizações simultâneas sobre os mesmos índices.
 
-## Why it exists
+### Requisitos
 
-The project is intended to help product owners, developers, and project managers reduce ambiguity in work items before implementation begins. Instead of manually reviewing every ticket, the system provides a fast, repeatable evaluation that highlights gaps in description, acceptance criteria, context, or business value.
-
-## Main features
-
-- FastAPI REST API with interactive Swagger documentation
-- Azure DevOps integration for retrieving work items
-- AI-powered evaluation using LangChain with OpenAI-compatible chat models
-- PostgreSQL persistence for evaluation history
-- React and TypeScript frontend with streaming evaluation, history and dashboard
-- Docker Compose support for local development and deployment
-
-## Tech stack
-
-- Python 3.11
-- FastAPI
-- SQLAlchemy
-- Pydantic and Pydantic Settings
-- PostgreSQL
-- LangChain and LangChain OpenAI integration
-- HTTPX
-- Docker and Docker Compose
-- pytest
-
-## Project structure
-
-- app/main.py: FastAPI application entry point
-- app/api/routes/tickets.py: API routes for evaluation and history
-- app/services/: business logic, Azure DevOps integration, and AI evaluation
-- app/database/: database models and connection setup
-- app/schemas/: request and response schemas
-- frontend/: React workspace and legacy static UI
-- tests/: unit and integration tests
-
-## Configuration
-
-The application reads configuration from a .env file.
-
-### Required environment variables
-
-Create a .env file in the project root with the following values:
-
-```env
-DATABASE_URL=postgresql://triage:triagepass@localhost:5432/ticket_triage
-OPENAI_API_KEY=your-openai-or-ollama-key
-AZURE_DEVOPS_PAT=your-azure-devops-pat
-AZURE_DEVOPS_ORG_URL=https://dev.azure.com/your-organization
-AZURE_DEVOPS_PROJECT=your-project-name
-OPENAI_MODEL=llama3.2
-USE_LOCAL_MODELS=true|false
-LOCAL_MODELS_BASE_URL=http://yourlocalurl:11434/v1
-LOCAL_MODEL_NAME=llama3.2
+```powershell
+python -m scripts.sync_requirements --project rumo --mode full
+python -m scripts.sync_requirements --project rumo --mode incremental
 ```
 
-### Notes on AI model configuration
-
-The evaluator uses LangChain with an OpenAI-compatible chat model. This means it can work with:
-
-- OpenAI hosted models
-- local models served through Ollama
-
-When `USE_LOCAL_MODELS=true`, the evaluator uses `LOCAL_MODEL_NAME` and points to `LOCAL_MODELS_BASE_URL`, such as `http://localhost:11434/v1` for Ollama's OpenAI-compatible API.
-
-## Running locally
-
-### 1. Install Python dependencies
-
-```bash
-uv sync
-```
-
-### 2. Start PostgreSQL
-
-You can either run PostgreSQL manually or use Docker Compose:
-
-```bash
-docker compose up -d db
-```
-
-### 3. Start the API
-
-```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Then open:
-
-- http://localhost:8000/
-- http://localhost:8000/triage/docs for the API documentation
-
-### 4. Start the Web UI
-
-```bash
-
-```
-
-## Running with Docker Compose
-
-The repository includes a Docker Compose configuration that starts both the application and PostgreSQL.
-
-```bash
-docker compose up --build
-```
-
-The app will be exposed on port 8000.
-
-## API endpoints
-
-The main API routes are mounted under the /triage prefix:
-
-- GET /triage/healthz: health check endpoint
-- POST /triage/tickets/evaluate: evaluate a given ticket ID
-- GET /triage/tickets/evaluations: list stored evaluations
-- GET /triage/tickets/evaluations/{ticket_id}: list evaluations for a specific ticket
-
-## Testing
-
-Run the test suite with:
-
-```bash
-pytest
-```
-
-## Important considerations
-
-- The system currently assumes access to Azure DevOps and a valid personal access token.
-- The AI output is structured and validated with Pydantic models.
-- The app is designed as a functional prototype and may need additional hardening for production use, such as authentication, rate limiting, and better error handling.
-- The project does not currently declare a license file.
+Revise as remoções indicadas antes de confirmar a publicação conforme o [guia de cobertura](ticket-triage/docs/requirement-coverage.md).
 
 ### Sincronização dos casos de teste
 
 A partir de `ticket-triage/`, execute `python -m scripts.tps` para baixar os casos das suítes **Non IVOC CBL** e **Non IVOC TWC**, incluindo suas subsuítes, do plano 536901. São usadas as mesmas configurações `AZURE_DEVOPS_ORG_URL`, `AZURE_DEVOPS_PROJECT` e `AZURE_DEVOPS_PAT` da aplicação. O PAT precisa ter acesso de leitura aos planos e work items.
 
-O comando grava `app/vector_store/test_cases/plan_536901.json` com os campos originais dos work items, os produtos associados e a data da sincronização. Uma falha durante a coleta preserva o arquivo anterior. Execute novamente para atualizar o retrato completo. Após salvar o arquivo, o comando também reconstrói o índice de busca, que pode ser consultado pela interface ao habilitar a opção de casos de teste.
+Com a configuração de exemplo, o comando grava `app/vector_store/test_cases/plan_536901.json` com os campos originais dos work items, os produtos associados e a data da sincronização. Uma falha durante a coleta preserva o arquivo anterior. Execute novamente para atualizar o retrato completo. Após salvar o arquivo, o comando também reconstrói o índice de busca, que pode ser consultado pela interface ao habilitar a opção de casos de teste.
 
 Cada caso também contém `normalized`, com texto legível para título, descrição, pré-condições e outros campos textuais disponíveis. Os passos são mantidos em ordem, com ação e resultado esperado separados; referências a passos compartilhados permanecem como referências e ainda não são expandidas. Os campos originais permanecem em `work_item.fields`, inclusive XML e HTML, para preservar os dados de origem. As próximas sincronizações geram essa representação automaticamente.
 
 
-Para indexar o retrato já baixado, execute `python -m scripts.tpi index` a partir de `ticket-triage/`. Consulte com `python -m scripts.tpi search "descrição do cenário" -k 5`. A busca retorna os candidatos, seus metadados e a distância vetorial (quanto menor, mais próximo); isso não comprova cobertura. O Ollama e o modelo configurado em `EMBEDDING_MODEL` devem estar disponíveis, e `CHROMA_PERSIST_DIRECTORY` deve permanecer igual entre indexação e consulta.
+Para indexar o retrato já baixado, execute `python -m scripts.tci index` a partir de `ticket-triage/`. Consulte com `python -m scripts.tci search "descrição do cenário" -k 5`. A busca retorna os candidatos, seus metadados e a distância vetorial (quanto menor, mais próximo); isso não comprova cobertura. O Ollama e o modelo configurado em `EMBEDDING_MODEL` devem estar disponíveis, e `CHROMA_PERSIST_DIRECTORY` deve permanecer igual entre indexação e consulta.
 
 A publicação do índice ocorre após a indexação completa. Se ela falhar, o JSON pode estar mais recente que o índice anterior, cuja data de sincronização é apresentada na busca. Cada reconstrução cria uma nova coleção; coleções anteriores permanecem no Chroma e podem ocupar espaço. Para validar a qualidade da busca, compare os resultados com casos conhecidos antes de usá-los na avaliação de cobertura.
 
@@ -198,6 +216,6 @@ Execute os comandos a partir de `ticket-triage/`, com o ambiente Python do proje
 | `python -m scripts.defects full` | Busca todos os defeitos elegíveis desde a data configurada e reconcilia a base e o índice. Remove do cache dos projetos sincronizados os itens fora dos filtros. |
 | `python -m scripts.defects incremental` | Para execução diária após a carga inicial. Busca itens novos e alterados desde o último marco e reconstrói o índice quando há mudanças. |
 
-A avaliação busca o ID no PostgreSQL por organização e projeto. Se não o encontrar, consulta o Azure e guarda localmente os itens Bug e Defect. Os dados não expiram automaticamente. A atualização depende da execução do script. Use `full` para reconciliar exclusões ou mudanças de filtros. O snapshot preserva os campos de origem e o cache guarda texto normalizado, incluindo comentários. Restrinja o acesso a ambos aos usuários autorizados do projeto.
+A avaliação busca o ID no PostgreSQL por organização e projeto. Se não o encontrar, consulta o Azure e guarda localmente os itens Bug e Defect. Os dados não expiram automaticamente. Atualize pela Base de conhecimento ou pelo script. Use `full` para reconciliar exclusões ou mudanças de filtros. O snapshot preserva os campos de origem e o cache guarda texto normalizado, incluindo comentários. Restrinja o acesso a ambos aos usuários autorizados do projeto.
 
 O snapshot e o manifesto ficam em `app/vector_store/defects/`; seus caminhos podem ser configurados por `DEFECT_INDEX_SNAPSHOT` e `DEFECT_INDEX_MANIFEST`. Para consultar o índice manualmente, use `python -m scripts.defects search "descrição do defeito" -k 5`. O modelo de embeddings e o diretório Chroma devem ser os mesmos usados pela aplicação. Na avaliação, marque **Consultar bugs/defects existentes** para exibir os itens relacionados e a análise da IA.

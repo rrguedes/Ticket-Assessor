@@ -29,4 +29,6 @@ dependencies = [
     "isort>=9.0.2",
     "ruff>=0.17.8",
     "xlsxwriter>=3.2,<4",
+    "tokenizers==0.23.3",
+    "tiktoken>=0.14,<1",
 ]

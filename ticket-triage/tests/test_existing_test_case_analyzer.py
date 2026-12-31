@@ -58,44 +58,52 @@ async def test_no_candidates_skips_inference(monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("ids", [[2, 1], [1, 1], [1], [1, 3], None])
-async def test_individual_coverage_and_validation(monkeypatch, ids):
+@pytest.mark.parametrize("failure", ["none", "missing", "extra", "wrong", "invalid", "ollama", "recover"])
+async def test_individual_coverage_and_validation(monkeypatch, failure):
     factory = Mock()
     monkeypatch.setattr(module, "chat_model", factory)
     cases = [
         Case(case_id=i, title="Mapa", products=["CBL"], url="", content=f"Step {i}")
-        for i in (1, 2)
+        for i in (1, 2, 1)
     ]
     calls = []
 
     def respond(prompt):
         calls.append(prompt.to_messages()[-1].content)
-        if ids is None:
+        if failure == "ollama":
             raise ResponseError("token repeat limit reached", -1)
-        return Report(
-            analysis=[
-                dict(
-                    test_case_id=i,
-                    similarity="Alta",
-                    coverage="Total" if i == 2 else "Parcial",
-                    covered_scenarios=["Mapa"],
-                    coverage_gaps=[],
-                    justification="Mesmo mapa",
-                )
-                for i in ids
-            ],
-            overall_coverage="Parcial",
-            conclusion="Partial",
-        )
+        data = {
+            f"case_{i}": dict(
+                similarity="Alta", coverage="Total" if i == 2 else "Parcial",
+                covered_scenarios=["Mapa"], coverage_gaps=[], justification=f"Mapa {i}",
+            )
+            for i in (2, 1)
+        }
+        if failure in ("missing", "wrong") or (failure == "recover" and len(calls) == 1):
+            del data["case_2"]
+        if failure in ("extra", "wrong"):
+            data["case_3"] = data["case_1"]
+        if failure == "invalid":
+            data["case_1"]["test_case_id"] = 2
+        return dict(data, overall_coverage="Parcial", conclusion="Partial")
 
-    factory.return_value.with_structured_output.return_value = RunnableLambda(respond)
+    structured = factory.return_value.with_structured_output
+    structured.return_value = RunnableLambda(respond)
     report = await module.ExistingTestCaseAnalyzer().analyze("ticket", cases)
-    assert len(calls) == 1
+    schema = structured.call_args.args[0].model_json_schema()
+    assert set(schema["required"]) == {"case_1", "case_2", "overall_coverage", "conclusion"}
+    assert schema["additionalProperties"] is False
+    assert len(calls) == (1 if failure in ("none", "ollama") else 2)
     assert all(s in calls[0] for s in ["Step 1", "Step 2", "CBL", "ticket"])
-    if ids == [2, 1]:
+    assert calls[0].count("Step 1") == 1
+    if len(calls) == 2:
+        assert calls[0] != calls[1]
+    if failure in ("none", "recover"):
         assert report.overall_coverage == "Total"
-        assert report.analysis[1].coverage == "Parcial"
-        assert report.analysis[1].similarity == "Alta"
+        assert [(c.test_case_id, c.justification) for c in report.analysis] == [
+            (1, "Mapa 1"), (2, "Mapa 2")
+        ]
+        assert report.analysis[0].coverage == "Parcial"
     else:
         assert not report.analysis
         assert report.overall_coverage == "Inconclusiva"

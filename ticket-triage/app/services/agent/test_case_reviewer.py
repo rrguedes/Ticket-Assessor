@@ -1,6 +1,6 @@
 """Review proposed manual cases against the original evidence."""
 
-import json
+import asyncio
 import logging
 from collections.abc import Awaitable
 
@@ -8,8 +8,9 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import ValidationError
 
-from app.schemas.test_design import CaseReview, ReviewInput, ReviewReport
+from app.schemas.test_design import CaseReview, ReviewInput, ReviewReport, agent_schema
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import fit_json
 from app.services.interfaces import AgentInterface
 
 logger = logging.getLogger(__name__)
@@ -29,8 +30,8 @@ entre testes, ações ambíguas e resultados não observáveis. Verifique limite
 exceções pertinentes, sem impor cenários fora do escopo.
 Quando houver melhoria fundamentada, devolva em revised_case o caso completo
 com as correções já aplicadas. Preserve o cenário, os detalhes válidos e os
-campos que não precisam mudar. Mantenha títulos distintos e passos consecutivos
-a partir de 1, cada um com ação e resultado observável. Não invente requisitos,
+campos que não precisam mudar. Mantenha títulos distintos e passos na ordem
+de execução, cada um com ação e resultado observável. Não invente requisitos,
 valores ou condições. Não inclua parecer, sugestões ou descrição das alterações.
 """
 
@@ -40,7 +41,7 @@ class TestCaseReviewer(AgentInterface[ReviewInput, Awaitable[ReviewReport]]):
         prompt = ChatPromptTemplate.from_messages(
             [
                 ("system", _SYSTEM_PROMPT),
-                ("human", "Retorne exatamente {count} itens em reviews.\n{input_json}"),
+                ("human", "{input_json}"),
             ]
         )
         model = chat_model(
@@ -53,7 +54,7 @@ class TestCaseReviewer(AgentInterface[ReviewInput, Awaitable[ReviewReport]]):
         count = len(cases)
         if not count:
             return ReviewReport(reviews=[])
-        schema = ReviewReport.model_json_schema()
+        schema = agent_schema(ReviewReport)
         schema["properties"]["reviews"].update(minItems=count, maxItems=count)
         schema["$defs"]["CaseReview"]["properties"]["case_number"]["enum"] = list(
             range(1, count + 1)
@@ -61,10 +62,14 @@ class TestCaseReviewer(AgentInterface[ReviewInput, Awaitable[ReviewReport]]):
         chain = prompt | model.with_structured_output(schema, method="json_schema")
         for number, case in enumerate(cases, 1):
             case["case_number"] = number
+            for step in case["steps"]:
+                del step["test_step"]
+        data = await asyncio.to_thread(
+            fit_json, model, _SYSTEM_PROMPT, payload, "evidence",
+            f"Retorne exatamente {count} itens em reviews.\n",
+        )
         try:
-            result = await chain.ainvoke(
-                {"count": len(cases), "input_json": json.dumps(payload, ensure_ascii=False)}
-            )
+            result = await chain.ainvoke({"input_json": data})
         except OutputParserException:
             logger.warning("JSON inválido na revisão de casos de teste.")
             return ReviewReport(reviews=[])
@@ -87,7 +92,7 @@ class TestCaseReviewer(AgentInterface[ReviewInput, Awaitable[ReviewReport]]):
                 logger.warning("Revisão %d sem revised_case.steps.", index + 1)
                 continue
             try:
-                reviews.append(CaseReview.model_validate(row))
+                reviews.append(CaseReview.model_validate(row, context={"agent_output": True}))
             except ValidationError as exc:
                 errors = [(e["loc"], e["type"]) for e in exc.errors(include_input=False)]
                 logger.warning("Revisão inválida no item %d: %s", index + 1, errors)

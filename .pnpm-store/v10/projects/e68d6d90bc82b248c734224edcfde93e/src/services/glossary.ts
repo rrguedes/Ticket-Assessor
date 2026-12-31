@@ -1,3 +1,4 @@
+import { apiFetch } from './http';
 export type Definition = {
   full_name: string;
   definition: string;
@@ -36,15 +37,7 @@ type GlossaryRequest =
     };
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch('/triage/glossary' + path, init);
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(
-      typeof error?.detail === 'string'
-        ? error.detail
-        : 'Não foi possível processar o glossário. Confira os dados.',
-    );
-  }
+  const response = await apiFetch('/triage/glossary' + path, 'glossary', init);
   return response.json();
 }
 export const loadGlossary = (signal: AbortSignal) =>

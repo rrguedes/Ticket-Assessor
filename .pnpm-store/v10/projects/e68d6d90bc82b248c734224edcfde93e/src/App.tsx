@@ -137,7 +137,7 @@ export default function App() {
           <img className="brandIcon" src="/static/css/wabtec.ico" alt="" />
         </Link>
         <nav>
-          <small>Workspace</small>
+          <small>TCOS QA</small>
           {main.map(renderLink)}
           <small>Base de conhecimento</small>
           {sources.map(renderLink)}

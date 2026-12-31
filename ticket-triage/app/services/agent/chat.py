@@ -3,7 +3,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from app.config import Settings, get_settings
-
+from app.services.agent.tokenization import local_encoder
 
 OLLAMA_CONTEXT = 32768
 
@@ -24,6 +24,7 @@ def chat_model(*, temperature: float = 0.1, ollama_options: dict | None = None):
             temperature=temperature,
             reasoning=reasoning,
             num_ctx=OLLAMA_CONTEXT,
+            custom_get_token_ids=local_encoder(settings),
             **{"format": "json", **(ollama_options or {})},
         )
     else:

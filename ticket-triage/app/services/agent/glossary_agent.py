@@ -6,6 +6,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.glossary import Candidate, Proposal, TermSelection
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import fit_inputs
 from app.services.glossary_service import documented_name
 from app.services.interfaces import AgentInterface
 
@@ -35,13 +36,17 @@ específicos a verbos, rótulos genéricos, identificadores de itens e nomes de 
 Não formule definições nem traduções nesta etapa."""),
             ("human", "{excerpts}"),
         ])
-        chain = prompt | chat_model(temperature=0).with_structured_output(TermSelection, method="json_schema")
-        return await chain.ainvoke({"excerpts": value})
+        model = chat_model(temperature=0)
+        inputs = await fit_inputs(model, prompt, {"excerpts": value})
+        chain = prompt | model.with_structured_output(TermSelection, method="json_schema")
+        return await chain.ainvoke(inputs)
 
 
 class GlossaryAgent(AgentInterface[Candidate, Awaitable[Proposal]]):
     async def run_agent(self, value: Candidate) -> Proposal:
         prompt = ChatPromptTemplate.from_messages([("system", _PROMPT), ("human", "{data}")])
-        chain = prompt | chat_model(temperature=0).with_structured_output(Proposal, method="json_schema")
+        model = chat_model(temperature=0)
+        chain = prompt | model.with_structured_output(Proposal, method="json_schema")
         data = value.model_dump_json(exclude={"fingerprint"})
-        return await chain.ainvoke({"data": f"documented_name: {documented_name(value)}\n{data}"})
+        inputs = {"data": f"documented_name: {documented_name(value)}\n{data}"}
+        return await chain.ainvoke(await fit_inputs(model, prompt, inputs))

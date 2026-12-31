@@ -10,7 +10,7 @@ from datetime import datetime
 from app.schemas.requirement_coverage import RequirementCoverage
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, create_model, model_validator
 
 # ── Inbound ──────────────────────────────────────────────────────────────────
 
@@ -184,8 +184,7 @@ class TestCaseExcerpt(BaseModel):
 CoverageLevel = Literal["Total", "Parcial", "Não identificada", "Inconclusiva"]
 
 
-class TestCaseComparison(BaseModel, extra="forbid", str_strip_whitespace=True):
-    test_case_id: int
+class TestCaseEvidence(BaseModel, extra="forbid", str_strip_whitespace=True):
     similarity: Literal["Alta", "Média", "Baixa"]
     coverage: CoverageLevel
     justification: str = Field(min_length=1)
@@ -193,10 +192,24 @@ class TestCaseComparison(BaseModel, extra="forbid", str_strip_whitespace=True):
     coverage_gaps: list[str]
 
 
-class TestCaseAnalysis(BaseModel, extra="forbid", str_strip_whitespace=True):
-    analysis: list[TestCaseComparison]
+class TestCaseComparison(TestCaseEvidence):
+    test_case_id: int
+
+
+class TestCoverageSummary(BaseModel, extra="forbid", str_strip_whitespace=True):
     overall_coverage: CoverageLevel
     conclusion: str = Field(min_length=1)
+
+
+def build_test_coverage_schema(keys: list[str]) -> type[TestCoverageSummary]:
+    return create_model(
+        "CaseCoverageResponse", __base__=TestCoverageSummary,
+        **{key: (TestCaseEvidence, ...) for key in keys},
+    )
+
+
+class TestCaseAnalysis(TestCoverageSummary):
+    analysis: list[TestCaseComparison]
 
     @model_validator(mode="after")
     def reconcile_coverage(self):

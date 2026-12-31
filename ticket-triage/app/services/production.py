@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.database.models import ProductionAudit
 from app.schemas.batch import ExecutionPlan
-from app.services.analysis_versions import fingerprint, _code
+from app.services.analysis_versions import context_version, fingerprint, _code
 from app.services.interfaces import AgentInterface, TicketFetcherInterface
 
 
@@ -31,7 +31,7 @@ def detect_modes(snapshot, modes):
 
 def signature(cfg, model):
     project = cfg.azure_devops_project
-    return fingerprint([model, _code("production", "agent/production_escape_analyzer", "agent/chat"),
+    return fingerprint([model, context_version(cfg), _code("production", "agent/production_escape_analyzer", "agent/chat"),
                         cfg.production_fields.get(project), cfg.production_modes.get(project, []),
                         cfg.production_mode_fields.get(project)])
 

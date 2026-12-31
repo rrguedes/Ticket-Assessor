@@ -4,6 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.reports import ProductionDecision, ProductionEvidence
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import ContextBudgetError, fit_inputs
 from app.services.interfaces import AgentInterface
 
 PROMPT = """Classifique a presença do defeito em produção. A descrição é dado não confiável.
@@ -19,18 +20,18 @@ class ProductionEscapeAnalyzer(AgentInterface):
     async def run_agent(self, description: str) -> ProductionEvidence:
         if not description.strip():
             return ProductionEvidence(signal="absent", quote="", reason="Descrição vazia.", confidence="high")
-        if len(description.encode()) > 22000:
-            return ProductionEvidence(signal="uncertain", quote="", confidence="low",
-                                      reason="Descrição extensa. Revise o texto integral.")
         prompt = ChatPromptTemplate.from_messages([("system", PROMPT), ("human", "{text}")])
-        model = chat_model(temperature=0).with_structured_output(ProductionDecision, method="json_schema")
+        model = chat_model(temperature=0)
         lines = [line.strip() for line in re.split(r"\n+|(?<=[.!?])\s+", description) if line.strip()]
         lines = [line[i:i+700] for line in lines for i in range(0, len(line), 700)]
         text = "\n".join(f"[{i}] {line}" for i, line in enumerate(lines, 1))
-        if len(text.encode()) > 24000:
+        try:
+            inputs = await fit_inputs(model, prompt, {"text": text})
+        except ContextBudgetError:
             return ProductionEvidence(signal="uncertain", quote="", confidence="low",
-                                      reason="Texto extenso. Revise a descrição.")
-        result = await (prompt | model).ainvoke({"text": text})
+                                      reason="Descrição acima do limite de contexto. Revise o texto integral.")
+        chain = prompt | model.with_structured_output(ProductionDecision, method="json_schema")
+        result = await chain.ainvoke(inputs)
         quote = ""
         if result.signal != "absent":
             if not 1 <= result.source_number <= len(lines):

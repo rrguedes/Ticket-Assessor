@@ -1,10 +1,12 @@
+import { t } from '../i18n';
+import { apiFetch } from './http';
 export type Ticket = { id: number; title: string; type: string; state: string };
 export const checks = {
-  check_requirements: 'Requisitos',
-  check_test_cases: 'Casos de teste',
-  check_existing_defects: 'Defeitos similares',
-  check_documents: 'Documentos',
-  check_scenarios: 'Cenários e rastreabilidade',
+  get check_requirements() { return t('services.requirements'); },
+  get check_test_cases() { return t('services.testCases'); },
+  get check_existing_defects() { return t('services.similarDefects'); },
+  get check_documents() { return t('services.documents'); },
+  get check_scenarios() { return t('services.scenarios'); },
 };
 export type Decision = {
   ticket_id: string;
@@ -43,7 +45,7 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch('/triage/batches' + path, {
+  const response = await apiFetch('/triage/batches' + path, 'batches', {
     signal,
     ...(body
       ? {
@@ -53,14 +55,6 @@ async function request<T>(
         }
       : {}),
   });
-  if (!response.ok) {
-    const detail = (await response.json().catch(() => null))?.detail;
-    throw Error(
-      typeof detail === 'string'
-        ? detail
-        : 'Confira os filtros e a quantidade de tickets.',
-    );
-  }
   return response.json();
 }
 export const filterOptions = (signal: AbortSignal) =>

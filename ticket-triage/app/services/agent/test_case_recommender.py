@@ -1,11 +1,13 @@
 """Recommend manual regression cases for Azure Test Plans."""
 
+import asyncio
 from collections.abc import Awaitable
 
 from langchain_core.prompts import ChatPromptTemplate
 
-from app.schemas.test_design import CaseProposals, DesignContext
+from app.schemas.test_design import CaseProposals, DesignContext, agent_schema
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import fit_json
 from app.services.interfaces import AgentInterface
 
 _SYSTEM_PROMPT = """
@@ -19,7 +21,7 @@ Proponha de zero a três casos independentes, por risco. Considere limites, exce
 cenários negativos e modos de operação apenas quando sustentados pela evidência.
 Use um objetivo por caso. Em title identifique condição e comportamento esperado.
 Em objective vincule a lacuna ao ticket. Especifique pré-condições e dados mínimos
-reproduzíveis. Em steps numere test_step a partir de 1, com uma ação imperativa
+reproduzíveis. Liste os passos em steps na ordem de execução, com uma ação imperativa
 em step_action e um resultado observável e verificável em step_expected.
 Diferencie comportamento esperado da falha relatada. Não invente regras, valores,
 IDs, telas ou resultados. Registre dúvidas em clarification_questions e omita
@@ -37,6 +39,7 @@ class TestCaseRecommender(AgentInterface[DesignContext, Awaitable[CaseProposals]
             temperature=0.2,
             ollama_options={"repeat_penalty": 1.15, "repeat_last_n": 128, "num_predict": 3072},
         )
-        chain = prompt | model.with_structured_output(CaseProposals, method="json_schema")
-        result = await chain.ainvoke({"context": value.model_dump_json()})
-        return CaseProposals.model_validate(result)
+        chain = prompt | model.with_structured_output(agent_schema(CaseProposals), method="json_schema")
+        data = await asyncio.to_thread(fit_json, model, _SYSTEM_PROMPT, value.model_dump(mode="json"), "evidence")
+        result = await chain.ainvoke({"context": data})
+        return CaseProposals.model_validate(result, context={"agent_output": True})

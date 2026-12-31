@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { apiFetch } from './http';
 import type {
   Check,
   ReviewedProposals,
@@ -13,33 +15,32 @@ export async function proposeRequirements(
   id: number,
   signal: AbortSignal,
 ): Promise<RequirementReport> {
-  const response = await fetch(
+  const response = await apiFetch(
     base + 'evaluations/' + id + '/requirement-proposals',
+    'proposeRequirements',
     {
       method: 'POST',
       signal,
     },
   );
-  if (!response.ok) throw Error('Falha ao gerar ou revisar requisitos.');
   return response.json();
 }
 export async function proposeCases(
   id: number,
   signal: AbortSignal,
 ): Promise<ReviewedProposals> {
-  const response = await fetch(
+  const response = await apiFetch(
     base + 'evaluations/' + id + '/test-case-proposals',
+    'proposeCases',
     {
       method: 'POST',
       signal,
     },
   );
-  if (!response.ok) throw Error('Falha ao gerar ou revisar os casos de teste.');
   return response.json();
 }
 async function read<T>(path: string): Promise<T> {
-  const res = await fetch(base + path);
-  if (!res.ok) throw Error('Falha ao carregar dados. Tente novamente.');
+  const res = await apiFetch(base + path, 'read');
   return res.json();
 }
 export const overview = () => read<Overview>('overview');
@@ -75,15 +76,12 @@ export async function evaluate(
   onEvent: (e: StreamEvent) => void,
   incremental = false,
 ) {
-  const health = await fetch('/triage/healthz', { signal, cache: 'no-store' });
-  if (!health.ok) throw Error('Não foi possível verificar a versão da API.');
+  const health = await apiFetch('/triage/healthz', 'health', { signal, cache: 'no-store' });
   const { quality_version } = await health.json();
   if (!quality_version?.startsWith('quality-v2-')) {
-    throw Error(
-      'Versão da API incompatível. Reinicie o FastAPI e atualize a página antes de avaliar.',
-    );
+    throw Error(t('services.version'));
   }
-  const res = await fetch(base + 'evaluate/stream', {
+  const res = await apiFetch(base + 'evaluate/stream', 'evaluate', {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
@@ -100,12 +98,11 @@ export async function evaluate(
       ),
     }),
   });
-  if (!res.ok || !res.body)
-    throw Error('Não foi possível iniciar a avaliação.');
+  if (!res.body) throw Error(t('services.evaluate'));
   for await (const e of events(res.body)) {
     if (e.type === 'error') throw Error(e.data);
     if (e.type === 'result') return e.data;
     onEvent(e);
   }
-  throw Error('A conexão foi encerrada antes do resultado.');
+  throw Error(t('services.interrupted'));
 }

@@ -6,6 +6,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.schemas.ticket import DefectAnalysis
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import ContextBudgetError, fit_inputs
 from app.services.interfaces import DefectAnalyzerInterface
 
 
@@ -73,7 +74,10 @@ class ExistingDefectAnalyzer(DefectAnalyzerInterface):
         for retry in ("", "Refaça a análise. Use todos os IDs obrigatórios uma única vez, "
                           "inclusive para similaridade baixa. Não inclua nenhum outro ID."):
             try:
-                result = await chain.ainvoke({**inputs, "retry": retry})
+                prepared = await fit_inputs(model, prompt, {**inputs, "retry": retry}, "ticket")
+                result = await chain.ainvoke(prepared)
+            except ContextBudgetError:
+                return None
             except (ValidationError, OutputParserException):
                 continue
             if result is not None and sorted(item.defect_id for item in result.analysis) == expected:

@@ -18,7 +18,7 @@ from app.services.interfaces import (
 from app.services.ticket_service import TicketTriageService
 
 logger = logging.getLogger(__name__)
-PROMPT_VERSION = "scenarios-v1"
+PROMPT_VERSION = "scenarios-v2"
 TEST_LEVELS = {
     "Total": "covered", "Parcial": "partially_covered",
     "Não identificada": "not_covered", "Inconclusiva": "inconclusive",

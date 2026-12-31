@@ -1,3 +1,4 @@
+import { apiFetch } from './http';
 export type Source =
   'requirements' | 'tests' | 'defects' | 'documents' | 'glossary';
 export type Mode = 'full' | 'incremental';
@@ -52,15 +53,7 @@ export type Job = {
 };
 
 async function request<T>(path: string, options: RequestInit): Promise<T> {
-  const r = await fetch('/triage/knowledge' + path, options);
-  if (!r.ok) {
-    const data = await r.json().catch(() => null);
-    throw Error(
-      typeof data?.detail === 'string'
-        ? data.detail
-        : 'Não foi possível concluir a operação. Confira as configurações.',
-    );
-  }
+  const r = await apiFetch('/triage/knowledge' + path, 'knowledge', options);
   return r.status === 204 ? (undefined as T) : r.json();
 }
 function json(method: string, data: unknown) {

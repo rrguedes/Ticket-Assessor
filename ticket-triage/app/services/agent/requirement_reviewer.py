@@ -24,4 +24,4 @@ itens sem alterações. Não apresente parecer ou lista de melhorias.
 
 class RequirementReviewer(AgentInterface[RequirementReviewInput, Awaitable[RequirementSet]]):
     async def run_agent(self, value: RequirementReviewInput) -> RequirementSet:
-        return await generate_requirements(_SYSTEM_PROMPT, value.model_dump_json(), value.context)
+        return await generate_requirements(_SYSTEM_PROMPT, value.model_dump(mode="json"), value.context)

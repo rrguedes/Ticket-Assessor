@@ -1,3 +1,4 @@
+import { apiFetch } from './http';
 import type { Evaluation, TestCaseAnalysis } from '../types';
 
 type Requirements = NonNullable<Evaluation['requirement_coverage']>;
@@ -53,8 +54,7 @@ type Benchmark = Version & {
 };
 
 async function request<T>(path: string, options: RequestInit): Promise<T> {
-  const response = await fetch('/triage/tickets/' + path, options);
-  if (!response.ok) throw Error('Falha na consulta de cenários.');
+  const response = await apiFetch('/triage/tickets/' + path, 'readScenarios', options);
   return response.json();
 }
 const path = (id: number) => 'evaluations/' + id + '/scenarios';

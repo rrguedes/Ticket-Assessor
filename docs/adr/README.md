@@ -42,3 +42,14 @@ A data indica quando o registro foi escrito. Os registros retrospectivos descrev
 | [ADR-0025](0025-gap-priority.md) | Ordenar lacunas por regras determinísticas | Aceito |
 | [ADR-0026](0026-report-export.md) | Exportar a mesma seleção em CSV e Excel | Aceito |
 | [ADR-0027](0027-defect-retry.md) | Isolar falhas na validação dos defeitos comparados | Aceito |
+| [ADR-0028](0028-model-aware-tokenization.md) | Contagem de tokens compatível com o modelo de IA | Aceito |
+| [ADR-0029](0029-duplicate-requirements.md) | Tratar propostas de requisitos repetidas | Aceito |
+| [ADR-0030](0030-test-case-keys.md) | Vincular a análise aos casos consultados | Aceito |
+| [ADR-0031](0031-step-numbering.md) | Numerar passos de teste em Python | Aceito |
+| [ADR-0032](0032-log-compaction.md) | Compactar eventos repetitivos no resumo | Aceito |
+| [ADR-0033](0033-proposal-context.md) | Compartilhar o orçamento de contexto entre resumo e propostas | Aceito |
+| [ADR-0034](0034-absent-evidence.md) | Normalizar declarações de ausência na avaliação | Aceito |
+| [ADR-0035](0035-scenario-context.md) | Limitar o contexto da separação de cenários | Aceito |
+| [ADR-0036](0036-agent-context.md) | Verificar o contexto nas demais inferências | Aceito |
+| [ADR-0037](0037-frontend-i18n.md) | Internacionalizar a interface React | Proposto |
+| [ADR-0038](0038-backend-i18n.md) | Localizar mensagens e exportações da API | Proposto |

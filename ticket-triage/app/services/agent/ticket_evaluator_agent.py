@@ -7,12 +7,13 @@ from contextlib import aclosing
 from hashlib import sha256
 
 from langchain_core.prompts import ChatPromptTemplate
-from pydantic import ValidationError
+from langchain_core.runnables import RunnableLambda
 from pydantic_core import from_json
 
 from app.config import get_settings
 from app.schemas.ticket import AIEvaluationResult, QualityAssessment, QualityAudit
 from app.services.agent.chat import chat_model, chat_model_name
+from app.services.agent.context_budget import fit_inputs
 from app.services.interfaces import StreamingEvaluatorInterface
 
 _SYSTEM_PROMPT = """
@@ -67,6 +68,35 @@ _TOPICS = {
     "condition": r"condição de aceite|pré-condição",
     "observable": r"resultado observável|resultado verificável",
 }
+
+
+_ABSENCE_TOPICS = {
+    "evidence": r"passos de reprodução|evidências?",
+    "condition": r"condições de aceite|condição de aceite|critérios? de (?:aceite|aceitação)",
+    "observable": r"resultado (?:observável|verificável)|resultados (?:observáveis|verificáveis)"
+                  r"|critérios? de (?:aceite|aceitação)",
+}
+
+
+def _parse_assessment(content: str) -> QualityAssessment:
+    payload = from_json(content)
+    findings = payload.get("findings") if isinstance(payload, dict) else None
+    if isinstance(findings, dict):
+        for key, topic in _ABSENCE_TOPICS.items():
+            finding = findings.get(key)
+            if not isinstance(finding, dict) or finding.get("status") != "absent":
+                continue
+            evidence = finding.get("evidence")
+            if not isinstance(evidence, str):
+                continue
+            text = " ".join(evidence.casefold().split())
+            if re.fullmatch(
+                rf"(?:não há|sem|ausência de) (?:{topic})"
+                r"(?: explícit[oa]s?)?(?: no (?:campo original|ticket))?\.?",
+                text,
+            ):
+                finding["evidence"] = None
+    return QualityAssessment.model_validate(payload)
 
 
 _NON_ASSERTION = re.compile(
@@ -153,13 +183,18 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
             temperature=0,
             ollama_options={"seed": 42, "format": QualityAssessment.model_json_schema()},
         )
+        output = model
         if not get_settings().use_local_models:
-            model = model.bind(response_format={
+            output = model.bind(response_format={
                 "type": "json_schema",
                 "json_schema": {"name": "quality", "strict": True,
                                 "schema": QualityAssessment.model_json_schema()},
             })
-        return prompt | model
+
+        async def prepare(inputs):
+            return await fit_inputs(model, prompt, inputs, "original_fields", "ticket")
+
+        return RunnableLambda(prepare) | prompt | output
 
     async def run_agent(
         self, ticket_text: str, *, ticket_type: str | None = None, has_acceptance: bool = False,
@@ -198,8 +233,8 @@ class TicketEvaluatorAgent(StreamingEvaluatorInterface):
                         feedback = preview
                         yield feedback
             try:
-                assessment = QualityAssessment.model_validate_json(content)
-            except ValidationError:
+                assessment = _parse_assessment(content)
+            except ValueError:
                 reason = "Formato ou evidência inválida."
             else:
                 reason = _consistency_issue(assessment)

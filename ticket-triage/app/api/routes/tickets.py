@@ -46,6 +46,7 @@ from app.services.agent.test_case_recommender import TestCaseRecommender
 from app.services.agent.test_case_reviewer import TestCaseReviewer
 from app.services.agent.existing_defect_analyzer import ExistingDefectAnalyzer
 from app.services.agent.existing_test_case_analyzer import ExistingTestCaseAnalyzer
+from app.services.agent.context_budget import ContextBudgetError
 from app.services.agent.rag.requirement_index import WorkItemRequirementRetriever
 from app.services.agent.requirement_coverage_analyzer import RequirementCoverageAnalyzer
 from app.services.agent.rag.document_sync import published_documents
@@ -155,6 +156,8 @@ async def evaluate_ticket(
                 "completa antes de consultar defeitos existentes."
             ),
         )
+    except ContextBudgetError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except InconsistentEvaluationError as exc:
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
@@ -192,7 +195,7 @@ async def stream_ticket_evaluation(form: EvaluateTicketRequest) -> StreamingResp
                         yield json.dumps({"type": event_type, "data": data}) + "\n"
         except Exception as exc:
             logger.exception("Ticket evaluation stream failed")
-            if isinstance(exc, InconsistentEvaluationError):
+            if isinstance(exc, (InconsistentEvaluationError, ContextBudgetError)):
                 message = str(exc)
             elif isinstance(exc, DefectIndexNotReadyError):
                 message = (
@@ -249,6 +252,8 @@ async def analyze_scenarios(
     await run_in_threadpool(db.rollback)
     try:
         report = await service.analyze(evaluation)
+    except ContextBudgetError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except (ValueError, OutputParserException, ResponseError, APIError, httpx.HTTPError, OSError) as exc:
         logger.warning("Scenario analysis failed: %s", type(exc).__name__)
         raise HTTPException(502, "Não foi possível analisar os cenários. Verifique o ticket e os índices.") from exc
@@ -286,6 +291,8 @@ async def propose_requirements(
 ) -> RequirementReport:
     try:
         result = await service.recommend(evaluation_id)
+    except ContextBudgetError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except (ValueError, OutputParserException, ResponseError, APIError, httpx.RequestError) as exc:
         logger.warning("Falha ao propor requisitos: %s", type(exc).__name__)
         raise HTTPException(502, "Falha ao gerar ou revisar requisitos.") from exc
@@ -308,6 +315,8 @@ async def propose_test_cases(
 ) -> ReviewedProposals:
     try:
         result = await service.recommend(evaluation_id)
+    except ContextBudgetError as exc:
+        raise HTTPException(422, str(exc)) from exc
     except (ValueError, OutputParserException, ResponseError, APIError, httpx.RequestError) as exc:
         logger.warning("Falha ao propor casos de teste: %s", type(exc).__name__)
         raise HTTPException(502, "Falha ao gerar ou revisar casos de teste.") from exc

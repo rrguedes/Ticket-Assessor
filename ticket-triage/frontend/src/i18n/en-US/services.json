@@ -1,0 +1,20 @@
+{
+  "requirements": "Requirements",
+  "testCases": "Test cases",
+  "similarDefects": "Similar defects",
+  "documents": "Documents",
+  "scenarios": "Scenarios and traceability",
+  "proposeRequirements": "Could not generate or review requirements.",
+  "proposeCases": "Could not generate or review test cases.",
+  "read": "Could not load data. Try again.",
+  "health": "Could not verify the API version.",
+  "version": "Incompatible API version. Restart FastAPI and refresh the page before evaluating.",
+  "evaluate": "Could not start the evaluation.",
+  "interrupted": "The connection closed before the result arrived.",
+  "batches": "Check the filters and the number of tickets.",
+  "glossary": "Could not process the glossary. Check your entries.",
+  "knowledge": "Could not complete the operation. Check your settings.",
+  "reports": "Could not complete the operation. Check the batch and filters.",
+  "filename": "report",
+  "readScenarios": "Could not load scenarios."
+}

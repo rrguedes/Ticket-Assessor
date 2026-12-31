@@ -35,8 +35,16 @@
 - Use sempre o inglês para os identificadores em todo o projeto,
   incluindo nomes de classes, interfaces, funções, métodos, variáveis,
   parâmetros, constantes, atributos, módulos e chaves de JSON.
-- Mensagens, textos da interface, logs, saídas de `print` e demais
-  strings literais que não sejam identificadores podem ser em português.
+- Toda funcionalidade nova ou alterada deve oferecer textos de interface,
+  mensagens da API e exportações em `pt-BR` e `en-US`. Use os catálogos de
+  tradução e teste a paridade das chaves e dos parâmetros. Inclua textos
+  acessíveis, erros e estados vazios. Logs internos podem ser em português.
+- Envie `Accept-Language` nas chamadas à API, inclusive no streaming e nos
+  downloads. Use português como padrão quando o idioma não for suportado.
+  Formate datas e números conforme a preferência do usuário.
+- Separe identificadores de rótulos traduzidos. Preserve os contratos e
+  valores históricos, o conteúdo original das fontes e as citações.
+  Mudar o idioma da interface não deve disparar uma nova avaliação.
 
 ## Arquitetura
 
@@ -49,6 +57,13 @@
 ## Backend
 Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
 
+- Toda inferência com modelos de linguagem deve usar o controle de contexto
+  compartilhado em `app/services/agent/context_budget.py` ou uma estratégia
+  especializada documentada em ADR. Considere o prompt final, evidências,
+  glossário, instruções de nova tentativa e reserva de resposta. Use o
+  tokenizador compatível quando disponível. Limites fixos de caracteres ou
+  bytes, isoladamente, não substituem essa medição. Teste entradas acima
+  do orçamento e a preservação das referências.
 - Defina modelos ORM exclusivamente em app/database/models.py.
 - Utilize o padrão declarativo do SQLAlchemy.
 - Centralize schemas Pydantic em app/schemas.

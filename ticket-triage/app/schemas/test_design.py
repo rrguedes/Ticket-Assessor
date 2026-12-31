@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, model_validator
 
 from app.schemas.ticket import TestCaseAnalysis
 
@@ -28,11 +28,32 @@ class ManualStep(DesignOutput):
     step_expected: Text
 
 
+def agent_schema(output: type[DesignOutput]) -> dict:
+    schema = output.model_json_schema()
+    step = schema["$defs"]["ManualStep"]
+    del step["properties"]["test_step"]
+    step["required"].remove("test_step")
+    return schema
+
+
 class ProposedCase(DesignOutput):
     title: Text
     objective: Text
     preconditions: list[Text]
     steps: list[ManualStep] = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def number_agent_steps(cls, data, info: ValidationInfo):
+        if not (info.context or {}).get("agent_output") or not isinstance(data, dict):
+            return data
+        steps = data.get("steps")
+        if not isinstance(steps, list):
+            return data
+        return {**data, "steps": [
+            {**step, "test_step": index} if isinstance(step, dict) else step
+            for index, step in enumerate(steps, 1)
+        ]}
 
     @model_validator(mode="after")
     def check_sequence(self):

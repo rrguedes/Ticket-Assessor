@@ -1,5 +1,6 @@
 ﻿"""Exercise the evaluator through its real prompt with a local model double."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -150,6 +151,52 @@ async def test_inconsistent_feedback_retries_once(monkeypatch, recovery):
             await agent.run_agent("Ticket do BOS")
     assert len(attempts) == 2
     assert "Feedback" in attempts[1]
+
+
+@pytest.mark.parametrize("key,text", [
+    ("condition", "Não há critérios de aceitação explícitos no campo original."),
+    ("observable", "Ausência de resultado observável."),
+    ("evidence", " SEM   PASSOS DE REPRODUÇÃO "),
+])
+async def test_absence_explanation_needs_no_retry(monkeypatch, key, text):
+    agent = TicketEvaluatorAgent()
+    payload = assessment(**{key: None}).model_dump()
+    payload["findings"][key]["evidence"] = text
+    with pytest.raises(ValidationError):
+        QualityAssessment.model_validate(payload)
+    attempts = []
+
+    async def chunks(inputs):
+        attempts.append(inputs["retry"])
+        yield AIMessage(content=json.dumps(payload))
+
+    monkeypatch.setattr(agent, "_generate_chain", lambda: Mock(astream=chunks))
+    result = await agent.run_agent("Ticket", has_acceptance=True)
+    assert attempts == [""]
+    assert result.score == 9
+    assert getattr(result.quality_audit.findings, key).evidence is None
+
+
+@pytest.mark.parametrize("text", [
+    "Não há critérios de aceitação explícitos no campo original. O comando deve falhar.",
+    "Sem evidências.",
+    "A licença deve estar ativa.",
+    "Não há critérios de aceite claros.",
+])
+async def test_ambiguous_absence_still_retries(monkeypatch, text):
+    agent = TicketEvaluatorAgent()
+    payload = assessment(condition=None).model_dump()
+    payload["findings"]["condition"]["evidence"] = text
+    attempts = []
+
+    async def chunks(inputs):
+        attempts.append(inputs["retry"])
+        yield AIMessage(content=json.dumps(payload))
+
+    monkeypatch.setattr(agent, "_generate_chain", lambda: Mock(astream=chunks))
+    with pytest.raises(ticket_evaluator_agent.InconsistentEvaluationError):
+        await agent.run_agent("Ticket")
+    assert len(attempts) == 2
 
 
 async def test_zero_needs_two_consistent_assessments(monkeypatch):

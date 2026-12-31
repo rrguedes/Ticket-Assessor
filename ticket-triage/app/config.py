@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     use_local_models: bool
     local_models_base_url: str
     local_model_name: str
+    local_tokenizers: dict[str, dict[str, str]] = {
+        "qwen3.5:4b": {
+            "path": "app/tokenizers/qwen3.5-4b.json",
+            "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+        },
+    }
     debug_mode: bool = False
     summary_images_enabled: bool = False
     embedding_model: str = "text-embedding-3-large"

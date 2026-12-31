@@ -112,6 +112,42 @@ async def test_model_can_only_cite_available_sources(monkeypatch, draft):
     model.with_structured_output.assert_called_once()
 
 
+@pytest.mark.parametrize("conflict,persistent", [(False, False), (True, False), (True, True)])
+async def test_duplicate_proposals(monkeypatch, draft, conflict, persistent):
+    original = draft.model_dump()
+    duplicate = {**original, "statement": f" {draft.statement.upper()} "}
+    if conflict:
+        duplicate["safety"] = "Não"
+    other = {**original, "statement": "O mapa deve indicar a perda de conexão."}
+    prompts = []
+
+    def respond(prompt):
+        prompts.append(prompt.to_string())
+        items = [original, duplicate, other] if len(prompts) == 1 or persistent else [original, other]
+        return {"requirements": items, "clarification_questions": ["Qual é o prazo?"]}
+
+    model = Mock()
+    model.with_structured_output.return_value = RunnableLambda(respond)
+    monkeypatch.setattr(requirement_recommender, "chat_model", Mock(return_value=model))
+    agent = requirement_recommender.RequirementRecommender()
+    context = RequirementContext(sources={"title": "Mapa"})
+    if persistent:
+        with pytest.raises(ValueError, match="divergentes"):
+            await agent.run_agent(context)
+    else:
+        result = await agent.run_agent(context)
+        assert result.requirements == [draft, RequirementDraft.model_validate(other)]
+        assert result.clarification_questions == ["Qual é o prazo?"]
+    assert len(prompts) == (2 if conflict else 1)
+    if conflict:
+        assert "dados divergentes" in prompts[1]
+
+
+def test_final_set_still_rejects_duplicates(draft):
+    with pytest.raises(ValidationError, match="repetidos"):
+        RequirementSet(requirements=[draft, draft], clarification_questions=[])
+
+
 def test_questions_required_for_empty_result():
     with pytest.raises(ValidationError):
         RequirementSet(requirements=[], clarification_questions=[])

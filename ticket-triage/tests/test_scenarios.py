@@ -17,7 +17,8 @@ from app.schemas.requirement_coverage import RequirementCoverage
 from app.schemas.scenario import ScenarioList, ScenarioReferences, ScenarioReview
 from app.schemas.ticket import TestCaseAnalysis as CaseAnalysis
 from app.services.agent.rag.hybrid import HybridRanker
-from app.services.agent.scenario_splitter import ScenarioSplitter
+from app.services.agent.context_budget import ContextBudgetError
+from app.services.agent.scenario_splitter import PROMPT, ScenarioSplitter
 from app.services.azure_devops import AzureDevOpsTicketFetcher
 from app.services.scenario_benchmark import benchmark, metrics
 from app.services.scenario_service import ScenarioService, trace_pairs
@@ -34,6 +35,39 @@ def test_lexical_rescue_and_cache_refresh():
         matches = ranker.rank(name, store, 2, "ERR-42", [({"case_id": 1}, "normal", .1)], "case_id", 2)
         assert [m[0]["case_id"] for m in matches] == [2, 1]
     assert store.get.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_splitter_budgets_numbered_sources_and_glossary(monkeypatch):
+    factory = MagicMock()
+    model = factory.return_value
+    model.num_ctx = 8192 + len(PROMPT) + 1000
+    monkeypatch.setattr("app.services.agent.scenario_splitter.chat_model", factory)
+    monkeypatch.setattr("app.services.agent.context_budget.text_counter", lambda _: len)
+    vocabulary = MagicMock()
+    glossary = "\n\n" + "G" * 200
+    vocabulary.context.return_value = glossary
+    logs = "".join(f"12:00:01.{i} SYS event {i}\n" for i in range(100))
+    original = "Ticket\n" + logs + "Block command."
+    calls = []
+
+    def respond(prompt):
+        message = prompt.messages[-1].content
+        calls.append(message)
+        assert message.endswith(glossary) and len(message) <= 1000
+        lines = message.removesuffix(glossary).splitlines()
+        assert any("omitido" in line for line in lines)
+        assert all("] [" not in line for line in lines)
+        number = int(lines[-1].split("]")[0][1:])
+        return ScenarioReferences(scenarios=[dict(behavior="Block command", source_number=number)])
+
+    model.with_structured_output.return_value = RunnableLambda(respond)
+    splitter = ScenarioSplitter(vocabulary)
+    result = await splitter.run_agent(original)
+    assert result.scenarios[0].source == "Block command."
+    with pytest.raises(ContextBudgetError):
+        await splitter.run_agent("A" * 810)
+    assert len(calls) == 1
 
 
 @pytest.mark.asyncio

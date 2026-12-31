@@ -39,6 +39,17 @@ def proposals():
     )
 
 
+def test_only_agent_outputs_restart_numbering_per_case():
+    payload = proposals().model_dump()
+    case = payload["cases"][0]
+    case["steps"][0]["test_step"] = 7
+    payload["cases"].append({**case, "title": "Outro cenário"})
+    result = CaseProposals.model_validate(payload, context={"agent_output": True})
+    assert [item.steps[0].test_step for item in result.cases] == [1, 1]
+    with pytest.raises(ValidationError, match="consecutivos"):
+        CaseProposals.model_validate(payload)
+
+
 async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch):
     repository = mock_repository()
     repository.get_evaluation.return_value = saved_evaluation
@@ -47,10 +58,17 @@ async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch)
     def respond(prompt):
         inputs.append(prompt.messages[1].content)
         if len(inputs) == 1:
-            return proposals()
+            proposal = proposals().model_dump()
+            steps = proposal["cases"][0]["steps"]
+            del steps[0]["test_step"]
+            steps.append(dict(step_action="Verificar sessão", step_expected="Sessão encerrada"))
+            return proposal
         revised = proposals().cases[0]
         revised.steps[0].step_expected = "A sessão permanece encerrada."
-        return ReviewReport(reviews=[dict(case_number=1, revised_case=revised)]).model_dump()
+        row = revised.model_dump()
+        row["steps"][0]["test_step"] = 4
+        row["steps"].append(dict(step_action="Consultar log", step_expected="Falha registrada"))
+        return {"reviews": [dict(case_number=1, revised_case=row)]}
 
     model = Mock()
     model.with_structured_output.return_value = RunnableLambda(respond)
@@ -61,6 +79,12 @@ async def test_agents_share_evidence_and_proposal(saved_evaluation, monkeypatch)
     )
     result = await service.recommend(saved_evaluation.id)
     assert len(inputs) == 2
+    assert "test_step" not in inputs[1]
+    for call in model.with_structured_output.call_args_list:
+        assert "test_step" not in str(call.args[0])
+    assert [(step.test_step, step.step_action) for step in result.proposals.cases[0].steps] == [
+        (1, "Enviar senha inválida"), (2, "Consultar log")
+    ]
     assert all(saved_evaluation.ticket_title in text for text in inputs)
     assert "Recusar senha inválida" in inputs[1]
     assert '"case_number": 1' in inputs[1]
@@ -125,7 +149,7 @@ async def test_partial_invalid_review_and_failed_retry(saved_evaluation, monkeyp
     revised = draft.cases[0].model_dump()
     revised["title"] = "Recusar credenciais inválidas"
     invalid = second.model_dump()
-    invalid["steps"][0]["test_step"] = 2
+    invalid["steps"][0]["step_expected"] = ""
     prompts = []
 
     def respond(prompt):

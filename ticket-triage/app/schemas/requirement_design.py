@@ -33,10 +33,21 @@ class RequirementDraft(BaseModel, extra="forbid"):
     implementation_risk: Text | None
 
 
-class RequirementSet(BaseModel, extra="forbid"):
+class RequirementCandidates(BaseModel, extra="forbid"):
     requirements: list[RequirementDraft] = Field(max_length=3)
     clarification_questions: list[Text]
 
+    def unique_requirements(self) -> list[RequirementDraft] | None:
+        """Return None if matching statements disagree on any other field."""
+        unique: dict[str, RequirementDraft] = {}
+        for item in self.requirements:
+            first = unique.setdefault(item.statement.casefold(), item)
+            if first != item and first != item.model_copy(update={"statement": first.statement}):
+                return None
+        return list(unique.values())
+
+
+class RequirementSet(RequirementCandidates):
     @model_validator(mode="after")
     def check_set(self):
         statements = {item.statement.casefold() for item in self.requirements}

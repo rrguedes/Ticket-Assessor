@@ -1,0 +1,20 @@
+{
+  "requirements": "Requisitos",
+  "testCases": "Casos de teste",
+  "similarDefects": "Defeitos similares",
+  "documents": "Documentos",
+  "scenarios": "Cenários e rastreabilidade",
+  "proposeRequirements": "Falha ao gerar ou revisar requisitos.",
+  "proposeCases": "Falha ao gerar ou revisar os casos de teste.",
+  "read": "Falha ao carregar dados. Tente novamente.",
+  "health": "Não foi possível verificar a versão da API.",
+  "version": "Versão da API incompatível. Reinicie o FastAPI e atualize a página antes de avaliar.",
+  "evaluate": "Não foi possível iniciar a avaliação.",
+  "interrupted": "A conexão foi encerrada antes do resultado.",
+  "batches": "Confira os filtros e a quantidade de tickets.",
+  "glossary": "Não foi possível processar o glossário. Confira os dados.",
+  "knowledge": "Não foi possível concluir a operação. Confira as configurações.",
+  "reports": "Não foi possível concluir a operação. Confira o lote e os filtros.",
+  "filename": "relatorio",
+  "readScenarios": "Falha na consulta de cenários."
+}

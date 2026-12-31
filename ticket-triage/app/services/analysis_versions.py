@@ -9,6 +9,7 @@ import httpx
 from app.services.agent.chat import chat_model_name
 from app.services.agent.rag.document_sync import published_documents
 from app.services.agent.rag.requirement_index import load_source
+from app.services.agent.tokenization import local_encoder
 
 
 def fingerprint(value):
@@ -79,6 +80,14 @@ AGENTS = {
 }
 
 
+def context_version(cfg):
+    encoding = "native"
+    if getattr(cfg, "use_local_models", False):
+        encoding = (cfg.local_tokenizers[cfg.local_model_name]["sha256"]
+                    if local_encoder(cfg) else "bytes")
+    return fingerprint([_code("agent/tokenization", "agent/context_budget", "log_compaction"), encoding])
+
+
 def versions(cfg, glossary, model, checks):
     result = {}
     shared = _code("ticket_service", "glossary_service", "agent/chat", "azure_devops")
@@ -86,8 +95,10 @@ def versions(cfg, glossary, model, checks):
         deps = {"pipeline": shared, "glossary": glossary, "agent": _code(AGENTS[check])}
         if check != "documents":
             deps["model"] = model
+            deps["context"] = context_version(cfg)
         if check in ("quality", "test_cases", "existing_defects"):
-            deps.update(summary=_code("agent/ticket_summarizer_agent"), images=cfg.summary_images_enabled)
+            deps.update(summary=_code("agent/ticket_summarizer_agent"),
+                        images=cfg.summary_images_enabled)
         if check == "scenarios":
             sources = versions(cfg, glossary, None, ["requirements", "test_cases"])
             deps.update(logic=_code("scenario_service"),

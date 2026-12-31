@@ -1,11 +1,13 @@
 """Requirement drafting guided by INCOSE Guide to Writing Requirements v4."""
 
+import asyncio
 from collections.abc import Awaitable
 
 from langchain_core.prompts import ChatPromptTemplate
 
-from app.schemas.requirement_design import RequirementContext, RequirementSet
+from app.schemas.requirement_design import RequirementCandidates, RequirementContext, RequirementSet
 from app.services.agent.chat import chat_model
+from app.services.agent.context_budget import fit_json
 from app.services.interfaces import AgentInterface
 
 _WRITING_RULES = """
@@ -145,13 +147,15 @@ _SYSTEM_PROMPT = "Você é engenheiro de requisitos ferroviários. Proponha requ
 
 
 async def generate_requirements(
-    system_prompt: str, data: str, context: RequirementContext
+    system_prompt: str, payload: dict, context: RequirementContext
 ) -> RequirementSet:
     if not context.sources:
         return RequirementSet(requirements=[], clarification_questions=[
             "Qual é o comportamento esperado e em que condição ele se aplica?"
         ])
-    prompt = ChatPromptTemplate.from_messages([("system", system_prompt), ("human", "{data}")])
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", system_prompt + "{correction}"), ("human", "{data}")
+    ])
     model = chat_model(
         temperature=0,
         ollama_options={"seed": 42, "num_predict": 4096, "repeat_penalty": 1.1},
@@ -163,9 +167,23 @@ async def generate_requirements(
     ]
     properties["source_ids"]["items"]["enum"] = list(context.sources)
     chain = prompt | model.with_structured_output(schema, method="json_schema")
-    return RequirementSet.model_validate(await chain.ainvoke({"data": data}))
+    retry_instruction = (
+        "\nA resposta anterior repetiu enunciados com dados divergentes. "
+        "Retorne apenas uma proposta por obrigação, mesmo que os títulos sejam diferentes. "
+        "Se as fontes não resolverem o conflito, omita a proposta e faça uma pergunta."
+    )
+    for correction in ("", retry_instruction):
+        data = await asyncio.to_thread(fit_json, model, system_prompt + correction, payload, "sources")
+        response = await chain.ainvoke({"data": data, "correction": correction})
+        candidates = RequirementCandidates.model_validate(response)
+        unique = candidates.unique_requirements()
+        if unique is not None:
+            return RequirementSet(
+                requirements=unique, clarification_questions=candidates.clarification_questions
+            )
+    raise ValueError("A IA repetiu requisitos com dados divergentes após a nova tentativa.")
 
 
 class RequirementRecommender(AgentInterface[RequirementContext, Awaitable[RequirementSet]]):
     async def run_agent(self, value: RequirementContext) -> RequirementSet:
-        return await generate_requirements(_SYSTEM_PROMPT, value.model_dump_json(), value)
+        return await generate_requirements(_SYSTEM_PROMPT, value.model_dump(mode="json"), value)

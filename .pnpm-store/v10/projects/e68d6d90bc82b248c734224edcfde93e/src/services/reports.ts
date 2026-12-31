@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { apiFetch } from './http';
 export type Filters = {
   dataset: 'evaluation' | 'production';
   perspective: string;
@@ -18,17 +20,12 @@ export type Report = {
   tables: Record<string, DataRow[]>;
 };
 async function request(path: string, body: unknown, signal?: AbortSignal) {
-  const res = await fetch('/triage/reports' + path, {
+  return apiFetch('/triage/reports' + path, 'reports', {
     method: path.startsWith('/production/') ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok)
-    throw Error(
-      'Não foi possível concluir a operação. Confira o lote e os filtros.',
-    );
-  return res;
 }
 export async function readReport(
   filters: Filters,
@@ -53,10 +50,11 @@ export async function download({
   filters: Filters;
   kind: string;
 }) {
+  const filename = t('services.filename') + '.' + kind;
   const file = await (await request('/export/' + kind, filters)).blob();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
-  a.download = 'relatorio.' + kind;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
