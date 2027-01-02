@@ -1,126 +1,75 @@
-# Diretrizes de desenvolvimento
+# Governança de desenvolvimento
 
-## Regras fundamentais
+## Princípios
+- Priorize correção, simplicidade, legibilidade, manutenção e consistência com a arquitetura existente. A velocidade de implementação não deve exceder a capacidade de revisão humana.
+- Analise implementações semelhantes e reutilize componentes, abstrações e utilitários existentes. Aplique SOLID, KISS, DRY e YAGNI pragmaticamente.
+- Não invente requisitos, introduza padrões arquiteturais ou expanda o escopo sem aprovação. Registre problemas não relacionados separadamente.
+- Evite abstrações prematuras, wrappers sem responsabilidade relevante, fragmentação excessiva de métodos e código verboso. Não sacrifique legibilidade para reduzir linhas. Justifique novas abstrações; comente decisões não evidentes.
 
-- Antes de implementar qualquer funcionalidade, analise a
-  arquitetura existente e identifique implementações semelhantes.
-- Siga os padrões arquiteturais, estruturais e de nomenclatura
-  já estabelecidos no projeto.
-- Priorize consistência com o código existente.
-- Reutilize componentes, abstrações e utilitários existentes.
-- Não introduza novos padrões arquiteturais sem justificativa.
-- Caso identifique uma oportunidade de mudança arquitetural,
-  apresente a proposta antes de implementá-la.
+## Fluxo obrigatório
+1. **Análise:** sem modificar arquivos, compreenda o comportamento atual e esperado, consulte ADRs e implementações semelhantes, identifique contratos, riscos, ambiguidades e alterações locais.
+2. **Plano:** apresente objetivo, escopo, abordagem e justificativa, arquivos previstos, reutilização, impactos, critérios de aceitação, testes, ADRs, riscos e incrementos revisáveis. Aguarde aprovação explícita. Para tarefas triviais, use um plano simplificado.
+3. **Implementação:** execute apenas o incremento autorizado. Mantenha o diff pequeno, coeso e testável, preferencialmente apto a um commit independente. Não misture refatorações não relacionadas ou formatação. Se a abordagem ou escopo mudar, interrompa e solicite aprovação.
+4. **Revisão:** inspecione o diff, execute as verificações aplicáveis e apresente o relatório de entrega. Aguarde aprovação antes do próximo incremento. A aprovação do plano não autoriza automaticamente todos os incrementos; o usuário pode autorizá-los explicitamente em conjunto.
+5. **Aceitação:** somente o usuário pode aceitar a mudança. Testes aprovados e ausência de objeções não constituem aprovação.
 
-## Registros de decisão arquitetural (ADR)
+Estados: Proposto; Em implementação; Aguardando revisão; Aceito.
 
-- Toda modificação significativa exige um novo ADR em `docs/adr/`
-  na mesma entrega. Isso inclui mudanças de arquitetura, contratos,
-  persistência, integrações, segurança, infraestrutura, dependências
-  relevantes, processamento de IA e regras de negócio com impacto
-  no comportamento ou na compatibilidade do sistema.
-- Antes de implementar, consulte o [catálogo](docs/adr/README.md),
-  prepare a proposta pelo [modelo](docs/adr/template.md) e inclua
-  o registro no índice. Use `NNNN-short-name.md` com numeração
-  sequencial. Registre uma decisão por ADR, mesmo que a implementação
-  envolva vários arquivos ou commits.
-- Ao substituir uma decisão aceita, preserve o histórico, vincule
-  os dois ADRs e atualize seus estados no catálogo.
-- Ajustes locais de formatação, redação ou correções que apenas
-  restabeleçam o comportamento documentado dispensam novo ADR
-  quando não alterarem uma decisão significativa.
+## ADRs
+- Toda modificação significativa exige ADR em `docs/adr/` na mesma entrega: arquitetura, contratos, persistência, integrações, segurança, infraestrutura, dependências relevantes, processamento de IA e regras de negócio com impacto comportamental ou de compatibilidade.
+- Consulte `docs/adr/README.md` e prepare a proposta conforme `docs/adr/template.md` durante o planejamento. Após aprovação, registre a decisão e atualize o índice. Use `NNNN-short-name.md` com numeração sequencial; uma decisão por ADR, independentemente de arquivos ou commits.
+- Ao substituir decisão aceita, preserve o histórico, vincule os ADRs e atualize seus estados.
+- Formatação, redação e correções que apenas restabeleçam comportamento documentado dispensam ADR quando não alterarem decisão significativa. ADR não substitui aprovação humana.
 
-## Idioma e nomenclatura
+## Arquitetura e implementação
+- Preserve separação de responsabilidades, injeção de dependências, interfaces e padrões existentes. Evite dependências circulares e acoplamento entre negócio e infraestrutura.
+- Não altere contratos públicos, schemas de banco, infraestrutura, dependências ou funcionalidades existentes sem aprovação específica quando houver impacto. Não adicione dependências desnecessárias.
+- Preserve compatibilidade. Trate erros explicitamente; não oculte falhas com fallbacks nem substitua dados reais silenciosamente por dados fictícios.
 
-- Use sempre o inglês para os identificadores em todo o projeto,
-  incluindo nomes de classes, interfaces, funções, métodos, variáveis,
-  parâmetros, constantes, atributos, módulos e chaves de JSON.
-- Toda funcionalidade nova ou alterada deve oferecer textos de interface,
-  mensagens da API e exportações em `pt-BR` e `en-US`. Use os catálogos de
-  tradução e teste a paridade das chaves e dos parâmetros. Inclua textos
-  acessíveis, erros e estados vazios. Logs internos podem ser em português.
-- Envie `Accept-Language` nas chamadas à API, inclusive no streaming e nos
-  downloads. Use português como padrão quando o idioma não for suportado.
-  Formate datas e números conforme a preferência do usuário.
-- Separe identificadores de rótulos traduzidos. Preserve os contratos e
-  valores históricos, o conteúdo original das fontes e as citações.
-  Mudar o idioma da interface não deve disparar uma nova avaliação.
-- Nos agentes de IA, aplique o idioma solicitado antes de calcular o
-  orçamento de contexto. Localize também as mensagens de falha e os
-  textos gerados pelo código. Preserve o idioma e a versão de cada
-  artefato reutilizado, inclusive em lotes e no histórico.
+## Idioma e internacionalização
+- Use inglês em todos os identificadores, incluindo classes, interfaces, funções, métodos, variáveis, parâmetros, constantes, atributos, módulos e chaves JSON.
+- Toda funcionalidade nova ou alterada deve oferecer textos de interface, mensagens de API e exportações em `pt-BR` e `en-US`. Use catálogos e teste paridade de chaves e parâmetros. Inclua textos acessíveis, erros e estados vazios. Logs internos podem ser em português.
+- Use português como padrão para idioma não suportado. Formate datas e números conforme a preferência do usuário.
+- Separe identificadores de rótulos traduzidos. Preserve contratos, valores históricos, conteúdo original das fontes e citações. Mudar idioma da interface não deve disparar nova avaliação.
+- Na revisão, verifique os fluxos nos dois idiomas, incluindo títulos, rótulos acessíveis, progresso, erros, relatórios e downloads conforme o escopo. Paridade de chaves não detecta todos os textos fixos. Informe o que foi validado e as lacunas.
 
-## Arquitetura
+## Testes e qualidade
+- Defina critérios de aceitação antes de implementar. Adicione ou atualize testes para mudanças de comportamento.
+- Use TDD quando aplicável: Red (teste falha pelo motivo esperado), Green (implementação mínima), Refactor (melhoria preservando comportamento). Para mudanças significativas, apresente os testes para revisão antes da implementação. Reproduza bugs com teste antes da correção quando possível.
+- Teste comportamento observável, cenários positivos, negativos e fronteiras relevantes. Evite mocks excessivos. Não remova, desabilite ou enfraqueça testes para fazê-los passar; não altere resultados esperados sem justificativa funcional e aprovação.
+- Execute testes relevantes, lint, formatação, tipos e análise estática configurados no projeto. Não introduza ferramentas sem aprovação nem enfraqueça configurações de qualidade. Execute `git diff --check`.
+- Diferencie falhas preexistentes das introduzidas. Nunca declare uma verificação aprovada sem executá-la. Informe comandos, resultados e limitações.
 
-- Respeite os princípios SOLID.
-- Mantenha a separação de responsabilidades.
-- Utilize injeção de dependências conforme o padrão existente.
-- Defina contratos por meio das interfaces existentes.
-- Evite acoplamento entre regras de negócio e infraestrutura.
+## Git, branches e Pull Requests
+- O usuário é responsável pela estratégia de branches, commits e Pull Requests (PRs), incluindo seu escopo e agrupamento de incrementos.
+- Durante o planejamento, proponha uma estratégia de organização das mudanças quando pertinente, sem executá-la automaticamente.
+- Um incremento é uma unidade de implementação e revisão humana; não implica um commit, branch ou PR independente.
+- Não crie, altere, exclua ou troque de branch sem autorização explícita.
+- Não execute commits, pushes, merges, rebases ou cherry-picks sem autorização explícita.
+- Não crie, modifique ou encerre Pull Requests sem autorização explícita.
+- Não determine unilateralmente quais incrementos devem compor um commit ou PR.
+- Verifique a branch atual e o estado do repositório antes de implementar e antes de executar operações Git autorizadas.
+- Preserve alterações locais do usuário; não sobrescreva ou reverta trabalho não relacionado. Não execute operações destrutivas nem reescreva o histórico.
+- A aprovação de um plano ou incremento não implica autorização para operações Git. A aprovação de um commit não implica autorização para push, criação de PR ou merge.
+- Quando solicitado, prepare propostas de mensagens de commit, títulos e descrições de PRs.
+- Inspecione o diff completo do incremento e identifique arquivos criados, modificados e removidos.
+- A decisão final sobre a integração das mudanças ao projeto pertence ao usuário.
 
-## Backend
-Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
+## Revisão obrigatória
+- Confirme requisitos, critérios de aceitação, escopo, compatibilidade e riscos de regressão.
+- Compare com implementações semelhantes; verifique camadas, padrões, duplicação, abstrações e complexidade.
+- Confirme autorização de dependências e contratos, ADRs correspondentes e índice atualizado.
+- Verifique internacionalização, credenciais, dados sensíveis, validação de entradas e saídas, falhas e integridade dos dados.
+- Corrija desvios dentro do escopo autorizado. Se exigirem expansão ou mudança arquitetural, solicite aprovação. Informe exceções e justificativas.
 
-- Toda inferência com modelos de linguagem deve usar o controle de contexto
-  compartilhado em `app/services/agent/context_budget.py` ou uma estratégia
-  especializada documentada em ADR. Considere o prompt final, evidências,
-  glossário, instruções de nova tentativa e reserva de resposta. Use o
-  tokenizador compatível quando disponível. Limites fixos de caracteres ou
-  bytes, isoladamente, não substituem essa medição. Teste entradas acima
-  do orçamento e a preservação das referências.
-- Defina modelos ORM exclusivamente em app/database/models.py.
-- Utilize o padrão declarativo do SQLAlchemy.
-- Centralize schemas Pydantic em app/schemas.
-- Centralize interfaces em app/services/interfaces.py.
-- Mantenha as rotas responsáveis pela comunicação HTTP e
-  composição de dependências.
-- Mantenha os agentes de IA em app/services/agent.
+## Relatório por incremento
+Apresente de forma concisa:
+1. Objetivo e comportamento antes/depois.
+2. Arquivos criados, modificados e removidos, responsabilidades, justificativas, referências relevantes e dimensão do diff.
+3. Decisões técnicas, reutilização, novas abstrações, alternativas relevantes e ADRs.
+4. Testes, comandos e resultados, validações nos dois idiomas, avaliações de IA quando aplicáveis e verificações não executadas.
+5. Riscos, premissas, limitações, exceções e problemas preexistentes.
+6. Ordem sugerida de leitura do código, pontos de maior risco ou complexidade, como reproduzir/validar o comportamento e próximo incremento proposto.
+7. Estado: **Aguardando revisão e aprovação do usuário.**
 
-## Frontend
-
-- Desenvolva a interface em `ticket-triage/frontend/src` com React e
-  TypeScript estrito. Use pnpm a partir de `ticket-triage/frontend`.
-- Organize por funcionalidade em `features`, mantenha páginas em
-  `pages` e reutilize componentes de `components` e `components/ui`.
-- Centralize o acesso à API em `services`. Use TanStack Query para
-  consultas e preserve o cancelamento do streaming NDJSON.
-- Use os tokens de tema e verifique contraste, navegação por teclado,
-  telas pequenas e estados de carregamento, erro e ausência de dados.
-- Execute `pnpm test` e `pnpm build`. Para alterações de fluxo, rode
-  `pnpm test:browser` após o build, com Chrome instalado.
-
-## Implementação
-
-- Preserve o estilo de código existente.
-- Evite duplicação de código.
-- Não altere funcionalidades fora do escopo solicitado.
-- Não adicione dependências desnecessárias.
-- Preserve a compatibilidade com funcionalidades existentes.
-
-## Qualidade
-
-- Implemente ou atualize testes para as alterações realizadas.
-- Execute os testes relevantes antes de concluir.
-- Revise as alterações verificando a aderência à arquitetura.
-- Informe os arquivos modificados e justifique as mudanças.
-
-## Revisão obrigatória antes da conclusão
-
-- Verifique a internacionalização de cada fluxo alterado em `pt-BR` e
-  `en-US`. Confira o texto exibido, inclusive título da página, rótulos
-  acessíveis, mensagens de progresso, erros, relatórios e downloads,
-  conforme o escopo. A paridade de chaves dos catálogos é insuficiente
-  para detectar textos fixos fora deles. Informe na entrega o que foi
-  validado nos dois idiomas e quais lacunas permanecem.
-- Confirme que cada mudança significativa possui ADR, que o índice
-  está atualizado e que a implementação corresponde à decisão.
-  Informe os ADRs relacionados na entrega.
-- Compare a implementação realizada com funcionalidades
-  semelhantes já existentes no projeto.
-- Verifique se cada arquivo, classe e método está na
-  camada arquitetural apropriada.
-- Verifique se foram introduzidas inconsistências com
-  os padrões existentes.
-- Corrija eventuais desvios antes de concluir a tarefa.
-- Informe explicitamente qualquer exceção às diretrizes
-  deste documento e sua justificativa.
+Não avance, faça commit ou declare aceitação sem autorização explícita.
