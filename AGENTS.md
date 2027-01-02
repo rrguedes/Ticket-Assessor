@@ -45,6 +45,10 @@
 - Separe identificadores de rótulos traduzidos. Preserve os contratos e
   valores históricos, o conteúdo original das fontes e as citações.
   Mudar o idioma da interface não deve disparar uma nova avaliação.
+- Nos agentes de IA, aplique o idioma solicitado antes de calcular o
+  orçamento de contexto. Localize também as mensagens de falha e os
+  textos gerados pelo código. Preserve o idioma e a versão de cada
+  artefato reutilizado, inclusive em lotes e no histórico.
 
 ## Arquitetura
 
@@ -102,6 +106,12 @@ Todos os caminhos desta seção são relativos ao diretório ticket-triage/.
 
 ## Revisão obrigatória antes da conclusão
 
+- Verifique a internacionalização de cada fluxo alterado em `pt-BR` e
+  `en-US`. Confira o texto exibido, inclusive título da página, rótulos
+  acessíveis, mensagens de progresso, erros, relatórios e downloads,
+  conforme o escopo. A paridade de chaves dos catálogos é insuficiente
+  para detectar textos fixos fora deles. Informe na entrega o que foi
+  validado nos dois idiomas e quais lacunas permanecem.
 - Confirme que cada mudança significativa possui ADR, que o índice
   está atualizado e que a implementação corresponde à decisão.
   Informe os ADRs relacionados na entrega.
