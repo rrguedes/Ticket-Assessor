@@ -36,6 +36,16 @@ Na API, `artifacts` reúne os metadados de `quality`, `requirements`, `test_case
 
 A interface envia `Accept-Language` também no streaming e nas exportações. Clientes da API podem enviar `Accept-Language: en-US` ou `Accept-Language: pt-BR` e consultar `Content-Language` na resposta. Os cabeçalhos de CSV e Excel seguem o idioma escolhido. Para integrações, use as chaves estáveis dos relatórios JSON.
 
+### Tradução do histórico
+
+Abra uma avaliação no histórico, escolha o idioma de destino no seletor da interface e solicite a tradução. É possível voltar ao original. Trocar o idioma da interface por si só não envia o texto ao modelo.
+
+A tradução usa os resultados gravados. Ela preserva a nota, os identificadores, as citações e o ticket original. Para conferir uma decisão técnica, consulte também o texto de origem. Se a tradução falhar, a avaliação continua disponível.
+
+Clientes da API podem usar `POST /triage/tickets/evaluations/{evaluation_id}/translation` sem corpo, com `Accept-Language: en-US` ou `Accept-Language: pt-BR`. Use o ID da avaliação, que identifica uma versão do histórico, e não o número do ticket no Azure DevOps.
+
+As traduções ficam no banco da aplicação. Proteja o cache e seus backups com os mesmos controles de acesso usados para o histórico. Consulte o [ADR-0043](docs/adr/0043-history-translation.md).
+
 ## Implantação
 
 ### Configuração comum

@@ -50,6 +50,8 @@ class LanguageMiddleware:
 
 
 ERRORS = {
+    "TRANSLATION_FAILED": ("Não foi possível traduzir a avaliação. O original continua disponível.", "Could not translate this evaluation. The original remains available."),
+    "TRANSLATION_LIMIT": ("Um trecho excede o contexto de tradução disponível.", "A passage exceeds the available translation context."),
     "EVALUATION_NOT_FOUND": ("Avaliação não encontrada.", "Evaluation not found."),
     "AUDIT_NOT_FOUND": ("Auditoria indisponível.", "Audit unavailable."),
     "SCENARIO_NOT_FOUND": ("Cenário não encontrado.", "Scenario not found."),

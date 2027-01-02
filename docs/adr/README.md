@@ -57,3 +57,4 @@ A data indica quando o registro foi escrito. Os registros retrospectivos descrev
 | [ADR-0040](0040-analysis-language.md) | Preservar o idioma de execução dos lotes e da avaliação de qualidade | Aceito |
 | [ADR-0041](0041-defect-wiql-time.md) | Preservar o horário na consulta incremental de defeitos | Aceito |
 | [ADR-0042](0042-artifact-language.md) | Registrar o idioma e a versão de cada artefato gerado | Aceito |
+| [ADR-0043](0043-history-translation.md) | Traduzir avaliações históricas sob demanda com cache por artefato | Proposto |

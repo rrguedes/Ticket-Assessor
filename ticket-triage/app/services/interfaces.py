@@ -28,6 +28,17 @@ from app.schemas.ticket import (
 )
 
 
+class TranslationRepositoryInterface(ABC):
+    @abstractmethod
+    def load(self, evaluation_id: int) -> tuple[EvaluationResponse, dict | None, dict] | None: ...
+
+    @abstractmethod
+    def read(self, key: str) -> list[str] | None: ...
+
+    @abstractmethod
+    def save(self, key: str, segments: list[str]) -> list[str]: ...
+
+
 class DefectRepositoryInterface(ABC):
     @abstractmethod
     def get(self, project: str, ticket_id: str) -> TicketData | None: ...

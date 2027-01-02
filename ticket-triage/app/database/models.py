@@ -9,6 +9,14 @@ from sqlalchemy.sql import func
 from app.database.connection import Base
 
 
+class ArtifactTranslation(Base):
+    __tablename__ = "artifact_translations"
+
+    cache_key = Column(String(64), primary_key=True)
+    segments = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class ProductionAudit(Base):
     __tablename__ = "production_audits"
 
